@@ -1,3 +1,10 @@
 {
-  "firebase": null
+  "firebase": {
+    "apiKey": "AIzaSyBEdgvasXWaUEakqxryuBwEV4tdIu8keQk",
+    "authDomain": "war-bunny-0666.firebaseapp.com",
+    "projectId": "war-bunny-0666",
+    "storageBucket": "war-bunny-0666.firebasestorage.app",
+    "messagingSenderId": "775680125093",
+    "appId": "1:775680125093:web:147ec5b92604000fef054c"
+  }
 }

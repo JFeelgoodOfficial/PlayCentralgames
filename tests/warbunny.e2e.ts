@@ -936,18 +936,47 @@ test('a run played again from its inputs gives the same score, and both routes w
   expect(r.bad).toEqual([false, false, false, false])
 })
 
-test('with no Firebase settings there is no board button and nothing is sent', async ({ page }) => {
+const firebaseAsked = (page: any) => {
   const asked: string[] = []
-  page.on('request', q => {
+  page.on('request', (q: any) => {
     if (
-      /gstatic\.com\/firebasejs|googleapis\.com\/(identitytoolkit|google\.firestore)/.test(q.url())
+      /gstatic\.com\/firebasejs|googleapis\.com|firebaseapp\.com/.test(q.url()) &&
+      !/fonts\./.test(q.url())
     )
       asked.push(q.url())
   })
+  return asked
+}
+
+test('with no Firebase settings there is no board button and nothing is sent', async ({ page }) => {
+  const asked = firebaseAsked(page)
+  await page.route('**/online-config.json', r => r.fulfill({ json: { firebase: null } }))
   await page.goto('/warbunny.html')
   await page.waitForTimeout(1500)
   await expect(page.locator('#lb')).toBeHidden()
   expect(asked).toEqual([])
+})
+
+test('with settings the board button shows, and Firebase is not contacted until it is pressed', async ({
+  page,
+}) => {
+  const asked = firebaseAsked(page)
+  await page.goto('/warbunny.html')
+  await expect(page.locator('#lb')).toBeVisible()
+  await page.waitForTimeout(1500)
+  expect(asked).toEqual([])
+  // the settings carry no analytics id, because the privacy page says War Bunny has none
+  const cfg = await page.evaluate(() =>
+    fetch('warbunny-game/online-config.json').then(r => r.json())
+  )
+  expect(Object.keys(cfg.firebase).sort()).toEqual([
+    'apiKey',
+    'appId',
+    'authDomain',
+    'messagingSenderId',
+    'projectId',
+    'storageBucket',
+  ])
 })
 
 // A stand-in for Firebase, so sign-in and the board can be tested without a network.
