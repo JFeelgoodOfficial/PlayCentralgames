@@ -1,5 +1,4 @@
-functions
 tests
-firebase.json
 firestore.rules
-firestore.indexes.json
+firebase.json
+docs

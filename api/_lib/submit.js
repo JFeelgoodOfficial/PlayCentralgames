@@ -25,7 +25,8 @@ async function submit({ db, uid, run, now, stamp }) {
   const limit = db.doc(`limits/${uid}`),
     seen = await limit.get()
   if (seen.exists && now - seen.data().ms < 3000) throw fail('resource-exhausted', 'Too fast.')
-  await limit.set({ ms: +now })
+  const nights = [...new Set([...((seen.exists && seen.data().nights) || []), run.date])]
+  await limit.set({ ms: +now, nights })
   let out
   try {
     out = await replay(run)
@@ -55,11 +56,12 @@ async function submit({ db, uid, run, now, stamp }) {
 // Everything kept about one player: the name and every score
 async function forget({ db, uid }) {
   if (!uid) throw fail('unauthenticated', 'Sign in first.')
-  const scores = await db.collectionGroup('scores').where('uid', '==', uid).get()
-  for (const d of scores.docs) await d.ref.delete()
+  const limit = await db.doc(`limits/${uid}`).get(),
+    nights = (limit.exists && limit.data().nights) || []
+  for (const d of nights) await db.doc(`nights/${d}/scores/${uid}`).delete()
   await db.doc(`users/${uid}`).delete()
   await db.doc(`limits/${uid}`).delete()
-  return { gone: scores.docs.length }
+  return { gone: nights.length }
 }
 
 module.exports = { submit, forget }

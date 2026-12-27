@@ -37,19 +37,17 @@ async function start() {
   let K = cfg.kit
   if (!K) {
     const base = `https://www.gstatic.com/firebasejs/${V}/firebase-`
-    const [app, auth, store, fn] = await Promise.all(
-      ['app', 'auth', 'firestore', 'functions'].map(k => import(`${base}${k}.js`))
+    const [app, auth, store] = await Promise.all(
+      ['app', 'auth', 'firestore'].map(k => import(`${base}${k}.js`))
     )
-    K = { ...app, ...auth, ...store, ...fn }
+    K = { ...app, ...auth, ...store }
   }
   const app = K.initializeApp(cfg),
     auth = K.getAuth(app),
-    db = K.getFirestore(app),
-    fn = K.getFunctions(app, 'us-central1')
+    db = K.getFirestore(app)
   if (cfg.emulator) {
     K.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
     K.connectFirestoreEmulator(db, '127.0.0.1', 8080)
-    K.connectFunctionsEmulator(fn, '127.0.0.1', 5001)
   }
   let user = null,
     name = '',
@@ -65,6 +63,20 @@ async function start() {
       'auth/too-many-requests': 'Too many tries. Wait a minute.',
     })[e && e.code] || 'That did not work. Try again.'
 
+  // our own server, which checks who is asking by their sign-in token
+  async function server(name, body) {
+    const r = await fetch(`/api/${name}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await user.getIdToken()}`,
+      },
+      body: JSON.stringify(body),
+    })
+    const out = await r.json().catch(() => ({}))
+    if (!r.ok) throw Object.assign(new Error(out.message || 'failed'), { code: out.error })
+    return out
+  }
   async function list() {
     $('bd').textContent = `The same job for everyone, until midnight at Greenwich. ${night()}`
     try {
@@ -185,7 +197,7 @@ async function start() {
     }
     msg('Deleting.')
     try {
-      await K.httpsCallable(fn, 'deleteAccount')()
+      await server('delete-account', {})
       await K.signOut(auth)
       msg('Your account, name and scores are deleted.')
     } catch {
@@ -217,14 +229,14 @@ async function start() {
         return (el.textContent = 'Sign in from the first screen to put runs on tonight\'s board.')
       el.textContent = 'Sending your run to be checked.'
       try {
-        const { data } = await K.httpsCallable(fn, 'submitRun')({ run })
+        const data = await server('submit-run', { run })
         el.textContent =
           data.score >= data.best
             ? `Checked. ${data.score} is on tonight's board.`
             : `Checked: ${data.score}. Your best tonight is still ${data.best}.`
       } catch (err) {
         el.textContent =
-          err && err.code === 'functions/failed-precondition'
+          err && err.code === 'failed-precondition'
             ? 'The server could not confirm that run, so it is not on the board.'
             : 'Your run could not be sent just now.'
       }

@@ -5,7 +5,7 @@ Static site: plain HTML, no build step, deployed by Vercel from `main`.
 - `privacy.html` says what the site keeps about players. Change it in the same pull request as any change to what is kept.
 - `index.html` homepage, `game.html` Bunny Warren, `warbunny.html` War Bunny.
 - War Bunny code is in `warbunny-game/`, its images in `images/warbunny/`, its design in `docs/warbunny/`.
-- Accounts and the board are in `warbunny-game/online.js` and `functions/`, switched off. Read `docs/warbunny/ACCOUNTS.md` first.
+- Accounts and the board are in `warbunny-game/online.js` and `api/`, switched off. Read `docs/warbunny/ACCOUNTS.md` first.
 - Before working on War Bunny, read `docs/warbunny/BRIEF.md`. For story and features, read `docs/warbunny/OUTLINE.md`.
 - Work on a branch and open a pull request. Never push to `main`.
 - JavaScript style: no semicolons, single quotes, `===`. Run `npx prettier --write` then `npx eslint --fix` on files you change.

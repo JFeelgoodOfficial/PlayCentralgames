@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { replay } = require('../sim')
-const { submit, forget } = require('../submit')
+const { replay } = require('../../api/_lib/sim')
+const { submit, forget } = require('../../api/_lib/submit')
 const run = require('./run.json')
 
 // a Firestore small enough to read: documents in a Map
@@ -17,15 +17,6 @@ const fake = (docs = {}) => {
     m,
     doc,
     runTransaction: f => f({ get: r => r.get(), set: (r, v) => void m.set(r.path, v) }),
-    collectionGroup: () => ({
-      where: (_, __, uid) => ({
-        get: async () => ({
-          docs: [...m.keys()]
-            .filter(k => k.includes('/scores/') && m.get(k).uid === uid)
-            .map(k => ({ ref: doc(k) })),
-        }),
-      }),
-    }),
   }
 }
 const now = new Date(run.rec.date + 'T12:00:00Z')

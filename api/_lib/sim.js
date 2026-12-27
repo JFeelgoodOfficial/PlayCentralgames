@@ -4,10 +4,11 @@ const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
 
-// deployed, the game files are copied beside this one. In the repository they are one folder up
-const DIR = [path.join(__dirname, 'game'), path.join(__dirname, '..', 'warbunny-game')].find(d =>
-  fs.existsSync(path.join(d, 'game.js'))
-)
+// vercel.json ships the two game files with each server call, at the same place in the tree
+const DIR = [
+  path.join(__dirname, '..', '..', 'warbunny-game'),
+  path.join(process.cwd(), 'warbunny-game'),
+].find(d => fs.existsSync(path.join(d, 'game.js')))
 
 // something that accepts any property, any call and any assignment
 const thing = () => {
@@ -78,4 +79,4 @@ async function replay(run) {
 // for tests: the game and the empty page it runs in
 const game = async () => ({ wb: await boot(), page: world })
 
-module.exports = { replay, game }
+module.exports = { replay, game, ready: !!DIR }
