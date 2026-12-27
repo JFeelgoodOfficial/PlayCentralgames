@@ -149,6 +149,16 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## Upgrades (built)
+
+Nine, three to a shelf, bought with wheat in the house. They change chapters only. Tonight's job ignores them.
+
+- **Animals:** quick whistle, thin paint, long stay (falcon, owl, lynx and pangolin help 30% longer; locked until one has moved in).
+- **Weapons:** fifth bullet, wrapped barrel, small flash (a shot lights him for 0.7 s, not 1.4).
+- **Masks:** matte mask, lens mask, soft-step mask (walking inside cover, a guard must be within 40 to notice, not 100).
+
+The outline's "hide while walking slowly" became the soft-step mask, because the game has no slow walk.
+
 ## Known weak spots
 
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.

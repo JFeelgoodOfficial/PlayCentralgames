@@ -310,7 +310,8 @@
   const has = k => k === 'boar' || (home.pals || []).includes(k)
   // upgrades bought with wheat
   // They stay at home on tonight's job, so every player runs it on the same terms
-  const up = k => flow >= 0 && (home.up || []).includes(k)
+  const owns = k => (home.up || []).includes(k)
+  const up = k => flow >= 0 && owns(k)
   // how long an animal's paint lasts
   const fade = () => (up('thin') ? 6 : 8)
   // a short message in place of the level's tip
@@ -377,7 +378,7 @@
     P.ammo--
     stats.shots++
     P.aim = 0.6
-    P.lit = 1.4
+    P.lit = up('dim') ? 0.7 : 1.4
     flash = 0.07
     shake = 5
     snd('shot')
@@ -611,7 +612,7 @@
   }
   function aidCall() {
     P.boar = 0
-    aid = { k: pal, t: AID[pal].t, x: P.x, last: P.x, dir: P.dir, go: 0 }
+    aid = { k: pal, t: AID[pal].t * (up('long') ? 1.3 : 1), x: P.x, last: P.x, dir: P.dir, go: 0 }
     note(AID[pal].say)
     snd(pal === 'lynx' || pal === 'pangolin' ? 'boar' : 'crow')
     if (pal === 'owl' || pal === 'lynx')
@@ -900,7 +901,8 @@
         score('past', 'Slipped past', P.x)
         snd('score')
       }
-      const cover = hidden() && (P.still > 0.12 || ad > 100)
+      // moving inside cover gives him away to a guard close by. The soft-step mask lets one come closer
+      const cover = hidden() && (P.still > 0.12 || ad > (up('soft') ? 40 : 100))
       e.stun = Math.max(0, (e.stun || 0) - dt)
       const sees =
         !P.dead &&
@@ -3659,7 +3661,7 @@
         g.lineWidth = 3.5
       }
     }
-    if (P.lit > 1.28 && !P.dead) {
+    if (P.aim > 0.48 && !P.dead) {
       g.fillStyle = '#fff'
       g.strokeStyle = '#000'
       g.lineWidth = 2
@@ -3746,13 +3748,19 @@
   const FLOOR = [0, 40, 90, 150]
   // upgrades: id, name, what it does, price
   const UP = [
-    ['quick', 'Quick whistle', 'Animals come back sooner', 30],
-    ['thin', 'Thin paint', 'Animal paint fades sooner', 30],
-    ['round', 'Fifth bullet', 'Carry one more bullet', 40],
-    ['hush', 'Wrapped barrel', 'A shot is heard from half as far', 35],
-    ['matte', 'Matte mask', 'Guards take longer to be sure of you', 40],
-    ['lens', 'Lens mask', 'See sooner when a guard is about to fire', 25],
+    // id, name, note, price, shelf it sits on
+    ['quick', 'Quick whistle', 'Animals come back sooner', 30, 'Animals'],
+    ['thin', 'Thin paint', 'Animal paint fades sooner', 30, 'Animals'],
+    ['long', 'Long stay', 'Falcon, owl, lynx and pangolin help for longer', 35, 'Animals'],
+    ['round', 'Fifth bullet', 'Carry one more bullet', 40, 'Weapons'],
+    ['hush', 'Wrapped barrel', 'A shot is heard from half as far', 35, 'Weapons'],
+    ['dim', 'Small flash', 'A shot lights you up for half as long', 30, 'Weapons'],
+    ['matte', 'Matte mask', 'Guards take longer to be sure of you', 40, 'Masks'],
+    ['lens', 'Lens mask', 'See sooner when a guard is about to fire', 25, 'Masks'],
+    ['soft', 'Soft-step mask', 'Stay hidden while you walk inside cover', 45, 'Masks'],
   ]
+  // the long stay is no use until one of those four animals has moved in
+  const usable = id => id !== 'long' || ['falcon', 'pangolin', 'owl', 'lynx'].some(has)
   const SHOP = [
     // id, name, note, price, floor it stands on
     ['rug', 'Rag rug', '', 3, 0],
@@ -3960,7 +3968,7 @@
   function buy(id) {
     const u = UP.find(i => i[0] === id)
     if (u) {
-      if (up(id) || home.wheat < u[3]) return
+      if (owns(id) || home.wheat < u[3] || !usable(id)) return
       home.wheat -= u[3]
       home.up = [...(home.up || []), id]
       save()
@@ -4012,8 +4020,23 @@
           home.own.includes(id) ? 'Owned' : f >= n ? 'Locked' : ''
         )
       ).join('') +
-      '<div><span><b>Upgrades</b><small>These change how a mission plays</small></span></div>' +
-      UP.map(([id, a, b, c]) => row(id, a, b, c, up(id) ? 'Owned' : '')).join('')
+      ['Animals', 'Weapons', 'Masks']
+        .map(
+          (k, i) =>
+            `<div><span><b>${k}</b><small>${i ? '' : 'Upgrades change a chapter. They stay home on tonight\'s job.'}</small></span></div>` +
+            UP.filter(u => u[4] === k)
+              .map(([id, a, b, c]) =>
+                row(
+                  id,
+                  a,
+                  usable(id) ? b : 'Needs the falcon, owl, lynx or pangolin',
+                  c,
+                  owns(id) ? 'Owned' : usable(id) ? '' : 'Locked'
+                )
+              )
+              .join('')
+        )
+        .join('')
   }
   const box = (x, y, w, h, f = '#fff') => {
     g.fillStyle = f
