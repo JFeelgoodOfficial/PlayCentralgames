@@ -159,6 +159,10 @@ Nine, three to a shelf, bought with wheat in the house. They change chapters onl
 
 The outline's "hide while walking slowly" became the soft-step mask, because the game has no slow walk.
 
+## The house (built)
+
+Six rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop. Building one costs 40, 90, 150, 220, then 300 wheat. Each room has its own furniture in the shop, 23 pieces in all, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
+
 ## Known weak spots
 
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.

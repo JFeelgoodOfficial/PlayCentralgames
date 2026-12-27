@@ -115,8 +115,8 @@ Untouchable means at least two bullets jumped from every guard without being hit
 
 The house is a cutaway tower the player walks around in, bought floor by floor with wheat. Every 50 points in a mission earns 1 wheat.
 
-- **Floors:** start with one room. Each new floor costs more than the last and makes the tower taller for good.
-- **Furniture:** black and white only, so the animals stay the only color. It never affects missions.
+- **Floors:** start with one room, the Hall. Each new floor is a named room (Washroom, Bedroom, Attic, Kitchen, Workshop), costs more than the last and makes the tower taller for good.
+- **Furniture:** black and white only, so the animals stay the only color. It never affects missions. Each room has its own pieces. Wallpaper, floors and curtains are bought once for the whole house.
 - **Animals:** each rescued animal moves in, wanders between floors and has a habit. The octopus takes the bathtub, the owl claims the attic, and the crow moves your things.
 - **Daily visit:** animals leave small gifts of wheat or furniture. Missing a day costs nothing.
 

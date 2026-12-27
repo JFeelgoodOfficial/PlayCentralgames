@@ -3745,7 +3745,15 @@
     TALL = 250,
     S0 = 230,
     S1 = 392 // room width, floor height, stairs run from S0 up to S1
-  const FLOOR = [0, 40, 90, 150]
+  // what each floor costs, and the room it holds. New rooms stack on top
+  const FLOOR = [0, 40, 90, 150, 220, 300]
+  const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop']
+  // decor covers every room: id, name, note, price
+  const DECOR = [
+    ['stripe', 'Striped wallpaper', 'On every wall of the house', 20],
+    ['check', 'Checkered floors', 'In every room', 25],
+    ['drape', 'Curtains', 'At every window', 15],
+  ]
   // upgrades: id, name, what it does, price
   const UP = [
     // id, name, note, price, shelf it sits on
@@ -3774,6 +3782,18 @@
     ['books', 'Bookcase', '', 18, 1],
     ['four', 'Four-poster bed', '', 22, 2],
     ['scope', 'Telescope', 'For watching the estate', 24, 2],
+    ['coat', 'Coat stand', 'His scarf hangs here', 7, 0],
+    ['mirror', 'Wash stand', 'A mirror and a basin', 14, 1],
+    ['fern', 'Potted fern', '', 9, 1],
+    ['ward', 'Wardrobe', 'Full of black coats', 20, 2],
+    ['trunk', 'Old trunk', 'Nobody has the key', 15, 3],
+    ['hammock', 'Hammock', 'Strung between the beams', 18, 3],
+    ['range', 'Cooking range', 'The kettle is always on', 30, 4],
+    ['ktable', 'Kitchen table', 'Bread and a jug', 24, 4],
+    ['pots', 'Hanging pots', 'They hang from the ceiling', 16, 4],
+    ['bench', 'Mask bench', 'Diane works here', 32, 5],
+    ['form', 'Dress form', '', 22, 5],
+    ['masks', 'Wall of masks', 'Every face at the ball', 28, 5],
   ]
   const fresh = {}
   const nudge = {} // how far the crow has pushed each thing: {id: [now, wanted]}
@@ -3850,7 +3870,7 @@
     $('tip').textContent =
       home.floors < 2
         ? home.done
-          ? `Buy a second floor to get stairs. Tap ${home.boar} to pet him.`
+          ? `Build the Washroom to get stairs. Tap ${home.boar} to pet him.`
           : 'The house is quiet. Finish Chapter 1.'
         : ''
   }
@@ -3976,6 +3996,16 @@
       shelf()
       return snd('score')
     }
+    const d = DECOR.find(i => i[0] === id)
+    if (d) {
+      if (home.own.includes(id) || home.wheat < d[3]) return
+      home.wheat -= d[3]
+      home.own.push(id)
+      save()
+      purse()
+      shelf()
+      return snd('score')
+    }
     const n = home.floors,
       it = SHOP.find(i => i[0] === id),
       cost = id === 'floor' ? FLOOR[n] : it[3]
@@ -4002,24 +4032,31 @@
       row = (id, name, note, cost, state) =>
         `<div><span><b>${name}</b><small>${note}</small></span><button data-buy="${id}" ${state || home.wheat < cost ? 'disabled' : ''}>${state || cost + ' wheat'}</button></div>`
     $('purse').textContent = `You have ${home.wheat} wheat. Every 50 points on a job earns 1.`
+    const head = (k, note = '') => `<div><span><b>${k}</b><small>${note}</small></span></div>`
     $('list').innerHTML =
       (n < FLOOR.length
-        ? row(
-            'floor',
-            ['', 'Second floor', 'Third floor', 'Attic'][n],
-            'Your house grows taller for good',
-            FLOOR[n]
-          )
+        ? row('floor', `Build the ${ROOMS[n]}`, 'One floor higher, for good', FLOOR[n])
         : '') +
-      SHOP.map(([id, a, b, c, f]) =>
-        row(
-          id,
-          a,
-          f >= n ? `Needs the ${f === 1 ? 'second' : 'third'} floor` : b,
-          c,
-          home.own.includes(id) ? 'Owned' : f >= n ? 'Locked' : ''
-        )
+      ROOMS.map((room, f) =>
+        f > n
+          ? ''
+          : head(room, f === n ? 'Not built yet' : '') +
+            SHOP.filter(i => i[4] === f)
+              .map(([id, a, b, c]) =>
+                row(
+                  id,
+                  a,
+                  f >= n ? `Needs the ${room}` : b,
+                  c,
+                  home.own.includes(id) ? 'Owned' : f >= n ? 'Locked' : ''
+                )
+              )
+              .join('')
       ).join('') +
+      head('Decor') +
+      DECOR.map(([id, a, b, c]) => row(id, a, b, c, home.own.includes(id) ? 'Owned' : '')).join(
+        ''
+      ) +
       ['Animals', 'Weapons', 'Masks']
         .map(
           (k, i) =>
@@ -4208,6 +4245,198 @@
       g.fill()
       g.stroke()
     },
+    coat() {
+      g.lineWidth = 4
+      g.beginPath()
+      g.moveTo(416, 0)
+      g.lineTo(416, -150)
+      g.moveTo(402, 0)
+      g.lineTo(430, 0)
+      g.moveTo(404, -138)
+      g.quadraticCurveTo(416, -150, 428, -138)
+      g.stroke()
+      g.fillStyle = '#000'
+      g.beginPath()
+      g.moveTo(404, -138)
+      g.lineTo(410, -138)
+      g.lineTo(412, -70)
+      g.lineTo(400, -62)
+      g.fill()
+    },
+    mirror() {
+      box(20, -52, 46, 52)
+      g.fillStyle = '#000'
+      g.fillRect(16, -58, 54, 7)
+      g.beginPath()
+      g.ellipse(43, -64, 16, 6, 0, 0, 7)
+      g.fillStyle = '#fff'
+      g.fill()
+      g.stroke()
+      g.beginPath()
+      g.ellipse(43, -116, 17, 24, 0, 0, 7)
+      g.fillStyle = '#cfcfcf'
+      g.fill()
+      g.stroke()
+    },
+    fern() {
+      box(402, -26, 28, 26, '#000')
+      g.lineWidth = 3
+      for (let i = 0; i < 7; i++) {
+        const a = -2.5 + i * 0.32
+        g.beginPath()
+        g.moveTo(416, -26)
+        g.quadraticCurveTo(
+          416 + Math.cos(a) * 20,
+          -70,
+          416 + Math.cos(a) * 34,
+          -62 + Math.sin(a) * 30
+        )
+        g.stroke()
+      }
+    },
+    ward() {
+      box(396, -176, 40, 176)
+      g.fillStyle = '#000'
+      g.fillRect(392, -182, 48, 8)
+      g.fillRect(415, -170, 3, 160)
+      g.fillRect(409, -92, 4, 12)
+      g.fillRect(420, -92, 4, 12)
+    },
+    trunk() {
+      box(22, -40, 78, 40)
+      g.fillStyle = '#000'
+      g.fillRect(22, -30, 78, 5)
+      g.fillRect(36, -40, 6, 40)
+      g.fillRect(80, -40, 6, 40)
+      g.fillRect(56, -32, 10, 12)
+    },
+    hammock() {
+      g.lineWidth = 3
+      g.beginPath()
+      g.moveTo(108, -150)
+      g.quadraticCurveTo(162, -40, 216, -150)
+      g.lineTo(216, -150)
+      g.quadraticCurveTo(162, -78, 108, -150)
+      g.fillStyle = '#fff'
+      g.fill()
+      g.stroke()
+      g.beginPath()
+      for (let i = 1; i < 6; i++) {
+        g.moveTo(108 + i * 18, -150 + Math.sin((i / 6) * 3.14) * 36)
+        g.lineTo(108 + i * 18, -150 + Math.sin((i / 6) * 3.14) * 55)
+      }
+      g.lineWidth = 1.5
+      g.stroke()
+    },
+    range() {
+      box(18, -70, 92, 70, '#000')
+      box(28, -56, 34, 30)
+      box(70, -56, 30, 44)
+      g.fillStyle = '#000'
+      g.fillRect(88, -TALL + 4, 12, TALL - 74)
+      g.lineWidth = 2.5
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.ellipse(44, -82, 15, 12, 0, 0, 7)
+      g.fill()
+      g.stroke()
+      g.beginPath()
+      g.moveTo(58, -84)
+      g.lineTo(70, -94)
+      g.moveTo(36, -94)
+      g.quadraticCurveTo(44, -106, 52, -94)
+      g.stroke()
+    },
+    ktable() {
+      g.fillStyle = '#000'
+      g.fillRect(122, -56, 96, 7)
+      g.fillRect(128, -50, 6, 50)
+      g.fillRect(206, -50, 6, 50)
+      g.lineWidth = 2.5
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.ellipse(150, -64, 18, 9, 0, 3.14, 6.283)
+      g.closePath()
+      g.fill()
+      g.stroke()
+      box(184, -82, 14, 26)
+      g.beginPath()
+      g.arc(200, -70, 6, -1.4, 1.4)
+      g.stroke()
+    },
+    pots() {
+      g.fillStyle = '#000'
+      g.fillRect(120, -228, 100, 5)
+      g.lineWidth = 2
+      for (let i = 0; i < 4; i++) {
+        const x = 132 + i * 25,
+          d = 14 + (i % 2) * 8
+        g.beginPath()
+        g.moveTo(x, -223)
+        g.lineTo(x, -223 + d)
+        g.stroke()
+        g.beginPath()
+        g.arc(x, -223 + d + 9, 9, 0, 3.14)
+        g.closePath()
+        g.fillStyle = i % 2 ? '#fff' : '#000'
+        g.fill()
+        g.stroke()
+      }
+    },
+    bench() {
+      g.fillStyle = '#000'
+      g.fillRect(150, -60, 76, 7)
+      g.fillRect(156, -54, 6, 54)
+      g.fillRect(214, -54, 6, 54)
+      g.lineWidth = 2.5
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.ellipse(176, -68, 14, 8, 0, 0, 7)
+      g.fill()
+      g.stroke()
+      g.fillStyle = '#000'
+      g.fillRect(170, -70, 5, 3)
+      g.fillRect(178, -70, 5, 3)
+      box(200, -78, 10, 18)
+    },
+    form() {
+      g.lineWidth = 4
+      g.beginPath()
+      g.moveTo(40, 0)
+      g.lineTo(40, -62)
+      g.moveTo(26, 0)
+      g.lineTo(54, 0)
+      g.stroke()
+      g.lineWidth = 3
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.moveTo(28, -62)
+      g.quadraticCurveTo(22, -92, 30, -112)
+      g.lineTo(50, -112)
+      g.quadraticCurveTo(58, -92, 52, -62)
+      g.closePath()
+      g.fill()
+      g.stroke()
+      g.beginPath()
+      g.arc(40, -118, 5, 0, 7)
+      g.fillStyle = '#000'
+      g.fill()
+    },
+    masks() {
+      for (let i = 0; i < 6; i++) {
+        const x = 160 + (i % 3) * 26,
+          y = -200 + Math.floor(i / 3) * 34
+        g.lineWidth = 2.5
+        g.beginPath()
+        g.ellipse(x, y, 10, 12, 0, 0, 7)
+        g.fillStyle = i % 2 ? '#000' : '#fff'
+        g.fill()
+        g.stroke()
+        g.fillStyle = i % 2 ? '#fff' : '#000'
+        g.fillRect(x - 6, y - 3, 4, 3)
+        g.fillRect(x + 2, y - 3, 4, 3)
+      }
+    },
     scope() {
       g.lineWidth = 4
       g.beginPath()
@@ -4238,7 +4467,8 @@
       ox = (vw - ROOM) / 2,
       n = home.floors,
       ease = 1 - (1 - rise) ** 3
-    const want = Math.max(0, Math.min(n * TALL + 130 - gy, lift(P) - gy * 0.35))
+    // a tall house scrolls. At the top it stops with the roof clear of the buttons
+    const want = Math.max(0, Math.min(n * TALL + 130 + 124 / S - gy, lift(P) - gy * 0.35))
     camY += (want - camY) * 0.09
     g.setTransform(DPR * S, 0, 0, DPR * S, 0, 0)
     g.fillStyle = '#fff'
@@ -4273,9 +4503,29 @@
       g.moveTo(0, -58)
       g.lineTo(ROOM, -58)
       g.stroke()
+      if (home.own.includes('stripe')) {
+        g.fillStyle = '#ececec'
+        for (let x = 8; x < ROOM; x += 32) g.fillRect(x, -TALL + 8, 14, TALL - 68)
+      }
+      if (home.own.includes('check')) {
+        g.fillStyle = '#000'
+        for (let x = 0; x < ROOM; x += 22) if ((x / 22) % 2 < 1) g.fillRect(x, -9, 22, 5)
+      }
       g.strokeStyle = '#000'
       g.lineWidth = 3
       box(f % 2 ? 74 : 250, -196, 60, 74, '#cfcfcf')
+      if (home.own.includes('drape')) {
+        const cx = f % 2 ? 74 : 250
+        g.fillStyle = '#000'
+        g.fillRect(cx - 12, -206, 84, 6)
+        for (const d of [0, 1]) {
+          g.beginPath()
+          g.moveTo(cx - 8 + d * 76, -200)
+          g.quadraticCurveTo(cx + 16 + d * 28, -170, cx - 6 + d * 72, -112)
+          g.lineTo(cx - 8 + d * 76, -112)
+          g.fill()
+        }
+      }
       g.beginPath()
       const wx = f % 2 ? 74 : 250
       g.moveTo(wx + 30, -196)

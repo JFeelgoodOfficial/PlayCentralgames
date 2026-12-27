@@ -919,6 +919,72 @@ test('the long stay, the small flash and the soft-step mask each change a chapte
   expect(r.stay).toBeCloseTo(11.7, 5)
 })
 
+test('the house grows to six rooms, and furniture waits for its room', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  // a save from before the kitchen and the workshop still loads
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'warbunny-home',
+      JSON.stringify({
+        wheat: 2000,
+        floors: 4,
+        own: ['rug', 'tub'],
+        ch: 0,
+        done: 1,
+        boar: 'Biscuit',
+      })
+    )
+  )
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.goHome()
+    const start = { floors: w.home.floors, own: [...w.home.own] }
+    // the range belongs in the kitchen, which is not built yet
+    w.buy('range')
+    const early = w.home.own.includes('range')
+    w.buy('floor')
+    w.buy('range')
+    const kitchen = w.home.floors === 5 && w.home.own.includes('range')
+    w.buy('floor')
+    w.buy('floor') // there is no seventh room
+    for (const k of ['ktable', 'pots', 'bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward'])
+      w.buy(k)
+    for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
+    document.getElementById('shop')!.click()
+    const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
+    for (let f = 0; f < 6; f++) {
+      w.s.P.f = f
+      for (let i = 0; i < 30; i++) {
+        w.step(1 / 60)
+        w.draw()
+      }
+    }
+    return {
+      start,
+      early,
+      kitchen,
+      floors: w.home.floors,
+      own: w.home.own,
+      wheat: w.home.wheat,
+      rows,
+    }
+  })
+  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub'] })
+  expect(r.early).toBe(false)
+  expect(r.kitchen).toBe(true)
+  expect(r.floors).toBe(6)
+  expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
+  expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
+  expect(r.wheat).toBe(2000 - 220 - 300 - 235 - 60)
+  for (const k of ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Decor'])
+    expect(r.rows).toContain(k)
+  expect(r.rows.some((k: string) => k.startsWith('Build the'))).toBe(false)
+  expect(errors).toEqual([])
+})
+
 // ---------- tonight's job, the recording and the board ----------
 
 test("tonight's job is the same for everyone on a date and different the next night", async ({
