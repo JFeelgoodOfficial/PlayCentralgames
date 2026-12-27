@@ -51,6 +51,10 @@
     beetle: [6, 6, 3],
     falcon: [5, 5, 3],
     dottop: [4, 16, 1],
+    pangolin: [5, 4, 3],
+    owl: [5, 5, 3],
+    lynx: [5, 5, 3],
+    foxc: [6, 6, 3],
   }
   const IMGDIR = 'images/warbunny/'
   const IMG = {}
@@ -122,6 +126,8 @@
     ram: 500,
     jar: 500,
     perch: 500,
+    wagon: 500,
+    throne: 500,
     tank: 500,
     ledger: 500,
     door: 500,
@@ -131,6 +137,8 @@
     ram: 'You reached the ram',
     jar: 'You reached the beetle',
     perch: 'You reached the falcon',
+    wagon: 'You caught the wagon',
+    throne: 'You reached the countess',
     tank: 'You reached the tank',
     ledger: 'You have the ledger',
     door: 'You are out',
@@ -164,6 +172,7 @@
     Hp = null, // the octopus or the bear, while it opens a door
     carts = [], // covered carts: hiding places that roll
     glare = [], // where a rocket went off: nothing hides near it until it burns out
+    aid = null, // the falcon, owl, lynx or pangolin, while its help lasts
     who = 'joey', // who is on the mission: joey, diane or dot
     hint = { s: '', t: 0 },
     cam = 0,
@@ -203,8 +212,10 @@
       LV.out = []
       LV.told = []
       // bringing the crow to a level built for it swaps brick walls for locked gates
+      // an animal that opens nothing finds the night's wall already down
       const alt = pal === 'crow' && LV.crow,
-        brick = alt ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
+        none = flow < 0 && AID[pal],
+        brick = alt || none ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
       walls = [
         ...brick.map((x, i) => ({
           x,
@@ -224,6 +235,7 @@
         ...(LV.heavy || []).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
         ...(LV.rocks || []).map(x => ({ x, w: 110, up: true, kind: 'rock' })),
         ...(LV.chains || []).map(x => ({ x, w: 30, up: true, kind: 'chain' })),
+        ...(LV.guns || []).map(x => ({ x, w: 40, up: true, kind: 'fire', see: true })),
       ].sort((a, b) => a.x - b.x)
       carts = (LV.carts || []).map(([x, max]) => ({ x, max, w: 150 }))
       picks = ((alt ? alt.keys : LV.keys) || []).map(([x, y]) => ({ x, y }))
@@ -241,7 +253,7 @@
         }
     }
     const keys = full || !P ? 0 : P.keys || 0
-    C = D = Hp = null
+    C = D = Hp = aid = null
     glare = []
     P = {
       keys,
@@ -250,7 +262,7 @@
       v: 0,
       ph: 0,
       hp: 3,
-      ammo: who === 'dot' ? 1 : 4,
+      ammo: who === 'dot' ? 1 : up('round') ? 5 : 4,
       aim: 0,
       ear: 0,
       ev: 0,
@@ -289,10 +301,15 @@
     !!zoneAt(P.x) &&
     !painted(P.x) &&
     P.lit <= 0 &&
-    !glare.some(q => Math.abs(q.x - P.x) < 330)
+    !glare.some(q => Math.abs(q.x - P.x) < 330) &&
+    !(aid && aid.k === 'pangolin')
   const blocked = (a, b) =>
     walls.some(w => w.up && !w.see && (a - w.x) * (b - w.x) < 0) || roofed(a, b)
   const has = k => k === 'boar' || (home.pals || []).includes(k)
+  // upgrades bought with wheat
+  const up = k => (home.up || []).includes(k)
+  // how long an animal's paint lasts
+  const fade = () => (up('thin') ? 6 : 8)
   // a short message in place of the level's tip
   function note(s) {
     hint = { s, t: 2.6 }
@@ -365,7 +382,12 @@
       })
     else shots.push({ x: P.x + P.dir * 62, y: -117 - P.h, v: P.dir * 1150, mine: true })
     for (const e of G)
-      if (!e.dead && Math.abs(e.x - P.x) < 720 && !blocked(e.x, P.x) && e.st === 'patrol') {
+      if (
+        !e.dead &&
+        Math.abs(e.x - P.x) < (up('hush') ? 400 : 720) &&
+        !blocked(e.x, P.x) &&
+        e.st === 'patrol'
+      ) {
         e.st = 'search'
         e.seek = P.x
         e.lost = 0
@@ -380,7 +402,7 @@
       !D &&
       (mode === 'ride' ? P.h <= 0 : mode === 'play' && open('jump') && P.on >= 0)
     ) {
-      P.vy = JUMP
+      P.vy = JUMP * (mode === 'play' && aid && aid.k === 'lynx' ? 1.18 : 1)
       P.on = -1
       snd('jump')
       puff(P.x, -P.h, 4, 120)
@@ -396,7 +418,8 @@
     if (mode !== 'play' || !LV.boar || P.dead || P.boar < 1 || B || C || D || Hp) return
     if (pal === 'crow') return crowCall()
     if (pal === 'deer') return deerCall()
-    if (HELP[pal]) return helpCall()
+    if (HELP[pal] && (!AID[pal] || doorAhead())) return helpCall()
+    if (AID[pal]) return aidCall()
     P.boar = 0
     B = { x: P.x - P.dir * 360, dir: P.dir, go: 0, last: P.x - P.dir * 360 }
     snd('boar')
@@ -458,7 +481,7 @@
     while (Math.abs(C.x - C.last) > 34) {
       C.last += Math.sign(C.x - C.last) * 34
       splat(C.last)
-      splats[splats.length - 1].life = 8
+      splats[splats.length - 1].life = fade()
     }
   }
   // guards near a noise leave their rounds to look at it
@@ -484,7 +507,7 @@
     snd('boar')
     for (let i = 0; i < 7; i++) {
       splat(P.x + (rand() - 0.5) * 170)
-      splats[splats.length - 1].life = 8
+      splats[splats.length - 1].life = fade()
     }
     rouse(P.x, 620)
     hud()
@@ -533,6 +556,14 @@
       none: 'No boulder ahead for the ram.',
       say: 'A boulder. Call the ram.',
     },
+    pangolin: {
+      kind: 'fire',
+      from: -70,
+      v: 260,
+      work: 0.7,
+      none: 'No guns ahead for the pangolin.',
+      say: 'Spring guns cover the door. Call the pangolin.',
+    },
     beetle: {
       kind: 'chain',
       from: 20,
@@ -541,6 +572,57 @@
       none: 'No chain ahead for the beetle.',
       say: 'The bridge is chained up. Call the beetle.',
     },
+  }
+  const doorAhead = () =>
+    P.dir > 0 && walls.find(q => q.up && q.kind === HELP[pal].kind && q.x > P.x && q.x - P.x < 620)
+  // Four animals open nothing. Each helps for a few seconds, and each one costs him cover.
+  const AID = {
+    falcon: {
+      t: 9,
+      say: 'The falcon is up. Arrows at the edge mark guards ahead.',
+      tip: 'Tap the falcon. It marks guards you cannot see yet, and drips paint.',
+    },
+    owl: {
+      t: 9,
+      say: 'The owl is watching. Arrows show where each guard turns next.',
+      tip: 'Tap the owl. It shows where each guard turns next, and sheds paint.',
+    },
+    lynx: {
+      t: 10,
+      say: 'The lynx runs with you. Jump far. Nobody sees you in the air.',
+      tip: 'Tap the lynx. You jump further and nobody sees you in the air.',
+    },
+    pangolin: {
+      t: 7,
+      say: 'The pangolin walks ahead. Its scales stop bullets. You cannot hide.',
+      tip: 'Tap the pangolin. It stops bullets, and nobody hides beside it.',
+    },
+  }
+  function aidCall() {
+    P.boar = 0
+    aid = { k: pal, t: AID[pal].t, x: P.x, last: P.x, dir: P.dir, go: 0 }
+    note(AID[pal].say)
+    snd(pal === 'lynx' || pal === 'pangolin' ? 'boar' : 'crow')
+    if (pal === 'owl' || pal === 'lynx')
+      for (let i = 0; i < (pal === 'owl' ? 7 : 3); i++) {
+        splat(P.x + (rand() - 0.5) * 170)
+        splats[splats.length - 1].life = fade()
+      }
+    hud()
+  }
+  function aidStep(dt) {
+    aid.t -= dt
+    aid.go += dt
+    if (aid.k === 'falcon' && aid.go < 3) {
+      // it flies on ahead for three seconds, dripping as it goes
+      aid.x += aid.dir * 300 * dt
+      while (Math.abs(aid.x - aid.last) > 60) {
+        aid.last += aid.dir * 60
+        splat(aid.last)
+        splats[splats.length - 1].life = fade()
+      }
+    }
+    if (aid.t <= 0) aid = null
   }
   function helpCall() {
     const h = HELP[pal],
@@ -564,7 +646,7 @@
         // the paint starts a step ahead of where he was called from
         if (Hp.last - 50 > Hp.from + 60) {
           splat(Hp.last - 50)
-          splats[splats.length - 1].life = 8
+          splats[splats.length - 1].life = fade()
         }
       }
       if (h.run)
@@ -573,7 +655,7 @@
             drop(e, 1)
             score('boar', 'Flattened', e.x)
           }
-      if (Hp.x >= w.x - (Hp.k === 'beetle' ? 10 : 125)) {
+      if (Hp.x >= w.x - (Hp.k === 'beetle' ? 10 : Hp.k === 'pangolin' ? 20 : 125)) {
         Hp.st = 'work'
         Hp.t = 0
       }
@@ -584,7 +666,7 @@
         shake = 10
         for (let i = 0; i < 8; i++) {
           splat(w.x - 210 + rand() * 330)
-          splats[splats.length - 1].life = 8
+          splats[splats.length - 1].life = fade()
         }
         rouse(w.x - 60, 650)
         // the boulder rolls on down the road
@@ -628,7 +710,7 @@
       r,
       c,
       d,
-      life: 15 + rand() * 3,
+      life: (15 + rand() * 3) * (up('thin') ? 0.75 : 1),
       age: 0,
       drip: 20 + rand() * 50,
     })
@@ -689,6 +771,11 @@
           P.vy = 0
           snd('land')
           puff(P.x, -f2, 7, 190)
+          if (aid && aid.k === 'lynx') {
+            // its paw prints land with him
+            splat(P.x)
+            splats[splats.length - 1].life = fade()
+          }
         }
       } else P.on = fl
     }
@@ -748,10 +835,13 @@
       P.aim = Math.max(0, P.aim - dt)
       P.lit = Math.max(0, P.lit - dt)
       P.hurt = Math.max(0, P.hurt - dt)
-      if (P.boar < 1 && !B && !C && !D && !Hp) {
+      if (P.boar < 1 && !B && !C && !D && !Hp && !aid) {
         P.boar = Math.min(
           1,
-          P.boar + dt / ({ crow: 8, deer: 9, octopus: 10, ram: 10, beetle: 9 }[pal] || 12)
+          P.boar +
+            dt /
+              (({ crow: 8, deer: 9, octopus: 10, ram: 10, beetle: 9 }[pal] || 12) *
+                (up('quick') ? 0.7 : 1))
         )
         $('boar').style.setProperty('--c', P.boar * 100 + '%')
       }
@@ -790,12 +880,20 @@
       const cover = hidden() && (P.still > 0.12 || ad > 100)
       e.stun = Math.max(0, (e.stun || 0) - dt)
       const sees =
-        !P.dead && front && ad < 350 && P.h < 180 && !(e.stun > 0) && !blocked(e.x, P.x) && !cover
+        !P.dead &&
+        front &&
+        ad < 350 &&
+        P.h < 180 &&
+        !(e.stun > 0) &&
+        !blocked(e.x, P.x) &&
+        !cover &&
+        !(aid && aid.k === 'lynx' && P.h > 40)
       if (sees) {
         // Diane walks softer: guards take longer to be sure of her
         e.aware = Math.min(
           1,
-          e.aware + (dt * (who === 'diane' ? 0.7 : 1)) / (0.3 + (ad / 350) * 0.8)
+          e.aware +
+            (dt * (who === 'diane' ? 0.7 : 1) * (up('matte') ? 0.85 : 1)) / (0.3 + (ad / 350) * 0.8)
         )
         e.lost = 0
         e.seek = P.x
@@ -911,6 +1009,20 @@
               score('shot', 'Shot', e.x)
             }
           }
+      } else if (
+        aid &&
+        aid.k === 'pangolin' &&
+        !P.dead &&
+        P.h < 60 &&
+        Math.sign(s.v) === -P.dir &&
+        hit(P.x + P.dir * 62)
+      ) {
+        // the pangolin takes it
+        s.off = 1
+        snd('lamp')
+        pops.push({ x: P.x + P.dir * 62, y: -150, s: 'Stopped', t: 0 })
+        splat(P.x + P.dir * 62)
+        splats[splats.length - 1].life = fade()
       } else if (!P.dead && !s.gone && hit(P.x)) {
         if (P.h > CLEAR) {
           s.gone = 1
@@ -964,6 +1076,7 @@
     }
     if (C) crowStep(dt)
     if (Hp) helpStep(dt)
+    if (aid) aidStep(dt)
     for (const q of glare) q.life -= dt
     glare = glare.filter(q => q.life > 0)
     for (const w of walls)
@@ -1073,6 +1186,8 @@
       ram: 'Cage reached',
       jar: 'Lantern reached',
       perch: 'Bell tower reached',
+      wagon: 'Wagon caught',
+      throne: 'Gallery crossed',
       tank: 'Tank reached',
       ledger: 'Ledger taken',
       door: 'Out of the cellar',
@@ -1094,6 +1209,23 @@
       pay = Math.floor(pts / 50),
       job = flow < 0
     home.wheat += pay
+    let came = ''
+    if (!ride) {
+      home.ghosts = (home.ghosts || 0) + (ghost ? 1 : 0)
+      home.dodges = (home.dodges || 0) + (tally.dodge || 0)
+      home.stomps = (home.stomps || 0) + (tally.stomp || 0)
+      if (!has('owl'))
+        if (home.ghosts >= 5) {
+          home.pals = [...(home.pals || []), 'owl']
+          came += ' An owl has moved into your house. It likes a thief nobody sees.'
+        } else came += ` Owl: ${home.ghosts} of 5 unseen finishes.`
+      if (!has('lynx'))
+        if (home.dodges >= 25 && home.stomps >= 10) {
+          home.pals = [...(home.pals || []), 'lynx']
+          came += ' A lynx has moved into your house. It likes a thief who jumps.'
+        } else
+          came += ` Lynx: ${Math.min(25, home.dodges)} of 25 dodges, ${Math.min(10, home.stomps)} of 10 stomps.`
+    }
     save()
     let line = ''
     if (job)
@@ -1119,7 +1251,7 @@
             `<tr><td>${NAME[k]}${tally[k] > 1 ? ' x ' + tally[k] : ''}</td><td>${PTS[k] * tally[k]}</td></tr>`
         )
         .join('') +
-      `<tr><td>Points</td><td>${pts}</td></tr></table><p>${line}${pts} points buys ${pay} wheat. You have ${home.wheat} to spend on your house${can.length ? ', enough for the ' + can.join(' or the ') : ''}.</p>`
+      `<tr><td>Points</td><td>${pts}</td></tr></table><p>${line}${pts} points buys ${pay} wheat. You have ${home.wheat} to spend on your house${can.length ? ', enough for the ' + can.join(' or the ') : ''}.${came}</p>`
     $('again').textContent = job ? 'Play again' : 'Continue'
     $('house2').textContent = job ? 'Go home' : 'Play it again'
     $('end').hidden = false
@@ -1361,7 +1493,7 @@
     iris = 1
     dust = []
     wasHidden = false
-    for (const i of ['start', 'end', 'name', 'store', 'talk', 'pick']) $(i).hidden = true
+    for (const i of ['start', 'end', 'name', 'store', 'talk', 'pick', 'fate']) $(i).hidden = true
     hint.t = 0
     document.body.classList.remove('home', 'ride', 'talk')
     key.left = key.right = 0
@@ -1385,6 +1517,20 @@
       save()
     }
     if (f.kind === 'talk') return talk(f)
+    if (f.kind === 'choice') {
+      // the one decision in the story: what becomes of the countess
+      load(LEVELS.gallery)
+      pal = 'pangolin'
+      reset(true)
+      G.length = 0
+      for (const w of walls) w.up = false
+      P.x = P.far = LV.goal.x - 25
+      cam = Math.max(0, P.x - 90)
+      mode = 'end'
+      $('fate').hidden = false
+      $('fate-cage').focus()
+      return
+    }
     if (f.kind === 'ride') {
       mode = 'ride'
       document.body.classList.add('ride')
@@ -1412,6 +1558,15 @@
     bear: ['The bear', 'Lifts a heavy gate.', 'beari'],
     ram: ['The ram', 'Shoves a boulder down the road.', 'rami'],
     beetle: ['The beetle', 'Cuts the chain of a bridge.', 'beetlei'],
+    falcon: ['The falcon', 'Marks the guards you cannot see yet.', 'falconi'],
+    pangolin: ['The pangolin', 'Stops bullets with its scales.', 'pangolini'],
+    owl: ['The owl', 'Shows where each guard turns next.', 'owli'],
+    lynx: ['The lynx', 'Longer jumps. Nobody sees you in the air.', 'lynxi'],
+  }
+  function fate(k) {
+    home.fox = k
+    save()
+    go(flow + 1)
   }
   let picked = null
   function pick(list, then) {
@@ -1461,7 +1616,8 @@
     $('tip').textContent = f.tip || ''
   }
   function talk(f) {
-    const id = f.id
+    // the last scene depends on what the player chose
+    const id = f.fate ? (home.fox === 'home' ? 'endhome' : 'endcage') : f.id
     TK = { id, i: 0, lines: TALKS[id], f }
     if (f.at === 'home') {
       goHome(true)
@@ -1615,10 +1771,11 @@
     size()
     flow = -1
     load(LEVELS.job)
-    if (!k && (has('crow') || home.diane || home.dot))
-      return pick(['boar', ...(has('crow') ? ['crow'] : [])], job)
+    if (!k && ((home.pals || []).length || home.diane || home.dot))
+      return pick(['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].filter(has), job)
     if (!k) who = 'joey'
     pal = k || 'boar'
+    if (AID[pal]) TIPS = [[0, AID[pal].tip]]
     mode = 'play'
     reset(true)
     cam = 0
@@ -2013,6 +2170,7 @@
   }
   function zone([a, b, k], n) {
     if (k === 'guest') return guestArt((a + b) / 2, n)
+    if (k === 'statue') return statueArt(a, b, n)
     g.fillStyle = '#000'
     const w = b - a,
       L = LV.lamps && lit(n)
@@ -2518,6 +2676,7 @@
   function helpArt() {
     const w = Hp.wall,
       work = Hp.st === 'work'
+    if (Hp.k === 'pangolin') return petArt('pangolin', Hp.x, 0, 0.075, 1)
     if (Hp.k === 'beetle') {
       // it flies to the chain and chews
       const u = Math.min(1, (Hp.x - Hp.from) / Math.max(1, w.x - Hp.from)),
@@ -2663,7 +2822,28 @@
     g.fillRect(a - 8, -470, 8, 190)
     g.fillRect(b, -470, 8, 190)
     for (let x = a + 150; x < b - 100; x += 300) {
-      if (!on(x - 80, x + 80)) continue
+      if (!on(x - 80, x + 240)) continue
+      if (LV.frames) {
+        // a painting in a heavy frame, and a smaller one beside it
+        g.fillStyle = '#000'
+        g.fillRect(x - 60, -420, 120, 150)
+        g.fillStyle = '#fff'
+        g.fillRect(x - 48, -408, 96, 126)
+        g.fillStyle = '#000'
+        g.beginPath()
+        g.arc(x, -350, 20, 0, 7)
+        g.fill()
+        g.fillRect(x - 30, -330, 60, 48)
+        g.strokeRect(x + 110, -400, 80, 60)
+        g.beginPath()
+        g.moveTo(x + 110, -340)
+        g.lineTo(x + 140, -375)
+        g.lineTo(x + 160, -355)
+        g.lineTo(x + 175, -370)
+        g.lineTo(x + 190, -340)
+        g.fill()
+        continue
+      }
       // a tall window
       g.beginPath()
       g.moveTo(x - 34, -250)
@@ -2694,7 +2874,7 @@
     }
     // shadows, thrown up the wall behind each guest
     ZONES.forEach((z, n) => {
-      if (z[2] !== 'guest' || !on(z[0] - 100, z[1] + 200)) return
+      if (z[2] !== 'guest' || !LV.foxes || !on(z[0] - 100, z[1] + 200)) return
       g.save()
       g.translate((z[0] + z[1]) / 2 + 74, -18)
       g.scale(1.28, 1.28)
@@ -2702,6 +2882,211 @@
       guestShape(LV.foxes.includes(n) ? 2 : 0, LV.told.includes(n))
       g.restore()
     })
+  }
+  // an animal that is one picture: [image, x of its middle, y of its feet]. They all face left
+  const PET = {
+    pangolin: [560, 745],
+    owl: [665, 1700],
+    lynx: [630, 1225],
+    foxc: [560, 1265],
+  }
+  function petArt(k, x, y, s, dir) {
+    g.save()
+    g.translate(x, y)
+    g.scale(-dir * s, s)
+    g.translate(-PET[k][0], -PET[k][1])
+    put(k)
+    g.restore()
+  }
+  // whichever animal is helping him just now
+  function aidArt() {
+    const k = aid.k,
+      bob = Math.sin(t * 9) * 3
+    if (k === 'pangolin') petArt(k, P.x + P.dir * 66, 0, 0.075, P.dir)
+    if (k === 'lynx') petArt(k, P.x - P.dir * 105, -P.h * 0.8 + (P.h ? 0 : bob * 0.4), 0.105, P.dir)
+    if (k === 'owl') petArt(k, P.x - P.dir * 30, -318 - P.h + bob, 0.045, P.dir)
+    if (k === 'falcon') falconArt(aid.x + aid.dir * 120, -400 + bob * 2, 0.085, aid.dir)
+  }
+  // the owl's gift: which way a guard turns next, and how soon
+  function turnArt(e) {
+    if (e.dead || e.st !== 'patrol') return
+    const d = e.wait > 0 ? (e.x > (e.a + e.b) / 2 ? -1 : 1) : -e.dir,
+      left = e.wait > 0 ? e.wait : (e.dir > 0 ? e.b - e.x : e.x - e.a) / 72 + 1.5,
+      y = -272
+    g.save()
+    g.translate(e.x, y)
+    g.fillStyle = '#000'
+    g.strokeStyle = '#fff'
+    g.lineWidth = 3
+    g.beginPath()
+    g.moveTo(d * 26, 0)
+    g.lineTo(d * 6, -13)
+    g.lineTo(d * 6, -5)
+    g.lineTo(-d * 20, -5)
+    g.lineTo(-d * 20, 5)
+    g.lineTo(d * 6, 5)
+    g.lineTo(d * 6, 13)
+    g.closePath()
+    g.stroke()
+    g.fill()
+    g.font = '800 20px "Alegreya Sans",sans-serif'
+    g.textAlign = 'center'
+    g.strokeText(Math.ceil(left), 0, -20)
+    g.fillText(Math.ceil(left), 0, -20)
+    g.restore()
+  }
+  // the falcon's gift: every guard beyond the screen, pinned to the edge he is past
+  function scoutArt(vw) {
+    for (const side of [-1, 1]) {
+      const far = G.filter(
+        e =>
+          !e.dead && (side < 0 ? e.x < cam - 20 : e.x > cam + vw + 20) && Math.abs(e.x - P.x) < 2400
+      ).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))
+      far.slice(0, 4).forEach((e, i) => {
+        const x = side < 0 ? 30 : vw - 30,
+          y = -120 - i * 58,
+          r = 22 - i * 2
+        g.save()
+        g.translate(x, y)
+        g.fillStyle = '#000'
+        g.strokeStyle = '#fff'
+        g.lineWidth = 3
+        g.beginPath()
+        g.arc(0, 0, r, 0, 7)
+        g.fill()
+        g.stroke()
+        // a top hat, and an arrow for the way he faces
+        g.fillStyle = '#fff'
+        g.fillRect(-7, -12, 14, 11)
+        g.fillRect(-11, -2, 22, 3)
+        g.beginPath()
+        g.moveTo(e.dir * 13, 9)
+        g.lineTo(e.dir * 3, 3)
+        g.lineTo(e.dir * 3, 15)
+        g.fill()
+        g.fillRect(-e.dir * 9, 7, 12, 4)
+        g.restore()
+      })
+    }
+  }
+  // a black bust on a plinth
+  function statueArt(a, b, n) {
+    const x = (a + b) / 2,
+      w = b - a
+    g.fillStyle = '#000'
+    g.fillRect(a, -96, w, 96)
+    g.fillRect(a - 8, -108, w + 16, 14)
+    g.fillRect(a - 8, -12, w + 16, 12)
+    g.beginPath()
+    g.moveTo(x - 50, -106)
+    g.quadraticCurveTo(x - 52, -160, x - 16, -172)
+    g.lineTo(x - 14, -190)
+    g.arc(x, -212, 26, 2.2, 0.94)
+    g.lineTo(x + 16, -172)
+    g.quadraticCurveTo(x + 52, -160, x + 50, -106)
+    g.fill()
+    if (n % 2) {
+      // every other one wears a helmet with a plume
+      g.beginPath()
+      g.moveTo(x - 6, -236)
+      g.quadraticCurveTo(x + 30, -290, x + 44, -238)
+      g.quadraticCurveTo(x + 22, -256, x + 6, -234)
+      g.fill()
+    } else {
+      // the rest have long ears, like everyone at her ball
+      for (const d of [-1, 1]) {
+        g.beginPath()
+        g.ellipse(x + d * 12, -262, 8, 30, d * 0.16, 0, 7)
+        g.fill()
+      }
+    }
+  }
+  // a doorway covered by two spring guns. The pangolin rolls into it and takes the fire
+  function gunsArt(w) {
+    const x = w.x
+    g.fillStyle = '#000'
+    g.fillRect(x - 46, -300, 14, 300)
+    g.fillRect(x + 32, -300, 14, 300)
+    g.fillRect(x - 60, -318, 120, 20)
+    for (const y of [-200, -110]) {
+      g.fillRect(x + 20, y - 7, 14, 14)
+      g.fillRect(x - 6, y - 3, 28, 6)
+    }
+    if (w.up) {
+      // the lines of fire
+      g.strokeStyle = '#000'
+      g.lineWidth = 3
+      g.setLineDash([10, 12])
+      g.lineDashOffset = t * 160
+      for (const y of [-200, -110, -30]) {
+        g.beginPath()
+        g.moveTo(x + 30, y)
+        g.lineTo(x - 180, y)
+        g.stroke()
+      }
+      g.setLineDash([])
+    } else petArt('pangolin', x - 4, 0, 0.07, 1)
+  }
+  // the wagon with the cage on its back
+  function wagonArt(x, free) {
+    const roll = x / 46
+    g.fillStyle = '#000'
+    g.strokeStyle = '#000'
+    g.lineWidth = 6
+    g.fillRect(x - 130, -78, 260, 16)
+    g.beginPath()
+    g.moveTo(x + 130, -70)
+    g.lineTo(x + 215, -44)
+    g.stroke()
+    // the cage
+    g.fillRect(x - 100, -250, 200, 12)
+    for (let i = 0; i <= 8; i++) if (!free || i > 3) g.fillRect(x - 100 + i * 24.2, -250, 6, 176)
+    if (!free) petArt('pangolin', x, -78, 0.085, -1)
+    for (const d of [-78, 78]) {
+      g.fillStyle = '#000'
+      g.beginPath()
+      g.arc(x + d, -40, 40, 0, 7)
+      g.fill()
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.arc(x + d, -40, 27, 0, 7)
+      g.fill()
+      g.lineWidth = 5
+      for (let i = 0; i < 4; i++) {
+        const a = roll + (i * Math.PI) / 4
+        g.beginPath()
+        g.moveTo(x + d + Math.cos(a) * 30, -40 + Math.sin(a) * 30)
+        g.lineTo(x + d - Math.cos(a) * 30, -40 - Math.sin(a) * 30)
+        g.stroke()
+      }
+    }
+  }
+  // the countess at the end of her gallery. Her shadow on the wall is a fox
+  function throneArt(x) {
+    const off = TK && TK.ears
+    g.save()
+    g.globalAlpha = 0.3
+    g.translate(x + 150 + Math.sin(t * 0.9) * 2, -2)
+    g.transform(1, 0, -0.1, 1, 0, 0)
+    g.drawImage(IMG.fox, -150, -360, 300, 360)
+    g.restore()
+    g.save()
+    g.translate(x, 0)
+    g.rotate(Math.sin(t * 0.9) * 0.012)
+    g.scale(0.36, 0.36)
+    g.drawImage(IMG.lady, -170, -562)
+    // the ears she wears, and the ones underneath
+    g.fillStyle = '#000'
+    for (const d of [-1, 1]) {
+      g.beginPath()
+      if (off) {
+        g.moveTo(-32 + d * 30, -520)
+        g.lineTo(-32 + d * 44, -590)
+        g.lineTo(-32 + d * 8, -545)
+      } else g.ellipse(-32 + d * 22, -640, 15, 82, d * 0.14, 0, 7)
+      g.fill()
+    }
+    g.restore()
   }
   // a boulder across the road. Shoved, it rolls on and comes to rest
   function rockArt(w) {
@@ -2837,7 +3222,7 @@
     g.strokeStyle = '#000'
     g.globalAlpha = e.st === 'alert' ? 0.75 : 0.32
     g.lineWidth = 1.5
-    if (e.st === 'alert' && e.cool < 0.3 && !e.lost) {
+    if (e.st === 'alert' && e.cool < (up('lens') ? 0.55 : 0.3) && !e.lost) {
       g.globalAlpha = 1
       g.lineWidth = 4
     } else g.setLineDash([3, 9])
@@ -2929,7 +3314,7 @@
         TK && TK.id === 'hired'
           ? 230
           : TK && TK.f.x === 'goal'
-            ? LV.goal.x + (TK.id === 'wolf' ? 50 : 130)
+            ? LV.goal.x + (['wolf', 'caught', 'unmask'].includes(TK.id) ? 60 : 130)
             : TK
               ? P.x + 190
               : 0
@@ -2986,6 +3371,12 @@
     if (go && go.kind === 'jar' && on(go.x - 150, go.x + 300)) jarArt(go.x + 120, !!(TK && TK.free))
     if (go && go.kind === 'perch' && on(go.x - 400, go.x + 500))
       perchArt(go.x + 40, !!(TK && TK.free))
+    if (go && go.kind === 'throne' && on(go.x - 600, go.x + 600)) throneArt(go.x + 190)
+    if (LV.wagon) {
+      // it keeps ahead of him until it reaches the top of the hill
+      const x = TK ? go.x + 190 : Math.min(go.x + 190, Math.max(1500, P.far + 300))
+      if (on(x - 200, x + 200)) wagonArt(x, !!(TK && TK.free))
+    }
     if (go && go.kind === 'tank' && on(go.x - 200, go.x + 300))
       tankArt(go.x + 95, go.h, !!(TK && TK.free))
     if (go && go.kind === 'ledger' && on(go.x - 500, go.x + 500)) {
@@ -3012,6 +3403,7 @@
         else if (w.kind === 'vault') vaultArt(w)
         else if (w.kind === 'heavy') heavyArt(w)
         else if (w.kind === 'chain') chainArt(w)
+        else if (w.kind === 'fire') gunsArt(w)
         else if (w.up) brick(w.x, w.w)
       }
     for (const k of picks) if (!k.e && on(k.x - 60, k.x + 60)) hook(k)
@@ -3019,6 +3411,7 @@
     splats.forEach(paint)
     G.forEach(e => on(e.x - 420, e.x + 420) && sight(e))
     G.forEach(e => on(e.x - 120, e.x + 120) && guardArt(e))
+    if (aid && aid.k === 'owl') G.forEach(e => on(e.x - 60, e.x + 60) && turnArt(e))
     for (const k of picks)
       if (k.e && k.e.key)
         k.e.dead ? keyArt(k.e.x, -38) : keyArt(k.e.x - k.e.dir * 4, -122, '#fff', '#000')
@@ -3082,7 +3475,15 @@
       beast('boar', P.x + 170, Math.sin(t * 2) * 0.8, -1, 0.24, 0, 0, 0)
       if (TK.free) crowArt(P.x + 185, -205, -1, 0.07, 0.12 + Math.sin(t * 2.4) * 0.03, 0)
     }
-    if (TK && TK.id === 'wolf' && TK.hob) {
+    if (TK && TK.id === 'unmask' && TK.lovers) {
+      g.save()
+      g.translate(P.x + 330, 0)
+      g.scale(0.22, 0.22)
+      g.drawImage(IMG.lovers, -235, -690)
+      g.restore()
+    }
+    if (TK && TK.id === 'caught' && TK.free) petArt('pangolin', P.x + 95, 0, 0.085, -1)
+    if (TK && TK.hob && ['wolf', 'caught', 'unmask'].includes(TK.id)) {
       g.save()
       g.translate(P.x - 120, 0)
       g.scale(-0.26, 0.26)
@@ -3092,6 +3493,7 @@
     if (P.keys > 0 && !P.dead && mode === 'play') keyArt(P.x - P.dir * 30, -262 - P.h)
     if (B) boarArt()
     if (Hp) helpArt()
+    if (aid && mode === 'play') aidArt()
     if (C) {
       crowArt(
         C.x,
@@ -3248,6 +3650,7 @@
         g.fillRect(edge - 3, -3, 6, H / S)
       }
     }
+    if (aid && aid.k === 'falcon' && mode === 'play') scoutArt(vw)
     veil(base)
     if (flash > 0 && !calm) {
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -3263,7 +3666,16 @@
     TALL = 250,
     S0 = 230,
     S1 = 392 // room width, floor height, stairs run from S0 up to S1
-  const FLOOR = [0, 40, 90]
+  const FLOOR = [0, 40, 90, 150]
+  // upgrades: id, name, what it does, price
+  const UP = [
+    ['quick', 'Quick whistle', 'Animals come back sooner', 30],
+    ['thin', 'Thin paint', 'Animal paint fades sooner', 30],
+    ['round', 'Fifth bullet', 'Carry one more bullet', 40],
+    ['hush', 'Wrapped barrel', 'A shot is heard from half as far', 35],
+    ['matte', 'Matte mask', 'Guards take longer to be sure of you', 40],
+    ['lens', 'Lens mask', 'See sooner when a guard is about to fire', 25],
+  ]
   const SHOP = [
     // id, name, note, price, floor it stands on
     ['rug', 'Rag rug', '', 3, 0],
@@ -3469,6 +3881,16 @@
     }
   }
   function buy(id) {
+    const u = UP.find(i => i[0] === id)
+    if (u) {
+      if (up(id) || home.wheat < u[3]) return
+      home.wheat -= u[3]
+      home.up = [...(home.up || []), id]
+      save()
+      purse()
+      shelf()
+      return snd('score')
+    }
     const n = home.floors,
       it = SHOP.find(i => i[0] === id),
       cost = id === 'floor' ? FLOOR[n] : it[3]
@@ -3499,7 +3921,7 @@
       (n < FLOOR.length
         ? row(
             'floor',
-            n === 1 ? 'Second floor' : 'Third floor',
+            ['', 'Second floor', 'Third floor', 'Attic'][n],
             'Your house grows taller for good',
             FLOOR[n]
           )
@@ -3512,7 +3934,9 @@
           c,
           home.own.includes(id) ? 'Owned' : f >= n ? 'Locked' : ''
         )
-      ).join('')
+      ).join('') +
+      '<div><span><b>Upgrades</b><small>These change how a mission plays</small></span></div>' +
+      UP.map(([id, a, b, c]) => row(id, a, b, c, up(id) ? 'Owned' : '')).join('')
   }
   const box = (x, y, w, h, f = '#fff') => {
     g.fillStyle = f
@@ -3884,6 +4308,16 @@
     // the beetle climbs the wall, and the falcon keeps watch from the roof
     if (has('beetle')) beetleArt(ROOM - 26, -92 + Math.sin(t * 0.5) * 14, 0.03, 0)
     if (has('falcon')) falconArt(ROOM / 2 - 70, -home.floors * TALL - 52, 0.075, 1)
+    // the pangolin sleeps in a ball by the door. The owl takes the highest room, the lynx with it
+    const top = -(home.floors - 1) * TALL
+    if (has('pangolin')) petArt('pangolin', 62, 0, 0.05, 1)
+    if (has('owl')) {
+      g.fillStyle = '#000'
+      g.fillRect(36, top - 172, 60, 5)
+      petArt('owl', 66, top - 160, 0.034, 1)
+    }
+    if (has('lynx')) petArt('lynx', 196, top, 0.07, -1)
+    if (home.fox === 'home') petArt('foxc', up ? 330 : ROOM - 70, up, 0.075, 1)
     if (home.diane || (TK && TK.in))
       dianeArt({ x: 196, dir: -1, v: 0, ph: 0, h: 0, ear: 0, dead: 0 })
     if (home.dot && (!TK || TK.id !== 'crate' || TK.dot))
@@ -4072,6 +4506,8 @@
   $('pk-joey').onclick = () => whoSet('joey')
   $('pk-diane').onclick = () => whoSet('diane')
   $('pk-dot').onclick = () => whoSet('dot')
+  $('fate-cage').onclick = () => fate('cage')
+  $('fate-home').onclick = () => fate('home')
   $('again').onclick = () => (flow < 0 ? job(pal) : go(flow + 1))
   $('house1').onclick = () => {
     wake()
@@ -4187,6 +4623,7 @@
               Hp,
               who,
               glare,
+              aid,
               pal,
               mode,
               stats,

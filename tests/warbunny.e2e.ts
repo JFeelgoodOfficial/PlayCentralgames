@@ -92,6 +92,16 @@ test('every step of the chapter runs and draws without an error', async ({ page 
     'talk',
     'home',
     'home', // Chapter 9
+    'home',
+    'play',
+    'talk',
+    'home', // Chapter 10
+    'home',
+    'play',
+    'talk',
+    'end', // the choice
+    'home',
+    'home', // Chapter 11
   ])
   expect(errors).toEqual([])
 })
@@ -191,6 +201,8 @@ const LEVELS: [string, string][] = [
   ['The Masked Ball', 'w.go(34)'],
   ['The Quarry', 'w.go(38)'],
   ['The Bell Tower', 'w.go(42)'],
+  ['The Convoy', 'w.go(47)'],
+  ['The Gallery', 'w.go(51)'],
   ["Tonight's job with the boar", "w.job('boar')"],
   ["Tonight's job with the crow", "w.home.pals = ['crow']; w.job('crow')"],
 ]
@@ -209,7 +221,7 @@ for (const [name, start] of LEVELS)
     expect(r.tally.ghost).toBe(1)
   })
 
-for (const [name, start] of LEVELS.slice(2, 11))
+for (const [name, start] of LEVELS.slice(2, 13))
   test(`${name} can be finished untouchable`, async ({ page }) => {
     await bots(page)
     const r = await page.evaluate(start => {
@@ -641,4 +653,207 @@ test('chapters 7 to 9 bring Dot, the ram, the beetle and the falcon home', async
   expect(r.dot).toBe(1)
   expect(r.end.chap).toBe(9)
   expect(r.end.pals).toEqual(expect.arrayContaining(['ram', 'beetle', 'falcon']))
+})
+
+test('the pangolin blocks the spring guns, and walks ahead as a shield when there are none', async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const run = (n: number) => {
+      for (let i = 0; i < n; i++) w.step(1 / 60)
+    }
+    w.go(51)
+    w.s.G.forEach((e: any) => (e.dead = 1))
+    const q = w.s.walls.find((q: any) => q.kind === 'fire')
+    w.s.P.x = q.x - 300
+    w.key.right = 1
+    run(1)
+    w.key.right = 0
+    const shut = q.up
+    w.boar()
+    run(300)
+    const door = { shut, up: q.up, paint: w.s.splats.length }
+    // further on, with no guns in reach, it shields him from a guard in front
+    w.go(51)
+    const z = w.s.LV.zones[3]
+    w.s.P.x = (z[0] + z[1]) / 2
+    const e = w.s.G[1]
+    e.x = e.a = e.b = w.s.P.x + 260
+    e.dir = -1
+    w.s.P.dir = 1
+    run(20)
+    const before = w.hidden()
+    w.boar()
+    const during = w.hidden()
+    run(240)
+    return { door, before, during, kind: w.s.aid && w.s.aid.k, hp: w.s.P.hp, seen: e.st }
+  })
+  expect(r.door.shut).toBe(true)
+  expect(r.door.up).toBe(false)
+  expect(r.door.paint).toBeGreaterThan(5)
+  expect(r.before).toBe(true)
+  expect(r.during).toBe(false)
+  expect(r.kind).toBe('pangolin')
+  expect(r.seen).toBe('alert')
+  expect(r.hp).toBe(3)
+})
+
+test('the falcon drips paint ahead, and the lynx gives a longer jump nobody sees', async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const run = (n: number) => {
+      for (let i = 0; i < n; i++) w.step(1 / 60)
+    }
+    w.go(47)
+    w.s.G.forEach((e: any) => (e.dead = 1))
+    w.s.P.x = 600
+    w.s.P.dir = 1
+    w.boar()
+    run(200)
+    const falcon = {
+      kind: w.s.aid && w.s.aid.k,
+      ahead: w.s.splats.filter((q: any) => q.x > 700).length,
+      behind: w.s.splats.filter((q: any) => q.x < 560).length,
+    }
+    // how high one jump goes, without the lynx and with it
+    const peak = (pal: string) => {
+      w.home.pals = ['lynx']
+      w.job(pal)
+      w.s.G.forEach((e: any) => (e.x = e.a = e.b = 9000))
+      if (pal === 'lynx') w.boar()
+      w.jump()
+      let top = 0
+      for (let i = 0; i < 90; i++) {
+        w.step(1 / 60)
+        top = Math.max(top, w.s.P.h)
+      }
+      return top
+    }
+    const plain = peak('boar'),
+      lynx = peak('lynx')
+    // a guard looking straight at him does not notice him while he is in the air
+    w.job('lynx')
+    const e = w.s.G[0]
+    w.s.G.forEach((g: any) => (g.x = g.a = g.b = 9000))
+    w.s.P.x = 300
+    e.x = e.a = e.b = 520
+    e.dir = -1
+    w.boar()
+    w.jump()
+    // whatever he noticed before the jump left the ground is wiped: it must not grow in the air
+    let aware = 0,
+      up = false
+    for (let i = 0; i < 30; i++) {
+      w.step(1 / 60)
+      if (w.s.P.h > 40 && !up) {
+        up = true
+        e.aware = 0
+      } else if (w.s.P.h > 40) aware = Math.max(aware, e.aware)
+    }
+    return { falcon, plain, lynx, aware, paws: w.s.splats.length }
+  })
+  expect(r.falcon.kind).toBe('falcon')
+  expect(r.falcon.ahead).toBeGreaterThan(5)
+  expect(r.falcon.behind).toBe(0)
+  expect(r.lynx).toBeGreaterThan(r.plain * 1.2)
+  expect(r.aware).toBe(0)
+  expect(r.paws).toBeGreaterThan(2)
+})
+
+test('the player decides what becomes of the countess, and the story ends either way', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => {
+    ;(window as any).__stop = 1
+    ;(window as any).__wb.go(53)
+  })
+  await expect(page.locator('#fate')).toBeVisible()
+  await page.click('#fate-home')
+  const home = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const id = w.s.TK.id
+    w.go(55)
+    for (let i = 0; i < 20; i++) w.draw()
+    return { id, save: JSON.parse(localStorage.getItem('warbunny-home') || '{}') }
+  })
+  expect(home.id).toBe('endhome')
+  expect(home.save.fox).toBe('home')
+  expect(home.save.chap).toBe(11)
+  await page.evaluate(() => (window as any).__wb.go(53))
+  await page.click('#fate-cage')
+  const cage = await page.evaluate(() => {
+    const w = (window as any).__wb
+    return { id: w.s.TK.id, fox: w.home.fox }
+  })
+  expect(cage).toEqual({ id: 'endcage', fox: 'cage' })
+})
+
+test('the owl comes for a thief nobody sees, and the lynx for one who dodges and stomps', async ({
+  page,
+}) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.ghosts = 3
+    w.home.dodges = 25
+    w.home.stomps = 0
+    w.job('boar')
+    ;(window as any).wbGhost(w)
+    const first = [...(w.home.pals || [])]
+    w.job('boar')
+    ;(window as any).wbGhost(w)
+    return {
+      first,
+      pals: w.home.pals,
+      ghosts: w.home.ghosts,
+      text: document.getElementById('es')!.textContent,
+    }
+  })
+  expect(r.first).not.toContain('owl')
+  expect(r.ghosts).toBe(5)
+  expect(r.pals).toContain('owl')
+  expect(r.text).toContain('An owl has moved into your house')
+  // the unseen player stomps guards, so ten stomps arrive over the two runs or not at all
+  expect(r.pals.includes('lynx')).toBe(
+    r.text!.includes('A lynx has moved') || r.first.includes('lynx')
+  )
+})
+
+test('wheat buys upgrades, and each one changes a mission', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.home.wheat = 100
+    w.job('boar')
+    const four = w.s.P.ammo
+    w.buy('round')
+    w.buy('round')
+    w.buy('thin')
+    w.job('boar')
+    const five = w.s.P.ammo
+    w.s.P.x = 400
+    w.boar()
+    for (let i = 0; i < 40; i++) w.step(1 / 60)
+    return {
+      four,
+      five,
+      wheat: w.home.wheat,
+      up: w.home.up,
+      life: Math.max(...w.s.splats.map((q: any) => q.life)),
+    }
+  })
+  expect(r.four).toBe(4)
+  expect(r.five).toBe(5)
+  expect(r.wheat).toBe(30)
+  expect(r.up).toEqual(['round', 'thin'])
+  expect(r.life).toBeLessThan(14)
 })
