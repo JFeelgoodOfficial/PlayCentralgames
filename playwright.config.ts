@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
+  testMatch: '**/*.e2e.ts',
   timeout: 30000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -13,6 +14,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     trace: 'on-first-retry',
+    // Set PW_CHROMIUM to a Chromium binary to use one that is already installed.
+    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
 
   projects: [
@@ -43,7 +46,7 @@ export default defineConfig({
   webServer: process.env.BASE_URL
     ? undefined
     : {
-        command: 'npx serve . -p 3000',
+        command: 'npx serve . -l 3000 --no-request-logging',
         port: 3000,
         reuseExistingServer: !process.env.CI,
       },

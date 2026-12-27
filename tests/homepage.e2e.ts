@@ -9,8 +9,21 @@ test.describe('Play Central Games — Homepage', () => {
     await expect(page).toHaveTitle(/Play Central Games/i)
   })
 
-  test('hero heading renders', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /Games Worth Gathering For/i })).toBeVisible()
+  test('War Bunny leads the page with a 13+ label and a link to play', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1, name: 'War Bunny' })).toBeVisible()
+    await expect(page.locator('#warbunny .wb-age')).toHaveText(/13\+/)
+    await expect(page.locator('#warbunny a.wb-play')).toHaveAttribute('href', '/warbunny')
+  })
+
+  test('Bunny Warren sits below War Bunny', async ({ page }) => {
+    const wb = await page.locator('#warbunny').boundingBox()
+    const bw = await page.locator('#bunny-warren').boundingBox()
+    expect(bw!.y).toBeGreaterThan(wb!.y + wb!.height - 1)
+  })
+
+  test('the sold-out card game offers no buy button', async ({ page }) => {
+    await expect(page.locator('#buy .btn-buy')).toBeDisabled()
+    await expect(page.getByText(/Buy Bunny Warren/i)).toHaveCount(0)
   })
 
   test('Bunny Warren section heading renders', async ({ page }) => {

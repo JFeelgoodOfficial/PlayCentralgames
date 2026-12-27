@@ -4,16 +4,23 @@
 ## About
 
 Play Central Games is an independent game studio that makes fun, accessible
-games for families and casual players. Our flagship product is Bunny Warren,
-a strategic family card game, available both as a physical product and as a
-free browser game.
+games for families and casual players. Our newest game is War Bunny, a free
+black and white stealth action game for the browser, for ages 13 and up. We
+also make Bunny Warren, a strategic family card game for ages 10 and up,
+available as a physical product and as a free browser game.
 
 ## Pages
 
 - Homepage: https://playcentralgames.com
-  A landing page for Play Central Games introducing Bunny Warren and the
-  studio's other titles, with links to play online and purchase the physical
-  card game.
+  Introduces War Bunny with a link to play it, followed by a Bunny Warren
+  section with the online card game, its rules and the physical card game
+  (first print run sold out).
+
+- War Bunny (play online): https://playcentralgames.com/warbunny
+  A side-scrolling stealth action game for ages 13 and up. You play a masked
+  rabbit who robs a hill estate at night and rescues caged animals. Black
+  shapes hide you, white ground exposes you, and only the animals have color.
+  Free, no download or account required.
 
 - Bunny Warren (play online): https://playcentralgames.com/game
   A browser-based implementation of Bunny Warren, a strategic card game for
@@ -22,9 +29,9 @@ free browser game.
 
 ## Products
 
-- **Bunny Warren** — Physical card game, 2–4 players, suitable for ages 7+.
-  A strategic set-collection game with a warren-building theme. Available via
-  Amazon and iExploreArt.
+- **Bunny Warren** — Physical card game, 2–4 players, suitable for ages 10+.
+  A strategic set-collection game with a warren-building theme. The first
+  print run of 100 decks has sold out.
 
 ## Contact & Social
 
