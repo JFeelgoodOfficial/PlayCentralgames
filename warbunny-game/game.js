@@ -31,6 +31,18 @@
     wl2: [788, 700, 2],
     wl3: [440, 750, 2],
     wl4: [225, 890, 2],
+    deer: [82, 6, 2],
+    dl1: [581, 845, 2],
+    dl2: [461, 1119, 2],
+    dl3: [225, 1087, 2],
+    dl4: [63, 1018, 2],
+    bear: [70, 5, 2],
+    brl1: [934, 450, 2],
+    brl2: [665, 600, 2],
+    brl3: [360, 610, 2],
+    brl4: [33, 480, 2],
+    octopus: [6, 4, 3],
+    dtop: [18.5, 11.5, 1],
   }
   const IMGDIR = 'images/warbunny/'
   const IMG = {}
@@ -98,6 +110,16 @@
     out: 500,
     tower: 500,
     kennel: 500,
+    pen: 500,
+    tank: 500,
+    ledger: 500,
+    door: 500,
+  }
+  const DONE = {
+    pen: 'You reached the deer',
+    tank: 'You reached the tank',
+    ledger: 'You have the ledger',
+    door: 'You are out',
   }
   const JUMP = 760,
     GRAV = 1900,
@@ -124,6 +146,10 @@
     walls = [],
     picks = [], // things the crow can fetch: a key on a hook {x, y} or on a guard {e}
     C = null, // the crow, while it is flying
+    D = null, // the deer, while it is leaping
+    Hp = null, // the octopus or the bear, while it opens a door
+    carts = [], // covered carts: hiding places that roll
+    who = 'joey', // who is on the mission: joey or diane
     hint = { s: '', t: 0 },
     cam = 0,
     t = 0,
@@ -168,10 +194,20 @@
           x,
           w: 56,
           up: true,
+          brick: true,
           tower: LV.goal.kind === 'tower' && i === brick.length - 1,
         })),
-        ...((alt ? alt.bars : LV.bars) || []).map(x => ({ x, w: 30, up: true, bars: true })),
-      ]
+        ...((alt ? alt.bars : LV.bars) || []).map(x => ({
+          x,
+          w: 30,
+          up: true,
+          bars: true,
+          see: true,
+        })),
+        ...(LV.vaults || []).map(x => ({ x, w: 70, up: true, kind: 'vault' })),
+        ...(LV.heavy || []).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
+      ].sort((a, b) => a.x - b.x)
+      carts = (LV.carts || []).map(([x, max]) => ({ x, max, w: 150 }))
       picks = ((alt ? alt.keys : LV.keys) || []).map(([x, y]) => ({ x, y }))
       if (LV.keyGuard !== undefined) {
         G[LV.keyGuard].key = 1
@@ -187,7 +223,7 @@
         }
     }
     const keys = full || !P ? 0 : P.keys || 0
-    C = null
+    C = D = Hp = null
     P = {
       keys,
       x: CHECK[check],
@@ -206,6 +242,7 @@
       still: 0,
       h: 0,
       vy: 0,
+      on: 0,
       far: CHECK[check],
     }
     B = null
@@ -215,10 +252,22 @@
     hud()
   }
   const lit = i => !!LV.lamps && LV.lamps.includes(i) && !LV.out.includes(i)
-  const zoneAt = x => ZONES.find((z, i) => x > z[0] + 14 && x < z[1] - 14 && !lit(i))
+  const zoneAt = x =>
+    ZONES.find((z, i) => x > z[0] + 14 && x < z[1] - 14 && !lit(i)) ||
+    carts.find(c => x > c.x + 14 && x < c.x + c.w - 14)
+  // a building stands between two points, or one of them is inside it
+  const roofed = (a, b) =>
+    (LV.roofs || []).some(r => Math.min(a, b) < r[1] + 20 && Math.max(a, b) > r[0] - 20)
+  // the height of whatever is under him: a roof he is above, or the ground
+  const floorAt = (x, h) =>
+    (LV.roofs || []).reduce(
+      (m, r) => (x > r[0] - 20 && x < r[1] + 20 && h >= r[2] - 1 ? r[2] : m),
+      0
+    )
   const painted = x => splats.some(s => Math.abs(s.x - x) < 48 && s.life > 2.5)
   const hidden = () => P.h < 1 && !!zoneAt(P.x) && !painted(P.x) && P.lit <= 0
-  const blocked = (a, b) => walls.some(w => w.up && !w.bars && (a - w.x) * (b - w.x) < 0)
+  const blocked = (a, b) =>
+    walls.some(w => w.up && !w.see && (a - w.x) * (b - w.x) < 0) || roofed(a, b)
   const has = k => k === 'boar' || (home.pals || []).includes(k)
   // a short message in place of the level's tip
   function note(s) {
@@ -294,10 +343,15 @@
   }
   function jump() {
     if (mode === 'home') return upstairs()
-    if (((mode === 'play' && open('jump')) || mode === 'ride') && !P.dead && P.h <= 0) {
+    if (
+      !P.dead &&
+      !D &&
+      (mode === 'ride' ? P.h <= 0 : mode === 'play' && open('jump') && P.on >= 0)
+    ) {
       P.vy = JUMP
+      P.on = -1
       snd('jump')
-      puff(P.x, 0, 4, 120)
+      puff(P.x, -P.h, 4, 120)
     }
   }
   function boar() {
@@ -307,8 +361,10 @@
       snd('boar')
       return
     }
-    if (mode !== 'play' || !LV.boar || P.dead || P.boar < 1 || B || C) return
+    if (mode !== 'play' || !LV.boar || P.dead || P.boar < 1 || B || C || D || Hp) return
     if (pal === 'crow') return crowCall()
+    if (pal === 'deer') return deerCall()
+    if (pal === 'octopus' || pal === 'bear') return helpCall()
     P.boar = 0
     B = { x: P.x - P.dir * 360, dir: P.dir, go: 0, last: P.x - P.dir * 360 }
     snd('boar')
@@ -371,6 +427,107 @@
       C.last += Math.sign(C.x - C.last) * 34
       splat(C.last)
       splats[splats.length - 1].life = 8
+    }
+  }
+  // guards near a noise leave their rounds to look at it
+  function rouse(x, far) {
+    for (const e of G)
+      if (!e.dead && Math.abs(e.x - x) < far && e.st === 'patrol' && !(e.stun > 0)) {
+        e.st = 'search'
+        e.seek = x
+        e.lost = 0
+        e.wait = 0.4
+      }
+  }
+  // The deer carries him to the nearest rooftop ahead. Its paint lands where it took off.
+  function deerCall() {
+    const r = (LV.roofs || []).filter(
+      ([a, b, h]) =>
+        !(P.on === h && P.x > a - 20 && P.x < b + 20) &&
+        (P.dir > 0 ? a - 20 > P.x && a - P.x < 440 : b + 20 < P.x && P.x - b < 440)
+    )[0]
+    if (!r) return note('No rooftop in reach. Stand closer and face it.')
+    P.boar = 0
+    D = { x0: P.x, h0: P.h, x1: P.dir > 0 ? r[0] + 60 : r[1] - 60, h1: r[2], t: 0 }
+    snd('boar')
+    for (let i = 0; i < 7; i++) {
+      splat(P.x + (rand() - 0.5) * 170)
+      splats[splats.length - 1].life = 8
+    }
+    rouse(P.x, 620)
+    hud()
+  }
+  function deerStep(dt) {
+    D.t += dt
+    const u = Math.min(1, D.t / 0.85)
+    P.h = D.h0 + (D.h1 - D.h0) * u + 600 * u * (1 - u)
+    P.vy = 0
+    P.on = -1
+    if (u >= 1) {
+      P.h = P.on = D.h1
+      snd('land')
+      puff(P.x, -P.h, 9, 220)
+      const x = D.x1
+      D = null
+      return x
+    }
+    return D.x0 + (D.x1 - D.x0) * u
+  }
+  // The octopus and the bear each open one kind of door. They walk to it, leaving paint, and work on it.
+  function helpCall() {
+    const kind = pal === 'octopus' ? 'vault' : 'heavy',
+      w = walls.find(q => q.up && q.kind === kind && q.x > P.x && q.x - P.x < 620)
+    if (!w)
+      return note(
+        pal === 'octopus' ? 'No levers here for the octopus.' : 'No gate here for the bear.'
+      )
+    P.boar = 0
+    const x = pal === 'bear' ? P.x - 230 : P.x + 80
+    Hp = { k: pal, wall: w, x, last: x, from: P.x, t: 0, st: 'go', go: 0 }
+    snd(pal === 'bear' ? 'boar' : 'crow')
+    hud()
+  }
+  function helpStep(dt) {
+    const bear = Hp.k === 'bear',
+      w = Hp.wall
+    Hp.go += dt
+    Hp.t += dt
+    if (Hp.st === 'go') {
+      Hp.x += (bear ? 330 : 250) * dt
+      while (Hp.x - Hp.last > 34) {
+        Hp.last += 34
+        // the paint starts a step ahead of where he was called from
+        if (Hp.last - 50 > Hp.from + 60) {
+          splat(Hp.last - 50)
+          splats[splats.length - 1].life = 8
+        }
+      }
+      if (bear)
+        for (const e of G)
+          if (!e.dead && Math.abs(e.x - Hp.x) < 80) {
+            drop(e, 1)
+            score('boar', 'Flattened', e.x)
+          }
+      if (Hp.x >= w.x - 125) {
+        Hp.st = 'work'
+        Hp.t = 0
+      }
+    } else if (Hp.st === 'work') {
+      if (Hp.t > (bear ? 1.1 : 1.5)) {
+        w.up = false
+        snd('gate')
+        shake = 10
+        for (let i = 0; i < 8; i++) {
+          splat(w.x - 210 + rand() * 330)
+          splats[splats.length - 1].life = 8
+        }
+        rouse(w.x - 60, 650)
+        Hp.st = 'done'
+        Hp.t = 0
+      }
+    } else if (Hp.t > 1.2) {
+      puff(Hp.x, -60, 9, 200)
+      Hp = null
     }
   }
   function splat(x) {
@@ -437,22 +594,30 @@
     }
     stats.time += dt
     dusty(dt)
-    if (P.h > 0 || P.vy > 0) {
-      P.h += P.vy * dt
-      P.vy -= GRAV * dt
-      if (P.h <= 0) {
-        P.h = P.vy = 0
-        snd('land')
-        puff(P.x, 0, 7, 190)
-      }
+    if (!D) {
+      const fl = floorAt(P.x, P.h)
+      if (P.h > fl || P.vy > 0) {
+        const was = P.h
+        P.h += P.vy * dt
+        P.vy -= GRAV * dt
+        P.on = -1
+        const f2 = floorAt(P.x, was)
+        if (P.h <= f2 && P.vy <= 0) {
+          P.h = P.on = f2
+          P.vy = 0
+          snd('land')
+          puff(P.x, -f2, 7, 190)
+        }
+      } else P.on = fl
     }
     // player
     if (P.dead) {
       P.dead += dt
       if (P.dead > 1.7) reset(false)
     } else {
-      const w = (key.right ? 1 : 0) - (key.left ? 1 : 0)
-      P.v += (w * 185 - P.v) * Math.min(1, dt * 12)
+      const w = D ? 0 : (key.right ? 1 : 0) - (key.left ? 1 : 0),
+        cart = P.h < 1 && carts.find(c => P.x > c.x + 14 && P.x < c.x + c.w - 14 && c.x < c.max)
+      P.v += (w * (cart && w > 0 ? 110 : 185) - P.v) * Math.min(1, dt * 12)
       if (w) P.dir = w
       let nx = P.x + P.v * dt
       for (const w of walls)
@@ -465,14 +630,33 @@
           } else {
             nx = w.x - 52
             if (w.bars && !C && hint.t <= 0) note('Locked. Send the crow for the key.')
+            if (w.kind && !Hp && hint.t <= 0)
+              note(
+                w.kind === 'vault'
+                  ? 'Four levers, all at once. Call the octopus.'
+                  : 'Too heavy to lift. Call the bear.'
+              )
           }
+        }
+      for (const [a, b, h] of LV.roofs || [])
+        if (P.h < h - 1) {
+          if (nx > a - 34 && nx < b + 34) nx = P.x < (a + b) / 2 ? a - 34 : b + 34
         }
       for (const f of LV.fences || [])
         if (P.h < 42) {
           if (P.x <= f - 24 && nx > f - 24) nx = f - 24
           if (P.x >= f + 24 && nx < f + 24) nx = f + 24
         }
+      if (D) nx = deerStep(dt)
+      if (cart && nx > P.x) cart.x = Math.min(cart.max, cart.x + nx - P.x)
       P.x = Math.max(40, Math.min(END, nx))
+      if (LV.hoods && P.h > 60 && P.h < 200)
+        for (const i of LV.lamps)
+          if (lit(i) && Math.abs(P.x - (ZONES[i][0] + ZONES[i][1]) / 2) < 46) {
+            LV.out.push(i)
+            snd('lamp')
+            pops.push({ x: P.x, y: -300, s: 'Hood down', t: 0 })
+          }
       const foot = Math.floor(P.ph / Math.PI)
       P.ph += Math.abs(P.v) * dt * 0.034
       if (Math.floor(P.ph / Math.PI) !== foot && P.h <= 0) {
@@ -486,8 +670,8 @@
       P.aim = Math.max(0, P.aim - dt)
       P.lit = Math.max(0, P.lit - dt)
       P.hurt = Math.max(0, P.hurt - dt)
-      if (P.boar < 1 && !B && !C) {
-        P.boar = Math.min(1, P.boar + dt / (pal === 'crow' ? 8 : 12))
+      if (P.boar < 1 && !B && !C && !D && !Hp) {
+        P.boar = Math.min(1, P.boar + dt / ({ crow: 8, deer: 9, octopus: 10 }[pal] || 12))
         $('boar').style.setProperty('--c', P.boar * 100 + '%')
       }
       CHECK.forEach((c, i) => {
@@ -495,7 +679,7 @@
       })
       if (P.x > P.far) P.far = P.x
       pad()
-      if (P.x > LV.goal.x - 25) finish()
+      if (P.x > LV.goal.x - 25 && (!LV.goal.h || P.on >= LV.goal.h)) finish()
     }
     ears(P, dt)
     // guards
@@ -523,9 +707,15 @@
         snd('score')
       }
       const cover = hidden() && (P.still > 0.12 || ad > 100)
-      const sees = !P.dead && front && ad < 350 && !blocked(e.x, P.x) && !cover
+      e.stun = Math.max(0, (e.stun || 0) - dt)
+      const sees =
+        !P.dead && front && ad < 350 && P.h < 180 && !(e.stun > 0) && !blocked(e.x, P.x) && !cover
       if (sees) {
-        e.aware = Math.min(1, e.aware + dt / (0.3 + (ad / 350) * 0.8))
+        // Diane walks softer: guards take longer to be sure of her
+        e.aware = Math.min(
+          1,
+          e.aware + (dt * (who === 'diane' ? 0.7 : 1)) / (0.3 + (ad / 350) * 0.8)
+        )
         e.lost = 0
         e.seek = P.x
       } else {
@@ -565,7 +755,8 @@
           const k = e.seek - e.x
           if (
             Math.abs(k) > 70 &&
-            !walls.some(w => w.up && Math.abs(e.x + Math.sign(k) * 40 - w.x) < 20)
+            !walls.some(w => w.up && Math.abs(e.x + Math.sign(k) * 40 - w.x) < 20) &&
+            !roofed(e.x + Math.sign(k) * 60, e.x + Math.sign(k) * 60)
           ) {
             e.dir = Math.sign(k)
             v = e.dir * 105
@@ -606,13 +797,25 @@
                 })
             }
           }
-      if (walls.some(w => w.up && !w.bars && hit(w.x))) s.off = 1
+      if (walls.some(w => w.up && !w.see && hit(w.x)) || (s.y > -230 && roofed(s.x, s.x))) s.off = 1
       else if (s.mine) {
         for (const e of G)
           if (!s.off && !e.dead && s.y > -205 && hit(e.x)) {
             s.off = 1
-            drop(e, Math.sign(s.v))
-            score('shot', 'Shot', e.x)
+            if (who === 'diane') {
+              // her gun is light: it puts a guard down for a few seconds and no more
+              e.stun = 5
+              e.st = 'search'
+              e.seek = e.x
+              e.wait = 5
+              e.lost = 0
+              e.aware = 0
+              e.aim = 0
+              score('shot', 'Stunned', e.x)
+            } else {
+              drop(e, Math.sign(s.v))
+              score('shot', 'Shot', e.x)
+            }
           }
       } else if (!P.dead && !s.gone && hit(P.x)) {
         if (P.h > CLEAR) {
@@ -643,7 +846,7 @@
           drop(e, B.dir)
           score('boar', 'Flattened', e.x)
         }
-      const wall = walls.find(w => w.up && !w.bars && Math.abs(B.x + B.dir * 70 - w.x) < 40)
+      const wall = walls.find(w => w.up && w.brick && Math.abs(B.x + B.dir * 70 - w.x) < 40)
       if (wall) {
         wall.up = false
         B.broke = wall
@@ -666,6 +869,7 @@
       } else if (Math.abs(B.x - P.x) > 1050) B = null
     }
     if (C) crowStep(dt)
+    if (Hp) helpStep(dt)
     for (const s of splats) {
       s.age += dt
       s.life -= dt
@@ -738,15 +942,19 @@
               ? 'The tower is open'
               : kind === 'kennel'
                 ? 'You reached the wolf'
-                : 'You reached the wheat'
-    score(['gate', 'out', 'tower', 'kennel'].includes(kind) ? kind : 'wheat')
+                : DONE[kind] || 'You reached the wheat'
+    score(PTS[kind] && kind !== 'cage' ? kind : 'wheat')
     if (ghost) score('ghost')
     if (dare) score('daring')
     if (!ride) score('ammo', '', 0, 0, open('shoot') ? P.ammo : 0)
     const NAME = {
       gate: 'Inside the estate',
       wheat: 'Wheat reached',
-      out: RD.sun ? 'Outran the sunrise' : 'Escaped together',
+      out: RD.sun ? 'Outran the sunrise' : RD.clock ? 'Beat the gate' : 'Escaped together',
+      pen: 'Pen reached',
+      tank: 'Tank reached',
+      ledger: 'Ledger taken',
+      door: 'Out of the cellar',
       tower: 'Tower opened',
       kennel: 'Kennel reached',
       ghost: 'Never seen',
@@ -856,11 +1064,15 @@
           x,
           e: k === 'guard' ? Object.assign(guard(x, x), { dir: -1 }) : null,
         })),
-      mob: L.sun
-        ? []
-        : [0, 1, 2].map(i => Object.assign(guard(0, 0), { gap: 205 + i * 95, ph: i * 2, v: 300 })),
+      mob:
+        L.sun || L.clock
+          ? []
+          : [0, 1, 2].map(i =>
+              Object.assign(guard(0, 0), { gap: 205 + i * 95, ph: i * 2, v: 300 })
+            ),
       sun: L.sun ? at - L.sun.gap : -1e9,
       slow: 0,
+      left: L.clock ? L.clock * (1 - at / (L.end - 450)) + (at ? 0.8 : 0) : 0,
     }
     cam = at - 120
     hud()
@@ -915,6 +1127,15 @@
         note('The light caught you.')
       }
     }
+    if (RD.clock && !P.dead) {
+      R.left -= dt
+      if (R.left <= 0) {
+        P.hp = 1
+        P.hurt = 0
+        hurt()
+        note('The gate shut. Sprint more often.')
+      }
+    }
     while (P.x - R.last > 38) {
       R.last += 38
       splat(R.last - 120)
@@ -940,7 +1161,7 @@
       if (q.k === 'rail' && Math.abs(d) < 58 && P.h < 44) {
         q.off = 1
         smash(q, 9, 50)
-        if (RD.sun) R.slow = 0.7
+        if (RD.sun || RD.clock) R.slow = 0.7
         hurt()
       }
       if (q.k === 'wall' && d < 120) {
@@ -1007,7 +1228,9 @@
           ? hint.s
           : RD.sun && gap < 260 && !P.dead
             ? 'The light is right behind you. Sprint!'
-            : TIPS.filter(z => P.x >= z[0]).pop()[1]
+            : RD.clock && R.left < 4 && !P.dead
+              ? 'The gate is almost shut. Sprint!'
+              : TIPS.filter(z => P.x >= z[0]).pop()[1]
     if ($('tip').textContent !== tip) $('tip').textContent = tip
     if (P.x > END - 450) finish()
   }
@@ -1043,10 +1266,54 @@
     }
     load(LEVELS[f.id])
     pal = LV.need || 'boar'
+    // once Diane has joined, the player chooses who goes
+    if (home.diane) return pick([pal], begin)
+    who = 'joey'
+    begin()
+  }
+  function begin() {
     mode = 'play'
     reset(true)
     cam = 0
     pad()
+  }
+  // The card that asks who goes and which animal comes. list: the animals on offer.
+  const PALS = {
+    boar: ['The boar', 'Breaks the brick wall.', 'boar'],
+    crow: ['The crow', 'Fetches the key to the gate.', 'crowi'],
+    deer: ['The deer', 'Leaps to a rooftop.', 'deeri'],
+    octopus: ['The octopus', 'Pulls four levers at once.', 'octopusi'],
+    bear: ['The bear', 'Lifts a heavy gate.', 'beari'],
+  }
+  let picked = null
+  function pick(list, then) {
+    picked = then
+    mode = 'end'
+    who = home.diane && home.who === 'diane' ? 'diane' : 'joey'
+    $('pw').hidden = !home.diane
+    $('pa').innerHTML = list
+      .map(
+        k =>
+          `<button type="button" class="alt pk" id="pk-${k}" data-k="${k}"><img src="${IMGDIR}${PALS[k][2]}.png" alt=""><span><b>${PALS[k][0]}</b>${PALS[k][1]}</span></button>`
+      )
+      .join('')
+    whoShow()
+    $('pick').hidden = false
+    $('pa').firstElementChild.focus()
+  }
+  function whoShow() {
+    $('pk-joey').setAttribute('aria-pressed', who === 'joey')
+    $('pk-diane').setAttribute('aria-pressed', who === 'diane')
+    $('pwn').textContent =
+      who === 'diane'
+        ? 'Diane walks softer, so guards are slower to spot her. Her shots only stun.'
+        : 'Joey is the thief. Steady on his feet, and his shots count.'
+  }
+  function whoSet(k) {
+    who = k
+    home.who = k
+    save()
+    whoShow()
   }
   // how many chapters are finished, and which chapter a step belongs to
   const chap = () => home.chap || (home.done ? 1 : 0)
@@ -1055,6 +1322,7 @@
     const n = chapterOf(i)
     home.chap = Math.max(chap(), n)
     if (f.pal && !has(f.pal)) home.pals = [...(home.pals || []), f.pal]
+    if (f.who) home[f.who] = 1
     if (!rerun) home.ch = i + 1
     save()
     flow = -1
@@ -1083,6 +1351,8 @@
         G.length = 0
       }
       P.x = P.far = f.x === 'goal' ? LV.goal.x - 25 : f.x || 135
+      if (f.up) P.h = P.on = LV.goal.h
+      who = 'joey'
     }
     cam = Math.max(0, P.x - 90)
     document.body.classList.add('talk')
@@ -1213,12 +1483,9 @@
     size()
     flow = -1
     load(LEVELS.job)
-    if (!k && has('crow')) {
-      mode = 'end'
-      $('pick').hidden = false
-      $('pk-boar').focus()
-      return
-    }
+    if (!k && (has('crow') || home.diane))
+      return pick(['boar', ...(has('crow') ? ['crow'] : [])], job)
+    if (!k) who = 'joey'
     pal = k || 'boar'
     mode = 'play'
     reset(true)
@@ -1279,7 +1546,7 @@
     const A = one(o.ph),
       C = one(o.ph + Math.PI),
       dep = q => (Math.cos(q[0]) + Math.cos(q[1])) * L,
-      air = Math.min(1, (o.h || 0) / 45)
+      air = Math.min(1, ((o.h || 0) - Math.max(0, o.on || 0)) / 45)
     if (o.sit) {
       A[0] = 1.25
       A[1] = -0.35
@@ -1431,6 +1698,31 @@
         ['wl3', 560, 800, 3.3],
       ],
     },
+    // a fifth value of 1 puts a leg in front of the body
+    deer: {
+      ox: 440,
+      oy: 1566,
+      k: 0.6,
+      seat: 78,
+      legs: [
+        ['dl2', 508, 1150, 0],
+        ['dl4', 178, 1100, 2.6],
+        ['dl1', 713, 1080, 0.7, 1],
+        ['dl3', 318, 1130, 3.3, 1],
+      ],
+    },
+    bear: {
+      ox: 740,
+      oy: 905,
+      k: 0.52,
+      seat: 60,
+      legs: [
+        ['brl2', 800, 640, 0],
+        ['brl4', 150, 560, 2.6],
+        ['brl1', 1050, 560, 0.7, 1],
+        ['brl3', 480, 640, 3.3, 1],
+      ],
+    },
   }
   function beast(kind, x, y, dir, s, q, amp, tilt, lie) {
     const b = BEAST[kind]
@@ -1439,8 +1731,10 @@
     g.scale(dir * s * b.k, s * b.k)
     g.rotate(tilt)
     g.translate(-b.ox, -b.oy)
-    if (!lie) b.legs.forEach(([k, x, y, o]) => spin(x, y, Math.sin(q + o) * amp, () => put(k)))
+    const leg = ([k, x, y, o]) => spin(x, y, Math.sin(q + o) * amp, () => put(k))
+    if (!lie) b.legs.filter(l => !l[4]).forEach(leg)
     put(kind)
+    if (!lie) b.legs.filter(l => l[4]).forEach(leg)
     g.restore()
   }
   // The crow: body, one wing that beats, and a head that nods. tilt leans it forward to fly.
@@ -1453,6 +1747,26 @@
     put('crow')
     spin(880, 215, Math.sin(t * 3) * 0.04, () => put('crowhead'))
     spin(760, 300, flap, () => put('crowwing'))
+    g.restore()
+  }
+  // Diane: everything above the hem of her dress is one piece. Her legs are drawn like Joey's.
+  function dianeArt(o) {
+    stand(o, 0.225, 170, 853, () => {
+      g.save()
+      legs(o, 182, 606, 22, 121, 46, 853)
+      const go = Math.min(1, Math.abs(o.v) / 70)
+      spin(176, 600, go * 0.05 + Math.sin(t * 2.2) * 0.006, () => put('dtop'))
+      g.restore()
+    })
+  }
+  const hero = o => (who === 'diane' && mode === 'play' ? dianeArt(o) : rabbit(o))
+  function octoArt(x, y, s, dir = 1) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(Math.sin(t * 2.3) * 0.05)
+    g.scale(dir * s, s)
+    g.translate(-658, -627)
+    put('octopus')
     g.restore()
   }
   function keyArt(x, y, c = '#000', o = '#fff') {
@@ -1860,11 +2174,209 @@
       g.restore()
     }
   }
+  // a building he cannot walk through. Its roof is a place to run
+  function roofArt([a, b, h]) {
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = 3
+    g.fillRect(a - 20, -h, b - a + 40, h)
+    g.strokeRect(a - 20, -h, b - a + 40, h)
+    g.fillStyle = '#000'
+    g.fillRect(a - 34, -h - 10, b - a + 68, 10)
+    for (let x = a + 40; x < b - 30; x += 150) {
+      g.fillRect(x, -h + 46, 22, 46)
+      g.strokeRect(x - 30, -70, 82, 70)
+      g.beginPath()
+      g.moveTo(x - 30, -70)
+      g.lineTo(x + 52, 0)
+      g.moveTo(x + 52, -70)
+      g.lineTo(x - 30, 0)
+      g.stroke()
+    }
+  }
+  function cartArt(c) {
+    const x = c.x,
+      w = c.w
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.moveTo(x, -34)
+    g.lineTo(x, -150)
+    g.quadraticCurveTo(x + w / 2, -250, x + w, -150)
+    g.lineTo(x + w, -34)
+    g.fill()
+    g.fillRect(x - 46, -52, 50, 7)
+    for (const q of [x + 30, x + w - 30]) {
+      g.beginPath()
+      g.arc(q, -24, 24, 0, 7)
+      g.fill()
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.arc(q, -24, 8, 0, 7)
+      g.fill()
+      g.fillStyle = '#000'
+    }
+    // the rail it runs on
+    g.fillRect(x, -3, c.max + w - x, 3)
+    g.fillRect(c.max + w, -22, 6, 22)
+  }
+  // the vault door: a white slab with a wheel, and four levers beside it
+  function vaultArt(w) {
+    const x = w.x,
+      up = w.up ? 0 : 250
+    g.fillStyle = '#000'
+    g.fillRect(x - 48, -330, 96, 22)
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = 4
+    g.fillRect(x - 35, -308 - up, 70, 308)
+    g.strokeRect(x - 35, -308 - up, 70, 308)
+    g.lineWidth = 3
+    g.beginPath()
+    g.arc(x, -160 - up, 24, 0, 7)
+    for (let i = 0; i < 6; i++) {
+      g.moveTo(x, -160 - up)
+      g.lineTo(x + Math.cos(i * 1.047 + t) * 24, -160 - up + Math.sin(i * 1.047 + t) * 24)
+    }
+    g.stroke()
+    for (let i = 0; i < 4; i++) {
+      const y = -60 - i * 58
+      g.fillStyle = '#000'
+      g.fillRect(x - 78, y - 5, 26, 10)
+      g.lineWidth = 6
+      g.lineCap = 'round'
+      g.beginPath()
+      g.moveTo(x - 72, y)
+      g.lineTo(x - 96, y + (w.up ? -22 : 22))
+      g.stroke()
+    }
+  }
+  // a gate of iron bars with spikes. Open, it hangs above head height
+  function heavyArt(w) {
+    const x = w.x,
+      up = w.up ? 0 : 215
+    g.fillStyle = '#000'
+    g.fillRect(x - 30, -340, 60, 26)
+    for (let i = -2; i <= 2; i++) {
+      const q = x + i * 11
+      g.fillRect(q - 3, -320 - up * 0.2, 6, 305 - up * 0.8)
+      g.beginPath()
+      g.moveTo(q - 3, -15 - up)
+      g.lineTo(q, -up)
+      g.lineTo(q + 3, -15 - up)
+      g.fill()
+    }
+    for (const y of [-250, -150, -60]) if (y - up > -330) g.fillRect(x - 27, y - up, 54, 7)
+  }
+  // the water tank on the roof, with the octopus in it
+  function tankArt(x, h, free) {
+    g.save()
+    g.translate(x, -h)
+    g.fillStyle = '#000'
+    for (const q of [-52, 46]) g.fillRect(q, -46, 6, 46)
+    if (free) octoArt(-8, -168 + Math.sin(t * 2) * 3, 0.085)
+    else {
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.arc(-14, -152, 6, 0, 7)
+      g.arc(10, -152, 6, 0, 7)
+      g.fill()
+    }
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = 3
+    g.fillRect(-62, -150, 124, 106)
+    g.strokeRect(-62, -150, 124, 106)
+    g.fillStyle = '#000'
+    g.fillRect(-68, -152, 136, 8)
+    g.fillRect(-62, -100, 124, 4)
+    if (!free) {
+      g.beginPath()
+      g.arc(-14, -160, 5, 0, 7)
+      g.arc(10, -160, 5, 0, 7)
+      g.fill()
+    }
+    g.restore()
+  }
+  // the ledger on its stand, with sacks of wheat stacked behind
+  function ledgerArt(x) {
+    g.strokeStyle = '#000'
+    g.fillStyle = '#fff'
+    g.lineWidth = 3
+    for (let r = 0; r < 4; r++)
+      for (let i = 0; i < 5 - r; i++) {
+        g.beginPath()
+        g.ellipse(x - 300 + i * 62 + r * 31, -22 - r * 40, 34, 22, 0, 0, 7)
+        g.fill()
+        g.stroke()
+      }
+    g.fillStyle = '#000'
+    g.fillRect(x - 4, -96, 8, 96)
+    g.fillRect(x - 26, -6, 52, 6)
+    g.fillStyle = '#fff'
+    g.beginPath()
+    g.moveTo(x - 36, -100)
+    g.lineTo(x, -92)
+    g.lineTo(x + 36, -100)
+    g.lineTo(x + 36, -124)
+    g.lineTo(x, -116)
+    g.lineTo(x - 36, -124)
+    g.closePath()
+    g.fill()
+    g.stroke()
+    g.beginPath()
+    g.moveTo(x, -92)
+    g.lineTo(x, -116)
+    g.stroke()
+  }
+  // the octopus or the bear at work on a door
+  function helpArt() {
+    const w = Hp.wall,
+      work = Hp.st === 'work'
+    if (Hp.k === 'bear') {
+      const q = Hp.go * 9
+      beast(
+        'bear',
+        Hp.x,
+        Hp.st === 'go' ? -Math.abs(Math.sin(q * 0.5)) * 8 : 0,
+        1,
+        0.33,
+        q,
+        Hp.st === 'go' ? 0.22 : 0,
+        Hp.st === 'go' ? Math.sin(q * 0.5) * 0.03 : -0.2 - (work ? Math.sin(Hp.t * 30) * 0.01 : 0)
+      )
+      return
+    }
+    if (Hp.st !== 'go') {
+      // an arm to each lever
+      g.lineCap = 'round'
+      for (let i = 0; i < 4; i++) {
+        const y = -60 - i * 58,
+          pull = work ? Math.min(1, Hp.t / 1.5) : 1
+        for (const [c, lw] of [
+          ['#f594c1', 13],
+          ['#bd35bd', 8],
+        ]) {
+          g.strokeStyle = c
+          g.lineWidth = lw
+          g.beginPath()
+          g.moveTo(Hp.x, -70)
+          g.quadraticCurveTo(
+            (Hp.x + w.x - 96) / 2,
+            y - 50 + Math.sin(t * 5 + i) * 8,
+            w.x - 96,
+            y - 22 + pull * 44
+          )
+          g.stroke()
+        }
+      }
+    }
+    octoArt(Hp.x, -66 + Math.sin(Hp.go * 9) * 5, 0.105)
+  }
   function sight(e) {
     if (e.dead) return
     // his sight stops at the nearest brick wall in front of him
     const r = walls.reduce(
-      (r, w) => (w.up && !w.bars && (w.x - e.x) * e.dir > 0 ? Math.min(r, Math.abs(w.x - e.x)) : r),
+      (r, w) => (w.up && !w.see && (w.x - e.x) * e.dir > 0 ? Math.min(r, Math.abs(w.x - e.x)) : r),
       350
     )
     g.save()
@@ -2003,7 +2515,34 @@
     const go = LV.goal
     if (go && go.kind === 'gate' && on(go.x - 100, go.x + 200))
       zone([go.x + 10, go.x + 140, 'arch'], -1)
+    for (const r of LV.roofs || []) if (on(r[0] - 60, r[1] + 60)) roofArt(r)
+    if (go && go.kind === 'door' && on(go.x - 100, go.x + 200))
+      zone([go.x + 10, go.x + 140, 'arch'], -1)
     ZONES.forEach((z, i) => on(z[0] - 60, z[1] + 60) && zone(z, i))
+    if (LV.hoods)
+      for (const i of LV.lamps)
+        if (lit(i)) {
+          // the cord that drops the hood
+          const x = (ZONES[i][0] + ZONES[i][1]) / 2
+          g.strokeStyle = '#000'
+          g.lineWidth = 2
+          g.beginPath()
+          g.moveTo(x, -112)
+          g.lineTo(x, -92)
+          g.stroke()
+          g.beginPath()
+          g.arc(x, -86, 6, 0, 7)
+          g.stroke()
+        }
+    for (const c of carts) if (on(c.x - 60, c.max + c.w + 20)) cartArt(c)
+    if (go && go.kind === 'pen' && on(go.x - 150, go.x + 460))
+      cage(go.x + 200, TK && TK.free, 'deer')
+    if (go && go.kind === 'tank' && on(go.x - 200, go.x + 300))
+      tankArt(go.x + 95, go.h, !!(TK && TK.free))
+    if (go && go.kind === 'ledger' && on(go.x - 500, go.x + 500)) {
+      ledgerArt(go.x + 70)
+      cage(go.x + 250, TK && TK.free, 'bear')
+    }
     if (go && (go.kind === 'wheat' || go.kind === 'cage') && on(go.x - 150, go.x + 420)) {
       plinth(go.x + (go.kind === 'cage' ? 95 : 25))
       if (go.kind === 'cage') cage(go.x + 270, TK && TK.free)
@@ -2019,6 +2558,8 @@
       if (on(w.x - 120, w.x + 300)) {
         if (w.tower) tower(w)
         else if (w.bars) barsArt(w)
+        else if (w.kind === 'vault') vaultArt(w)
+        else if (w.kind === 'heavy') heavyArt(w)
         else if (w.up) brick(w.x, w.w)
       }
     for (const k of picks) if (!k.e && on(k.x - 60, k.x + 60)) hook(k)
@@ -2038,6 +2579,15 @@
           } else if (!q.off) q.k === 'rail' ? rail(q.x) : brick(q.x, 56)
         }
       if (mode === 'ride') for (const m of R.mob) guardArt(m)
+      if (RD.clock && on(END - 500, END)) {
+        // the long gate, coming down
+        const x = END - 330,
+          u = 1 - Math.max(0, R.left / RD.clock)
+        g.fillStyle = '#000'
+        g.fillRect(x - 40, -390, 80, 30)
+        for (let i = -2; i <= 2; i++) g.fillRect(x + i * 13 - 3, -370, 6, 60 + u * 250)
+        g.fillRect(x - 32, -330 + u * 250, 64, 8)
+      }
       if (TK && TK.id === 'gate') {
         zone([END + 10, END + 140, 'arch'], -1)
         g.save()
@@ -2063,7 +2613,11 @@
         const o = { ...P, h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat), x: P.x - 8, v: 0 }
         rabbit(o)
       }
-    } else if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) rabbit(P)
+    } else if (D) {
+      // on the deer's back, in the air
+      beast('deer', P.x, -P.h, P.dir, 0.33, D.t * 16, 0.5, -0.2 + D.t * 0.45)
+      rabbit({ ...P, sit: 1, v: 0, h: P.h + BEAST.deer.seat, x: P.x - P.dir * 10 })
+    } else if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) hero(P)
     if (TK && TK.id === 'hired') {
       g.save()
       g.translate(318, 0)
@@ -2085,6 +2639,7 @@
     }
     if (P.keys > 0 && !P.dead && mode === 'play') keyArt(P.x - P.dir * 30, -262 - P.h)
     if (B) boarArt()
+    if (Hp) helpArt()
     if (C) {
       crowArt(
         C.x,
@@ -2173,6 +2728,19 @@
     g.restore()
     g.fillStyle = '#000'
     g.fillRect(-20, -3, vw + 40, H / S)
+    if (riding && RD.clock && mode === 'ride') {
+      // how long the gate stays open
+      const u = Math.max(0, R.left / RD.clock),
+        x0 = vw * 0.2,
+        bw = vw * 0.6
+      g.strokeStyle = g.fillStyle = '#fff'
+      g.lineWidth = 2
+      g.strokeRect(x0, 16, bw, 12)
+      g.fillRect(x0, 16, bw * u, 12)
+      g.font = '800 15px "Alegreya Sans",sans-serif'
+      g.textAlign = 'right'
+      g.fillText('Gate', x0 - 10, 27)
+    }
     if (riding && RD.sun && mode === 'ride') {
       // the ground the light has reached, and a glare on the left that grows as it closes in
       const edge = Math.max(R.sun - cam, (P.x - cam) * Math.max(0, 1 - (P.x - R.sun) / 620) * 0.9)
@@ -2783,9 +3351,39 @@
       }
     g.restore()
     if (has('wolf')) {
-      // the wolf stands guard by the door
-      beast('wolf', 64, Math.sin(t * 1.5) * 0.6, 1, 0.26, 0, 0, 0)
+      // the wolf walks his rounds by the door
+      const u = t * 0.28,
+        mv = Math.abs(Math.cos(u)) > 0.25
+      beast(
+        'wolf',
+        96 + Math.sin(u) * 44,
+        0,
+        Math.cos(u) >= 0 ? 1 : -1,
+        0.26,
+        t * 5,
+        mv ? 0.22 : 0,
+        0
+      )
     }
+    if (has('bear')) beast('bear', 238, Math.sin(t * 1.3) * 0.8, -1, 0.2, 0, 0, 0)
+    if (has('deer')) beast('deer', 408, 0, -1, 0.2, 0, 0, 0)
+    if (has('octopus')) {
+      // the octopus lives in the wash bucket until there is a bathtub
+      octoArt(338, -40 + Math.sin(t * 1.7) * 2, 0.045, -1)
+      g.fillStyle = '#fff'
+      g.strokeStyle = '#000'
+      g.lineWidth = 2.5
+      g.beginPath()
+      g.moveTo(314, -34)
+      g.lineTo(362, -34)
+      g.lineTo(356, 0)
+      g.lineTo(320, 0)
+      g.closePath()
+      g.fill()
+      g.stroke()
+    }
+    if (home.diane || (TK && TK.in))
+      dianeArt({ x: 196, dir: -1, v: 0, ph: 0, h: 0, ear: 0, dead: 0 })
     if (pet) {
       const by = -lift(pet) - (pet.hop ? Math.sin((pet.hop / 0.4) * 3.14) * 24 : 0),
         mv = pet.plan.length || pet.climb,
@@ -2960,8 +3558,15 @@
     go(CHAPTERS[+b.dataset.ch].at)
   }
   $('night').onclick = () => job()
-  $('pk-boar').onclick = () => job('boar')
-  $('pk-crow').onclick = () => job('crow')
+  $('pa').onclick = e => {
+    const b = e.target.closest('button')
+    if (!b || !picked) return
+    wake()
+    $('pick').hidden = true
+    picked(b.dataset.k)
+  }
+  $('pk-joey').onclick = () => whoSet('joey')
+  $('pk-diane').onclick = () => whoSet('diane')
   $('again').onclick = () => (flow < 0 ? job(pal) : go(flow + 1))
   $('house1').onclick = () => {
     wake()
@@ -3071,6 +3676,10 @@
               wall: walls[0],
               walls,
               picks,
+              carts,
+              D,
+              Hp,
+              who,
               pal,
               mode,
               stats,

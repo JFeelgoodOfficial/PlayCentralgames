@@ -13,13 +13,13 @@ Chapter 1 is finished and playable. This file explains how it works, which rules
 
 ## How the code works
 
-| File | What is in it |
-| --- | --- |
-| `warbunny.html` | Page, styles, buttons, cards (start, end of level, shop, conversation, naming the boar) |
+| File                      | What is in it                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `warbunny.html`           | Page, styles, buttons, cards (start, end of level, shop, conversation, naming the boar)                             |
 | `warbunny-game/levels.js` | All levels, the ride, every conversation, and `FLOW`, the order of the chapter. The top comment explains each field |
-| `warbunny-game/audio.js` | Every sound and the music, made in code. `WBAudio.sfx(kind)` plays a sound, `WBAudio.mood(name)` changes the music |
-| `warbunny-game/game.js` | Everything else, on one canvas, with no libraries |
-| `tests/warbunny.e2e.ts` | Runs every step of the chapter, and buys an item |
+| `warbunny-game/audio.js`  | Every sound and the music, made in code. `WBAudio.sfx(kind)` plays a sound, `WBAudio.mood(name)` changes the music  |
+| `warbunny-game/game.js`   | Everything else, on one canvas, with no libraries                                                                   |
+| `tests/warbunny.e2e.ts`   | Runs every step of the chapter, and buys an item                                                                    |
 
 Inside `game.js`:
 
@@ -93,6 +93,18 @@ Tasks 2 and 3 above are done. For whoever builds Chapter 4:
 - **Animal choice.** Chapter levels set their own animal with `need`. For Tonight's job the player chooses on the `#pick` card. Only the boar and the crow can be chosen. The wolf is for the chase only.
 - **Automated players.** `tests/warbunny-bots.js` has three: one never seen, one seen but never hit, one for rides. The tests run them on every level. A new level must pass the first two before it ships.
 
+## What Chapters 4 to 6 added (built)
+
+For whoever builds Chapter 7:
+
+- **Chapters.** 4 The Long Gate (ride `gate`, level `longgate`), 5 The Waterworks (`works`), 6 The Vault (`vault`, then `cellar`). Chapter 6 ends with the scene where Diane says Maren is a fox.
+- **Level fields.** `hoods` (a lit lamp goes dark when he jumps at it from under it), `carts` (`[x, farthest x]`, a black cart he hides in and pushes along), `roofs` (`[from, to, height]`, a building he cannot walk through and can stand on), `vaults` and `heavy` (doors only the octopus or the bear opens), `goal.h` (the goal is on a roof), and goal kinds `pen`, `tank`, `ledger`, `door`.
+- **The deer.** `deerCall` and `deerStep`. It carries him over the nearest building edge within reach. Paint falls where it took off, and guards nearby come to look. Guards on the ground cannot see anyone on a roof.
+- **The octopus and the bear.** `helpCall` and `helpStep`. The helper walks to the door, leaving paint the whole way, works on it, and the door opens. The noise brings guards. The bear knocks down guards it walks through.
+- **Diane.** She joins at the end of Chapter 4 (`home.diane`). From then on the `#pick` card asks who goes. Guards take longer to notice her. Her shots stun a guard for five seconds and do not finish him. Joey is the default.
+- **The gate ride.** A ride with `clock` has no pursuers. The gate shuts when the clock runs out, so sprints are needed, and each fence hit costs time.
+- **The house.** The deer, the octopus (in a bucket) and the bear appear once freed. The wolf walks back and forth by the door.
+
 ## Task 4: accounts, nightly job, leaderboard
 
 - Ask the owner before choosing a paid service. The outline suggests Firebase.
@@ -108,7 +120,9 @@ After that, follow the build order in `OUTLINE.md`.
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.
 - An automated player finished both break-in levels in under two minutes each. Guards may need to be harder.
 - The wolf, deer and lynx drawings have weak eyes, because the source images were small.
-- Only the boar, the crow, the wolf and the rabbits are cut into moving parts.
-- The two perfect runs do not tie exactly in the tower and the kennels. The automated players scored 2,350 unseen against 2,500 daring in the tower, and 2,550 against 2,500 in the kennels. The gap comes from optional points (landing on guards, slipping past them). Rule 4 needs these evened out.
-- The wolf in the house stands still. It does not yet walk the rooms.
+- The boar, crow, wolf, deer and bear are cut into moving parts. The octopus is one image with drawn arms. The other animals are not cut yet.
+- Rule 4 holds on paper and is not proven by play. Each guard is worth 350 either way: slip past (200) or dodge two bullets (2 x 100), plus landing on him (150). The automated players do not play perfectly, so their totals differ by up to 600 a level. A daring player who shoots a guard gets 50 where landing on him gets 150, and loses the 50 for the unused bullet.
+- Diane is only drawn in missions and in the house. She has no aiming pose and does not appear in rides.
+- The deer, octopus and bear cannot be picked for Tonight's job. That job is still boar or crow.
+- In the house the wolf paces. The other animals only breathe.
 - On a phone the conversation panel covers the floor of the house during house scenes.

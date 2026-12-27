@@ -24,6 +24,9 @@ test('every step of the chapter runs and draws without an error', async ({ page 
     const seen: string[] = []
     for (let i = 0; i < w.FLOW.length; i++) {
       w.__wb.go(i)
+      // once Diane has joined, a mission first asks who goes
+      if (!document.getElementById('pick')!.hidden)
+        (document.querySelector('#pa button') as HTMLElement).click()
       seen.push(w.__wb.s.mode)
       const end = w.__wb.s.LV ? w.__wb.s.LV.end : 0
       // walk the camera over the whole level, so every object is drawn at least once
@@ -59,6 +62,21 @@ test('every step of the chapter runs and draws without an error', async ({ page 
     'ride',
     'home',
     'home', // Chapter 3
+    'home',
+    'ride',
+    'play',
+    'talk',
+    'home', // Chapter 4
+    'home',
+    'play',
+    'talk',
+    'home', // Chapter 5
+    'home',
+    'play',
+    'talk',
+    'play',
+    'home',
+    'home', // Chapter 6
   ])
   expect(errors).toEqual([])
 })
@@ -151,6 +169,10 @@ const LEVELS: [string, string][] = [
   ['The Kitchen Yard', 'w.go(2)'],
   ['The East Tower', 'w.go(8)'],
   ['The Kennels', 'w.go(13)'],
+  ['The Long Gate', 'w.go(20)'],
+  ['The Waterworks', 'w.go(24)'],
+  ['The Vault', 'w.go(28)'],
+  ['The Cellar', 'w.go(30)'],
   ["Tonight's job with the boar", "w.job('boar')"],
   ["Tonight's job with the crow", "w.home.pals = ['crow']; w.job('crow')"],
 ]
@@ -169,7 +191,7 @@ for (const [name, start] of LEVELS)
     expect(r.tally.ghost).toBe(1)
   })
 
-for (const [name, start] of LEVELS.slice(2, 4))
+for (const [name, start] of LEVELS.slice(2, 8))
   test(`${name} can be finished untouchable`, async ({ page }) => {
     await bots(page)
     const r = await page.evaluate(start => {
@@ -293,4 +315,186 @@ test("with the crow at home, tonight's job asks which animal to bring", async ({
     return { mode: s.mode, pal: s.pal, bars: s.walls.filter((q: any) => q.bars).length }
   })
   expect(s).toEqual({ mode: 'play', pal: 'crow', bars: 1 })
+})
+
+test('the gate is beaten by sprinting and shuts on a rider who does not', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(19)
+    const fast = (window as any).wbRide(w, true)
+    w.go(19)
+    const slow = (window as any).wbRide(w, false)
+    return { fast, slow }
+  })
+  expect(r.fast.done).toBe(true)
+  expect(r.fast.stats.falls).toBe(0)
+  expect(r.slow.stats.falls).toBeGreaterThan(0)
+})
+
+test('jumping at a lamp drops its hood, and a cart can be pushed along', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(20)
+    const z = w.s.LV.zones[1]
+    w.s.P.x = (z[0] + z[1]) / 2
+    w.s.G.forEach((e: any) => (e.dead = 1))
+    w.step(1 / 60)
+    w.jump()
+    for (let i = 0; i < 60; i++) w.step(1 / 60)
+    const out = [...w.s.LV.out]
+    const c = w.s.carts[0],
+      from = c.x
+    w.s.P.x = c.x + 75
+    w.key.right = 1
+    for (let i = 0; i < 240; i++) w.step(1 / 60)
+    w.key.right = 0
+    return { out, moved: c.x - from, inside: w.s.P.x > c.x && w.s.P.x < c.x + c.w }
+  })
+  expect(r.out).toEqual([1])
+  expect(r.moved).toBeGreaterThan(200)
+  expect(r.inside).toBe(true)
+})
+
+test('the deer leaps him on to a roof, where nobody below can see him', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(24)
+    const roof = w.s.LV.roofs[0]
+    w.s.G.forEach((e: any) => (e.dead = 1))
+    w.s.P.x = roof[0] - 340
+    w.key.right = 1
+    w.step(1 / 60)
+    w.key.right = 0
+    w.boar()
+    let paint = 0
+    for (let i = 0; i < 90; i++) {
+      w.step(1 / 60)
+      paint = Math.max(paint, w.s.splats.length)
+    }
+    const on = w.s.P.on
+    // a guard right below, looking his way
+    const g = w.s.G[1]
+    g.dead = 0
+    g.x = roof[0] - 200
+    g.a = g.x - 5
+    g.b = g.x + 5
+    g.dir = 1
+    g.wait = 99
+    for (let i = 0; i < 120; i++) w.step(1 / 60)
+    return { on, h: roof[2], paint, seen: w.s.stats.seen, aware: g.aware, x: w.s.P.x > roof[0] }
+  })
+  expect(r.on).toBe(r.h)
+  expect(r.x).toBe(true)
+  expect(r.paint).toBeGreaterThan(5)
+  expect(r.seen).toBe(0)
+  expect(r.aware).toBe(0)
+})
+
+test('the octopus opens the vault and the bear lifts the heavy gate', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const open = (i: number, kind: string) => {
+      w.go(i)
+      w.s.G.forEach((e: any) => (e.dead = 1))
+      const q = w.s.walls.find((q: any) => q.kind === kind)
+      w.s.P.x = q.x - 380
+      w.key.right = 1
+      w.step(1 / 60)
+      w.key.right = 0
+      const shut = q.up
+      w.boar()
+      let paint = 0
+      for (let i = 0; i < 420; i++) {
+        w.step(1 / 60)
+        paint = Math.max(paint, w.s.splats.length)
+      }
+      return { shut, up: q.up, paint }
+    }
+    return { vault: open(28, 'vault'), gate: open(30, 'heavy') }
+  })
+  for (const k of ['vault', 'gate'] as const) {
+    expect(r[k].shut).toBe(true)
+    expect(r[k].up).toBe(false)
+    expect(r[k].paint).toBeGreaterThan(5)
+  }
+})
+
+test('Diane can be chosen once she joins. She is noticed slower and her shots stun', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.home.diane = 1
+    w.go(20)
+  })
+  await expect(page.locator('#pick')).toBeVisible()
+  await expect(page.locator('#pw')).toBeVisible()
+  await page.click('#pk-diane')
+  await expect(page.locator('#pk-diane')).toHaveAttribute('aria-pressed', 'true')
+  await page.click('#pa button')
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const who = w.s.who,
+      mode = w.s.mode
+    // how long a guard takes to notice someone standing in the open in front of him
+    const notice = (k: string) => {
+      w.home.diane = k === 'diane' ? 1 : 0
+      w.go(20)
+      if (k === 'diane') {
+        document.getElementById('pk-diane')!.click()
+        ;(document.querySelector('#pa button') as HTMLElement).click()
+      }
+      const g = w.s.G[0]
+      w.s.P.x = 200
+      g.x = 420
+      g.a = 415
+      g.b = 425
+      g.dir = -1
+      g.wait = 99
+      let n = 0
+      while (w.s.stats.seen === 0 && n < 600) {
+        w.step(1 / 60)
+        n++
+      }
+      return [n, g]
+    }
+    const joey = notice('joey')[0]
+    const [diane, g] = notice('diane')
+    // her bullet puts him down for a while but does not finish him
+    w.s.P.dir = 1
+    w.shoot()
+    for (let i = 0; i < 60; i++) w.step(1 / 60)
+    return { who, mode, joey, diane, stun: g.stun > 0, dead: !!g.dead }
+  })
+  expect(r.who).toBe('diane')
+  expect(r.mode).toBe('play')
+  expect(r.diane).toBeGreaterThan(r.joey)
+  expect(r.stun).toBe(true)
+  expect(r.dead).toBe(false)
+})
+
+test('chapters 4 to 6 bring Diane, the deer, the octopus and the bear home', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const F = (window as any).FLOW
+    ;(window as any).__stop = 1
+    w.go(F.findIndex((f: any) => f.pal === 'deer'))
+    const mid = { diane: w.home.diane, pals: [...w.home.pals], chap: w.home.chap }
+    w.go(F.findIndex((f: any) => f.pal === 'octopus'))
+    w.go(F.findIndex((f: any) => f.pal === 'bear'))
+    for (let i = 0; i < 30; i++) w.draw()
+    return { mid, end: JSON.parse(localStorage.getItem('warbunny-home') || '{}') }
+  })
+  expect(r.mid.diane).toBe(1)
+  expect(r.mid.pals).toContain('deer')
+  expect(r.mid.chap).toBe(4)
+  expect(r.end.chap).toBe(6)
+  expect(r.end.pals).toEqual(expect.arrayContaining(['deer', 'octopus', 'bear']))
 })
