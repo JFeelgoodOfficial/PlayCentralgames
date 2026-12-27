@@ -33,17 +33,43 @@ test('every step of the chapter runs and draws without an error', async ({ page 
         w.__wb.step(1 / 60)
         for (let k = 0; k < 6; k++) w.__wb.draw()
       }
-      for (let k = 0; k < 120; k++) { w.__wb.step(1 / 60); w.__wb.draw() }
+      for (let k = 0; k < 120; k++) {
+        w.__wb.step(1 / 60)
+        w.__wb.draw()
+      }
     }
     return seen
   })
-  expect(steps).toEqual(['talk', 'play', 'play', 'talk', 'ride', 'talk', 'home'])
+  expect(steps).toEqual([
+    'talk',
+    'play',
+    'play',
+    'talk',
+    'ride',
+    'talk',
+    'home', // Chapter 1
+    'home',
+    'play',
+    'talk',
+    'talk',
+    'home', // Chapter 2
+    'home',
+    'play',
+    'talk',
+    'ride',
+    'home',
+    'home', // Chapter 3
+  ])
   expect(errors).toEqual([])
 })
 
 test('wheat buys something for the house and is remembered', async ({ page }) => {
   await open(page)
-  await page.evaluate(() => { const w = (window as any).__wb; w.home.wheat = 10; w.goHome() })
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.wheat = 10
+    w.goHome()
+  })
   await page.click('#shop')
   await page.click('[data-buy=rug]')
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
@@ -111,4 +137,160 @@ test('a level replays the same way from the same inputs', async ({ page }) => {
     })
   const a = await run()
   expect(await run()).toBe(a)
+})
+
+// ---------- Chapters 2 and 3 ----------
+// The automated players live in warbunny-bots.js. They press the same buttons a person would.
+const bots = async (page: any) => {
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  await page.evaluate(() => ((window as any).__stop = 1))
+}
+const LEVELS: [string, string][] = [
+  ['The White Field', 'w.go(1)'],
+  ['The Kitchen Yard', 'w.go(2)'],
+  ['The East Tower', 'w.go(8)'],
+  ['The Kennels', 'w.go(13)'],
+  ["Tonight's job with the boar", "w.job('boar')"],
+  ["Tonight's job with the crow", "w.home.pals = ['crow']; w.job('crow')"],
+]
+
+for (const [name, start] of LEVELS)
+  test(`${name} can be finished without being seen`, async ({ page }) => {
+    await bots(page)
+    const r = await page.evaluate(start => {
+      const w = (window as any).__wb
+      new Function('w', start)(w)
+      return (window as any).wbGhost(w)
+    }, start)
+    expect(r.done).toBe(true)
+    expect(r.stats.seen).toBe(0)
+    expect(r.stats.hits).toBe(0)
+    expect(r.tally.ghost).toBe(1)
+  })
+
+for (const [name, start] of LEVELS.slice(2, 4))
+  test(`${name} can be finished untouchable`, async ({ page }) => {
+    await bots(page)
+    const r = await page.evaluate(start => {
+      const w = (window as any).__wb
+      new Function('w', start)(w)
+      return (window as any).wbDare(w)
+    }, start)
+    expect(r.done).toBe(true)
+    expect(r.stats.hits).toBe(0)
+    expect(r.tally.daring).toBe(1)
+  })
+
+test('the crow fetches a key, and its paint spoils the dark it flies over', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(13)
+    w.s.P.x = 1160
+    for (let i = 0; i < 30; i++) w.step(1 / 60)
+    w.boar()
+    let paint = 0
+    for (let i = 0; i < 240; i++) {
+      w.step(1 / 60)
+      paint = Math.max(paint, w.s.splats.length)
+    }
+    return { keys: w.s.P.keys, paint, flying: !!w.s.C }
+  })
+  expect(r.keys).toBe(1)
+  expect(r.paint).toBeGreaterThan(5)
+  expect(r.flying).toBe(false)
+})
+
+test('a guard who is facing the crow keeps his key', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(13)
+    const turn = (dir: number) => {
+      w.go(13)
+      const g = w.s.G[3]
+      w.s.P.x = 3240
+      g.x = 3700
+      g.dir = dir
+      g.wait = 9
+      w.boar()
+      for (let i = 0; i < 200; i++) w.step(1 / 60)
+      return [w.s.P.keys, g.key]
+    }
+    return { facing: turn(-1), away: turn(1) }
+  })
+  expect(r.facing).toEqual([0, 1])
+  expect(r.away).toEqual([1, 0])
+})
+
+test('the sunrise is outrun by sprinting and catches a rider who does not', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(15)
+    const fast = (window as any).wbRide(w, true)
+    w.go(15)
+    const slow = (window as any).wbRide(w, false)
+    return { fast, slow }
+  })
+  expect(r.fast.done).toBe(true)
+  expect(r.fast.stats.falls).toBe(0)
+  expect(r.slow.stats.falls).toBeGreaterThan(0)
+})
+
+test('finishing a chapter brings its animal home and opens the next chapter', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const F = (window as any).FLOW
+    w.go(F.findIndex((f: any) => f.pal === 'crow'))
+    const mid = { ...w.home, pals: [...(w.home.pals || [])] }
+    w.go(F.findIndex((f: any) => f.pal === 'wolf'))
+    w.draw()
+    return { mid, end: JSON.parse(localStorage.getItem('warbunny-home') || '{}'), mode: w.s.mode }
+  })
+  expect(r.mid.chap).toBe(2)
+  expect(r.mid.pals).toEqual(['crow'])
+  expect(r.mid.ch).toBe(12)
+  expect(r.end.chap).toBe(3)
+  expect(r.end.pals).toEqual(['crow', 'wolf'])
+  expect(r.mode).toBe('home')
+})
+
+test('a save from before Chapter 2 existed continues at Chapter 2', async ({ page }) => {
+  await page.goto('/warbunny.html')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'warbunny-home',
+      JSON.stringify({ wheat: 12, floors: 1, own: ['rug'], ch: 0, done: 1, boar: 'Biscuit' })
+    )
+  )
+  await open(page)
+  await page.reload()
+  await page.waitForFunction(() => (window as any).__wb)
+  await expect(page.locator('#go')).toHaveText('Start Chapter 2')
+  await expect(page.locator('#chs button')).toHaveCount(1)
+  const home = await page.evaluate(() => (window as any).__wb.home)
+  expect(home.wheat).toBe(12)
+  expect(home.own).toEqual(['rug'])
+})
+
+test("with the crow at home, tonight's job asks which animal to bring", async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.done = 1
+    w.home.chap = 3
+    w.home.ch = 99
+    w.home.pals = ['crow', 'wolf']
+    w.job()
+  })
+  await expect(page.locator('#pick')).toBeVisible()
+  await page.click('#pk-crow')
+  const s = await page.evaluate(() => {
+    const s = (window as any).__wb.s
+    return { mode: s.mode, pal: s.pal, bars: s.walls.filter((q: any) => q.bars).length }
+  })
+  expect(s).toEqual({ mode: 'play', pal: 'crow', bars: 1 })
 })

@@ -104,6 +104,15 @@
       tone('triangle', 1320, 1320, n + 0.07, 0.14, 0.08)
     },
     ui: n => tone('triangle', 660, 660, n, 0.05, 0.07),
+    crow: n => {
+      tone('sawtooth', 760, 520, n, 0.13, 0.12)
+      tone('sawtooth', 720, 480, n + 0.17, 0.16, 0.12)
+    },
+    gate: n => {
+      tone('square', 1400, 900, n, 0.05, 0.1)
+      hiss('bandpass', 1800, n, 0.2, 0.3, 3)
+      tone('sine', 140, 90, n + 0.05, 0.25, 0.25)
+    },
     page: n => hiss('bandpass', 2600, n, 0.06, 0.06, 1.5),
     win: n =>
       [392, 494, 587, 784].forEach((f, i) => tone('triangle', f, f, n + i * 0.11, 0.3, 0.12)),
