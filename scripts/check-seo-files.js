@@ -1,5 +1,4 @@
 const fs = require('fs')
-const path = require('path')
 
 const CANONICAL = 'https://playcentralgames.com'
 let failed = false

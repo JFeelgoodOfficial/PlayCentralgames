@@ -1,0 +1,10 @@
+# Play Central Games
+
+Static site: plain HTML, no build step, deployed by Vercel from `main`.
+
+- `index.html` homepage, `game.html` Bunny Warren, `warbunny.html` War Bunny.
+- War Bunny code is in `warbunny-game/`, its images in `images/warbunny/`, its design in `docs/warbunny/`.
+- Before working on War Bunny, read `docs/warbunny/BRIEF.md`. For story and features, read `docs/warbunny/OUTLINE.md`.
+- Work on a branch and open a pull request. Never push to `main`.
+- JavaScript style: no semicolons, single quotes, `===`. Run `npx prettier --write` then `npx eslint --fix` on files you change.
+- Images: lowercase names, under 500 KB.

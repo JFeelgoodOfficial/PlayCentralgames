@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>War Bunny | Play Central Games</title>
+<meta name="description" content="War Bunny: a black and white stealth action game. Hide in the dark, rob the countess and rescue the boar. Free in your browser, ages 13 and up.">
+<link rel="canonical" href="https://playcentralgames.com/warbunny">
+<meta property="og:title" content="War Bunny">
+<meta property="og:description" content="Black hides you. White gives you away. Color is power, and it costs you.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://playcentralgames.com/warbunny">
+<meta property="og:image" content="https://playcentralgames.com/images/warbunny/lovers.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Alegreya+Sans:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#000;font:500 17px/1.4 "Alegreya Sans",sans-serif;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2{font:800 clamp(38px,10vw,64px)/1 Cinzel,serif;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #b03fb0;outline-offset:3px}
+#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#hp{display:flex;gap:5px}#hp i{width:13px;height:30px;border-radius:50%;background:#000;border:2px solid #000}#hp i.off{background:#fff}
+#snd{pointer-events:auto;background:#fff;border:2px solid #000;border-radius:22px;height:44px;padding:0 14px}
+#tip{position:fixed;top:66px;left:50%;transform:translateX(-50%);width:min(92vw,520px);text-align:center;font-weight:800;font-size:19px;line-height:1.25;pointer-events:none;text-wrap:balance;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff,0 0 6px #fff}
+#pad{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));padding:0 14px;display:flex;justify-content:space-between;pointer-events:none}
+#pad div{display:flex;gap:10px}
+#pad button{pointer-events:auto;width:68px;height:68px;border-radius:50%;background:#fff;display:grid;place-items:center;position:relative;touch-action:none;box-shadow:0 0 0 2px #000}
+#pad button.on{background:#ccc}#pad svg{width:34px;height:34px}
+@media(max-width:480px){#pad{padding:0 10px}#pad div{gap:7px}#pad button{width:62px;height:62px}}
+#score{font-weight:800;font-size:26px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #fff,0 0 4px #fff}
+#es table{width:100%;border-collapse:collapse;font-size:17px;text-align:left}#es td{padding:2px 0}#es td+td{text-align:right;font-weight:800}#es tr:last-child td{border-top:2px solid #000;font-weight:800;font-size:20px;padding-top:6px}
+[hidden]{display:none!important}
+body.home #hp,body.home .job,body:not(.home) .hm,body.ride .walk,body.talk #pad,body.talk #hud,body.talk #tip,body.talk .hm{display:none!important}
+#pad button.new{animation:pop .5s 3}@keyframes pop{50%{transform:scale(1.2)}}
+#talk{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));cursor:pointer}
+#talk>div{background:#fff;border:3px solid #000;width:min(100%,620px);min-height:132px;padding:12px 16px 8px;display:flex;flex-direction:column}
+#talk b{font:800 20px/1.2 Cinzel,serif}#talk p{margin:4px 0 6px;font-size:19px;line-height:1.35;flex:1}#talk p.act{font-style:italic}
+#talk span{display:flex;justify-content:space-between}#talk button{background:none;min-height:44px;font-weight:800;padding:0 4px;text-decoration:underline}
+@media(max-height:480px){#talk{align-items:flex-start}#talk>div{min-height:96px}#talk p{font-size:17px}#tip{top:50px!important}#bar{top:8px}}
+#store .go{position:sticky;bottom:0;width:100%}
+#name input{font:800 24px "Alegreya Sans",sans-serif;width:100%;padding:10px;border:3px solid #000;border-radius:0;text-align:center;background:#fff;color:#000}
+@media(prefers-reduced-motion:reduce){#pad button.new{animation:none}}
+#score{display:flex;align-items:center;gap:6px}#score img{height:30px}
+#bar{position:fixed;top:66px;left:0;right:0;display:flex;gap:10px;justify-content:center}#bar button{background:#000;color:#fff;font-weight:800;min-height:46px;padding:0 20px;white-space:nowrap}#bar #shop{background:#fff;color:#000;border:3px solid #000}
+body.home #tip{top:122px;font-size:17px}
+.card{touch-action:pan-y}.alt{background:#fff;border:3px solid #000;font-weight:800;font-size:18px;min-height:52px;padding:0 22px;margin:6px 4px 0}
+#list{text-align:left;margin:10px 0}#list div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-top:2px solid #000}
+#list small{display:block;font-size:14px;line-height:1.2}#list button{flex:none;min-width:92px;min-height:44px;background:#000;color:#fff;font-weight:800}#list button:disabled{background:#fff;color:#555;border:2px solid #999;cursor:default}
+#pad .round{margin-top:-10px}
+#pad small{position:absolute;bottom:7px;font:800 13px/1 "Alegreya Sans",sans-serif}
+#boar{background:conic-gradient(#f3a6c4 var(--c,100%),#fff 0)!important}#boar img{width:50px;margin-top:-4px}
+.card{position:fixed;inset:0;display:grid;place-items:start center;padding:max(56px,9vh) 20px 20px;text-align:center;overflow:auto}
+.card[hidden]{display:none}
+.card>div{background:#fff;padding:20px 22px;max-width:440px;border:3px solid #000}
+.card p{margin:10px 0}.card .go{background:#000;color:#fff;font-weight:800;font-size:20px;min-height:52px;padding:0 34px;margin-top:6px}
+#keys{font-size:15px}@media(hover:none){#keys{display:none}}
+@media(max-height:480px){.card{padding-top:10px}.card h1,.card h2{font-size:32px}.card p{margin:5px 0;font-size:15px}.card>div{padding:10px 18px;max-width:600px}#tip{top:14px;width:60vw}}
+</style></head><body>
+<canvas id="c" role="img" aria-label="War Bunny game"></canvas>
+<div id="hud"><div id="hp" role="img" aria-label="Health"></div><div id="score" role="status" aria-label="Score">0</div><button type="button" id="snd">Sound on</button></div>
+<div id="tip" role="status"></div><div id="bar" class="hm"><button type="button" id="shop">Shop</button><button type="button" id="out">Tonight's job</button></div>
+<div id="pad"><div>
+<button type="button" id="left" class="walk" aria-label="Walk left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button>
+<button type="button" id="right" class="walk" aria-label="Walk right"><svg viewBox="0 0 24 24"><path d="m8 3 10 9-10 9z"/></svg></button></div><div>
+<button type="button" id="down" class="hm" aria-label="Go downstairs"><svg viewBox="0 0 24 24"><path d="m12 21 9-11h-5V4H8v6H3z"/></svg></button>
+<button type="button" id="boar" class="job" aria-label="Call the boar"><img src="images/warbunny/boar.png" alt=""></button>
+<button type="button" id="shoot" class="job walk" aria-label="Shoot"><svg viewBox="0 0 24 24" class="round"><path d="M9 8c0-3 1.500-6 3-6s3 3 3 6zM8.500 9h7v10h-7zM8 20h8v2H8z"/></svg><small id="ammo">4</small></button>
+<button type="button" id="jump" aria-label="Jump, or go upstairs"><svg viewBox="0 0 24 24"><path d="M12 3 3 14h5v6h8v-6h5z"/></svg></button></div></div>
+<div class="card" id="start"><div><h1>War Bunny</h1>
+<p>The countess hoards the last wheat and cages anything stronger than she is. Joey Laurent grew up in her kitchen. Tonight he goes back.</p>
+<p id="keys">Arrow keys walk, Space jumps, F shoots, B calls the boar.</p>
+<button type="button" class="go" id="go">Loading</button> <button type="button" class="alt" id="house1" hidden>Your house</button> <button type="button" class="alt" id="redo" hidden>Replay Chapter 1</button></div></div>
+<div class="card" id="end" hidden><div><h2 id="et">Done</h2><div id="es"></div><button type="button" class="go" id="again">Play again</button> <button type="button" class="alt" id="house2">Go home</button></div></div>
+<div id="talk" hidden><div><b id="who"></b><p id="say" role="status"></p><span><button type="button" id="skip">Skip</button><button type="button" id="next">Next</button></span></div></div>
+<div class="card" id="name" hidden><div><h2>What did Joey call him?</h2><p>The boar has waited twelve years to hear it.</p><label><input type="text" id="pet" maxlength="14" value="Biscuit" autocomplete="off" aria-label="The boar's name"></label><button type="button" class="go" id="named">That's him</button></div></div>
+<div class="card" id="store" hidden><div><h2>Your house</h2><p id="purse"></p><div id="list"></div><button type="button" class="go" id="shut">Done</button></div></div>
+<script src="warbunny-game/levels.js"></script>
+<script src="warbunny-game/game.js"></script></body></html>

@@ -29,7 +29,7 @@ jobs:
         run: npx html-validate "**/*.html"
 
       - name: CSS lint
-        run: npx stylelint "**/*.css"
+        run: npx stylelint "**/*.css" --allow-empty-input
 
       - name: JS lint
         run: npx eslint "**/*.js"
@@ -67,10 +67,12 @@ jobs:
       - name: SEO files check
         run: node scripts/check-seo-files.js
 
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      # Tests run against this branch's own files, served locally by playwright.config.ts.
       - name: Playwright E2E tests
         run: npx playwright test
-        env:
-          BASE_URL: https://playcentralgames.com
 
       - name: Upload Playwright report on failure
         if: failure()
@@ -83,7 +85,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: npx lhci autorun
         env:
-          BASE_URL: ${{ github.event.deployment_status.target_url || 'https://playcentralgames.com' }}
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 
       - name: Upload Lighthouse report

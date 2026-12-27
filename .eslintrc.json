@@ -8,13 +8,61 @@
     "sourceType": "module"
   },
   "rules": {
-    "no-unused-vars": ["error", { "vars": "all", "args": "after-used" }],
+    "no-unused-vars": [
+      "error",
+      {
+        "vars": "all",
+        "args": "after-used"
+      }
+    ],
     "no-undef": "error",
-    "eqeqeq": ["error", "always"],
-    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "eqeqeq": [
+      "error",
+      "always"
+    ],
+    "no-console": [
+      "warn",
+      {
+        "allow": [
+          "warn",
+          "error"
+        ]
+      }
+    ],
     "no-var": "error",
     "prefer-const": "error",
-    "semi": ["error", "never"],
-    "quotes": ["error", "single"]
-  }
+    "semi": [
+      "error",
+      "never"
+    ],
+    "quotes": [
+      "error",
+      "single"
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "scripts/**/*.js"
+      ],
+      "env": {
+        "node": true,
+        "browser": false
+      },
+      "parserOptions": {
+        "sourceType": "script"
+      },
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": [
+        "warbunny-game/**/*.js"
+      ],
+      "parserOptions": {
+        "sourceType": "script"
+      }
+    }
+  ]
 }

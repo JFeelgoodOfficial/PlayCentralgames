@@ -46,7 +46,7 @@ for (const dir of IMAGE_DIRS) {
   scanDir(dir)
 }
 
-console.log(`\n--- Image Audit ---`)
+console.log('\n--- Image Audit ---')
 console.log(`Files scanned: ${totalFiles}`)
 console.log(`Total size:    ${(totalBytes / 1024).toFixed(1)}KB`)
 
