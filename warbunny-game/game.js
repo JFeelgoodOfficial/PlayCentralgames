@@ -44,6 +44,10 @@
     g.restore()
   }
   const COL = ['#b03fb0', '#f3a6c4', '#3f9fe6', '#f0dc3c']
+  // A seeded random, so a run can be replayed exactly from its inputs. Each level restarts it.
+  let rseed = 1
+  const rand = () => (rseed = (rseed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+  const A = window.WBAudio
 
   // ---------- level ----------
   // The levels, conversations and chapter order live in levels.js. load() makes one of them current.
@@ -132,6 +136,7 @@
   })
   function reset(full) {
     if (full) {
+      rseed = 1
       check = 0
       tally = {}
       pops = []
@@ -172,44 +177,50 @@
   const hidden = () => P.h < 1 && !!zoneAt(P.x) && !painted(P.x) && P.lit <= 0
   const blocked = (a, b) => wall.up && (a - wall.x) * (b - wall.x) < 0
 
-  // ---------- sound ----------
-  let ac,
-    mute = false
-  function snd(kind) {
-    if (mute || !ac) return
-    const n = ac.currentTime,
-      o = ac.createGain()
-    o.connect(ac.destination)
-    if (kind === 'see') {
-      const s = ac.createOscillator()
-      s.type = 'triangle'
-      s.frequency.setValueAtTime(520, n)
-      s.frequency.setValueAtTime(780, n + 0.08)
-      o.gain.setValueAtTime(0.12, n)
-      o.gain.linearRampToValueAtTime(0, n + 0.22)
-      s.connect(o)
-      s.start(n)
-      s.stop(n + 0.23)
-      return
+  // ---------- sound: made in audio.js ----------
+  let mute = false
+  const snd = kind => A.sfx(kind)
+  // the music follows what is happening on screen
+  function tune() {
+    A.mood(
+      mode === 'play'
+        ? G.some(e => !e.dead && e.st === 'alert')
+          ? 'alert'
+          : 'sneak'
+        : mode === 'ride'
+          ? 'ride'
+          : mode === 'home'
+            ? 'home'
+            : 'talk'
+    )
+  }
+
+  // ---------- small effects: dust, a short freeze on a big hit, and the iris between scenes ----------
+  let dust = [],
+    freeze = 0,
+    iris = 0,
+    wasHidden = false
+  function puff(x, y, n, sp) {
+    if (calm) return
+    for (let i = 0; i < n; i++)
+      dust.push({
+        x: x + (rand() - 0.5) * 30,
+        y: y - rand() * 6,
+        vx: (rand() - 0.5) * sp,
+        vy: -rand() * sp * 0.45,
+        r: 3 + rand() * 6,
+        t: 0,
+      })
+  }
+  function dusty(dt) {
+    for (const d of dust) {
+      d.t += dt
+      d.x += d.vx * dt
+      d.y += d.vy * dt
+      d.vx *= 1 - dt * 3
+      d.vy *= 1 - dt * 3
     }
-    const d = { shot: 0.28, boar: 1.1, wall: 0.8 }[kind],
-      b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate),
-      a = b.getChannelData(0)
-    for (let i = 0; i < a.length; i++) {
-      const u = i / a.length
-      a[i] =
-        (Math.random() * 2 - 1) *
-        (kind === 'boar' ? (1 - u) * (Math.sin(u * 62) > 0 ? 1 : 0.1) : Math.exp(-u * 6))
-    }
-    const s = ac.createBufferSource(),
-      f = ac.createBiquadFilter()
-    s.buffer = b
-    f.type = 'lowpass'
-    f.frequency.value = { shot: 2400, boar: 220, wall: 600 }[kind]
-    o.gain.value = { shot: 0.25, boar: 0.9, wall: 0.6 }[kind]
-    s.connect(f)
-    f.connect(o)
-    s.start()
+    dust = dust.filter(d => d.t < 0.55)
   }
 
   // ---------- rules ----------
@@ -235,7 +246,11 @@
   }
   function jump() {
     if (mode === 'home') return upstairs()
-    if (((mode === 'play' && open('jump')) || mode === 'ride') && !P.dead && P.h <= 0) P.vy = JUMP
+    if (((mode === 'play' && open('jump')) || mode === 'ride') && !P.dead && P.h <= 0) {
+      P.vy = JUMP
+      snd('jump')
+      puff(P.x, 0, 4, 120)
+    }
   }
   function boar() {
     if (mode === 'ride' && !P.dead && R.cool <= 0) {
@@ -251,14 +266,14 @@
     hud()
   }
   function splat(x) {
-    const y = -20 - Math.random() * 170,
-      r = 26 + Math.random() * 34,
-      c = COL[(Math.random() * 4) | 0],
+    const y = -20 - rand() * 170,
+      r = 26 + rand() * 34,
+      c = COL[(rand() * 4) | 0],
       d = []
     for (let i = 0; i < 7; i++) {
-      const a = Math.random() * 6.3,
-        l = r * (0.7 + Math.random() * 0.9)
-      d.push([Math.cos(a) * l, Math.sin(a) * l, r * (0.12 + Math.random() * 0.3)])
+      const a = rand() * 6.3,
+        l = r * (0.7 + rand() * 0.9)
+      d.push([Math.cos(a) * l, Math.sin(a) * l, r * (0.12 + rand() * 0.3)])
     }
     splats.push({
       x,
@@ -266,9 +281,9 @@
       r,
       c,
       d,
-      life: 15 + Math.random() * 3,
+      life: 15 + rand() * 3,
       age: 0,
-      drip: 20 + Math.random() * 50,
+      drip: 20 + rand() * 50,
     })
   }
   function drop(e, d) {
@@ -282,6 +297,8 @@
     P.hurt = 0.8
     stats.hits++
     shake = 8
+    freeze = 0.09
+    snd(P.hp < 1 ? 'fall' : 'hurt')
     if (P.hp < 1) {
       drop(P, -P.dir)
       P.fell = 1
@@ -311,10 +328,15 @@
       return
     }
     stats.time += dt
+    dusty(dt)
     if (P.h > 0 || P.vy > 0) {
       P.h += P.vy * dt
       P.vy -= GRAV * dt
-      if (P.h <= 0) P.h = P.vy = 0
+      if (P.h <= 0) {
+        P.h = P.vy = 0
+        snd('land')
+        puff(P.x, 0, 7, 190)
+      }
     }
     // player
     if (P.dead) {
@@ -332,8 +354,16 @@
           if (P.x >= f + 24 && nx < f + 24) nx = f + 24
         }
       P.x = Math.max(40, Math.min(END, nx))
+      const foot = Math.floor(P.ph / Math.PI)
       P.ph += Math.abs(P.v) * dt * 0.034
+      if (Math.floor(P.ph / Math.PI) !== foot && P.h <= 0) {
+        snd('step')
+        puff(P.x - P.dir * 12, 0, 1, 60)
+      }
       P.still = Math.abs(P.v) < 14 && P.h <= 0 ? P.still + dt : 0
+      const hid = hidden() && P.still > 0.12
+      if (hid && !wasHidden) snd('hide')
+      wasHidden = hid
       P.aim = Math.max(0, P.aim - dt)
       P.lit = Math.max(0, P.lit - dt)
       P.hurt = Math.max(0, P.hurt - dt)
@@ -362,11 +392,16 @@
         drop(e, P.dir)
         P.vy = 520
         score('stomp', 'Stomped', e.x)
+        snd('stomp')
+        puff(e.x, -150, 10, 260)
+        freeze = 0.07
+        shake = 6
         continue
       }
       if (!e.past && !P.dead && d > 70 && e.st === 'patrol' && !e.spotted && !(e.aware > 0.5)) {
         e.past = 1
         score('past', 'Slipped past', P.x)
+        snd('score')
       }
       const cover = hidden() && (P.still > 0.12 || ad > 100)
       const sees = !P.dead && front && ad < 350 && !blocked(e.x, P.x) && !cover
@@ -436,13 +471,14 @@
               LV.out.push(i)
               s.off = 1
               score('lamp', 'Light out', x)
+              snd('lamp')
               for (let q = 0; q < 8; q++)
                 bits.push({
                   x,
                   y: -128,
-                  vx: Math.random() * 300 - 150,
-                  vy: -Math.random() * 200,
-                  r: 4 + Math.random() * 4,
+                  vx: rand() * 300 - 150,
+                  vy: -rand() * 200,
+                  r: 4 + rand() * 4,
                   a: 0,
                   s: 9,
                 })
@@ -460,7 +496,10 @@
         if (P.h > CLEAR) {
           s.gone = 1
           s.by.paid = (s.by.paid || 0) + 1
-          if (s.by.paid < 3 && !s.by.past) score('dodge', 'Dodged', P.x, -250 - P.h)
+          if (s.by.paid < 3 && !s.by.past) {
+            score('dodge', 'Dodged', P.x, -250 - P.h)
+            snd('score')
+          }
         } else {
           s.off = 1
           hurt()
@@ -489,17 +528,17 @@
         snd('wall')
         for (let i = 0; i < 34; i++)
           bits.push({
-            x: wall.x + Math.random() * wall.w - 28,
-            y: -Math.random() * 250,
-            vx: B.dir * (80 + Math.random() * 420),
-            vy: -Math.random() * 380,
-            r: 7 + Math.random() * 17,
-            a: Math.random() * 6,
-            s: Math.random() * 10 - 5,
+            x: wall.x + rand() * wall.w - 28,
+            y: -rand() * 250,
+            vx: B.dir * (80 + rand() * 420),
+            vy: -rand() * 380,
+            r: 7 + rand() * 17,
+            a: rand() * 6,
+            s: rand() * 10 - 5,
           })
       }
       if (!wall.up && B.broke && Math.abs(B.x - wall.x) > 190) {
-        for (let i = 0; i < 9; i++) splat(B.x + (Math.random() - 0.5) * 150)
+        for (let i = 0; i < 9; i++) splat(B.x + (rand() - 0.5) * 150)
         B = null
       } else if (Math.abs(B.x - P.x) > 1050) B = null
     }
@@ -547,6 +586,7 @@
     const ride = mode === 'ride',
       kind = ride ? 'out' : LV.goal.kind
     mode = 'end'
+    snd('win')
     key.left = key.right = 0
     $('tip').textContent = ''
     document.body.classList.remove('ride')
@@ -628,6 +668,7 @@
     }
     load(L)
     if (full) {
+      rseed = 1
       check = 0
       tally = {}
       pops = []
@@ -681,22 +722,27 @@
   function smash(q, n, h) {
     for (let i = 0; i < n; i++)
       bits.push({
-        x: q.x + Math.random() * 50 - 25,
-        y: -Math.random() * h,
-        vx: 150 + Math.random() * 520,
-        vy: -Math.random() * 420,
-        r: 6 + Math.random() * (h > 100 ? 17 : 7),
-        a: Math.random() * 6,
-        s: Math.random() * 10 - 5,
+        x: q.x + rand() * 50 - 25,
+        y: -rand() * h,
+        vx: 150 + rand() * 520,
+        vy: -rand() * 420,
+        r: 6 + rand() * (h > 100 ? 17 : 7),
+        a: rand() * 6,
+        s: rand() * 10 - 5,
       })
   }
   function rideStep(dt) {
     stats.time += dt
+    dusty(dt)
     const sp = P.dead ? 0 : R.charge > 0 ? 590 : RIDE.speed
     if (P.h > 0 || P.vy > 0) {
       P.h += P.vy * dt
       P.vy -= GRAV * dt
-      if (P.h <= 0) P.h = P.vy = 0
+      if (P.h <= 0) {
+        P.h = P.vy = 0
+        snd('land')
+        puff(P.x, 0, 8, 240)
+      }
     }
     R.go += dt * (R.charge > 0 ? 1.4 : 1)
     R.charge = Math.max(0, R.charge - dt)
@@ -802,6 +848,9 @@
 
   // ---------- the story ----------
   function clear() {
+    iris = 1
+    dust = []
+    wasHidden = false
     for (const i of ['start', 'end', 'name', 'store', 'talk']) $(i).hidden = true
     document.body.classList.remove('home', 'ride', 'talk')
     key.left = key.right = 0
@@ -852,12 +901,63 @@
     say()
     $('next').focus()
   }
+  // Who is speaking: a portrait cut from that character's drawing. [image, x, y, width, height]
+  const FACE = {
+    Hob: ['hob', 165, 0, 190, 270],
+    Diane: ['diane', 0, 0, 143, 230],
+    Wrena: ['lady', 70, 40, 130, 150],
+    Florian: ['lovers', 130, 0, 150, 270],
+    Maren: ['lovers', 262, 130, 190, 200],
+  }
+  const SIZES = [21, 25, 30]
+  function face(who) {
+    const c = $('face'),
+      x = c.getContext('2d')
+    c.hidden = !who || who === '>'
+    if (c.hidden) return
+    x.setTransform(1, 0, 0, 1, 0, 0)
+    x.fillStyle = '#fff'
+    x.fillRect(0, 0, c.width, c.height)
+    if (who === 'Joey') {
+      // Joey is a puppet, so his portrait is put together from his head and ears
+      const k = Math.min(c.width / 160, c.height / 175)
+      x.setTransform(k, 0, 0, k, (c.width - 160 * k) / 2 - 85 * k, -110 * k)
+      for (const part of ['ear2', 'ear1', 'head']) x.drawImage(IMG[part], AT[part][0], AT[part][1])
+      return
+    }
+    const f = FACE[who]
+    if (!f) return (c.hidden = true)
+    const k = Math.min(c.width / f[3], c.height / f[4])
+    x.drawImage(
+      IMG[f[0]],
+      f[1],
+      f[2],
+      f[3],
+      f[4],
+      (c.width - f[3] * k) / 2,
+      c.height - f[4] * k,
+      f[3] * k,
+      f[4] * k
+    )
+  }
+  function textSize() {
+    $('say').style.fontSize = SIZES[home.text || 0] + 'px'
+  }
+  // One line at a time. A line is [speaker, text]. No speaker: the story describes what happens.
+  // Speaker '>': the player's next goal.
   function say() {
-    const l = TK.lines[TK.i]
-    $('who').textContent = l[0]
+    const l = TK.lines[TK.i],
+      goal = l[0] === '>'
+    $('who').textContent = goal ? 'Your goal' : l[0]
+    $('who').hidden = !l[0]
     $('say').textContent = l[1]
-    $('say').className = l[0] ? '' : 'act'
-    if (TK.id === 'found' && TK.i === TK.lines.length - 1) {
+    $('say').className = goal ? 'goal' : l[0] ? '' : 'act'
+    $('count').textContent = `${TK.i + 1} of ${TK.lines.length}`
+    $('back').disabled = TK.i === 0
+    $('next').textContent = TK.i === TK.lines.length - 1 ? (goal ? 'Go' : 'Continue') : 'Next'
+    face(l[0])
+    textSize()
+    if (l[2] === 'free' && !TK.free) {
       snd('wall')
       TK.free = 1
       if (pet) pet.hop = 0.4
@@ -865,8 +965,19 @@
   }
   function nextLine() {
     if (!TK) return
+    snd('page')
     if (++TK.i < TK.lines.length) return say()
     endTalk()
+  }
+  function prevLine() {
+    if (!TK || TK.i < 1) return
+    TK.i--
+    say()
+  }
+  function biggerText() {
+    home.text = ((home.text || 0) + 1) % SIZES.length
+    save()
+    textSize()
   }
   function endTalk() {
     const id = TK.id
@@ -1381,6 +1492,15 @@
     g.save()
     g.translate(e.x + e.dir * 18, -150)
     g.scale(e.dir, 1)
+    g.fillStyle = '#000'
+    g.globalAlpha = e.st === 'alert' ? 0.13 : 0.05
+    g.beginPath()
+    g.moveTo(14, 0)
+    g.lineTo(Math.cos(-0.03) * r, Math.sin(-0.03) * r)
+    g.lineTo(r, 150)
+    g.lineTo(Math.min(r, 150 / Math.sin(0.33)) * Math.cos(0.33), 150)
+    g.closePath()
+    g.fill()
     g.strokeStyle = '#000'
     g.globalAlpha = e.st === 'alert' ? 0.75 : 0.32
     g.lineWidth = 1.5
@@ -1440,6 +1560,20 @@
     g.restore()
   }
 
+  // the black iris that opens at the start of each scene
+  function veil(base) {
+    if (iris <= 0 || calm) return
+    const u = 1 - iris,
+      r = u * u * Math.hypot(W, H) * 0.75
+    g.save()
+    g.setTransform(DPR, 0, 0, DPR, 0, 0)
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.rect(0, 0, W, H)
+    g.arc(W / 2, base * 0.62, r, 0, 6.2832, true)
+    g.fill('evenodd')
+    g.restore()
+  }
   let W, H, S, DPR
   function size() {
     DPR = Math.min(2.5, devicePixelRatio || 1)
@@ -1451,7 +1585,9 @@
   }
   function draw() {
     if (mode === 'home') return homeDraw()
-    const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
+    // during a conversation the ground rises to sit just above the text box, so nobody is covered
+    const box = TK && H >= 480 ? $('talk').firstElementChild.offsetHeight + 30 : 0,
+      base = H - Math.max(box, H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
       vw = W / S,
       gy = base / S,
       k = calm ? 0 : shake
@@ -1539,6 +1675,14 @@
       g.restore()
     }
     if (B) boarArt()
+    g.fillStyle = '#000'
+    for (const d of dust) {
+      g.globalAlpha = 0.5 * (1 - d.t / 0.55)
+      g.beginPath()
+      g.arc(d.x, d.y, d.r * (1 + d.t * 1.6), 0, 7)
+      g.fill()
+    }
+    g.globalAlpha = 1
     for (const b of bits)
       if (on(b.x, b.x)) {
         g.save()
@@ -1590,9 +1734,25 @@
       g.fillText(p.s, p.x, p.y - p.t * 40)
     }
     g.globalAlpha = 1
+    // short tufts of grass along the ground line
+    g.fillStyle = '#000'
+    for (let i = Math.floor(cam / 70); i * 70 < cam + vw + 70; i++) {
+      const x = i * 70 + rnd(i * 3.7) * 50,
+        h = 5 + rnd(i * 1.3) * 7
+      g.beginPath()
+      g.moveTo(x - 5, 0)
+      g.lineTo(x - 7, -h * 0.7)
+      g.lineTo(x - 2, 0)
+      g.lineTo(x, -h)
+      g.lineTo(x + 2, 0)
+      g.lineTo(x + 7, -h * 0.6)
+      g.lineTo(x + 5, 0)
+      g.fill()
+    }
     g.restore()
     g.fillStyle = '#000'
     g.fillRect(-20, -3, vw + 40, H / S)
+    veil(base)
     if (flash > 0 && !calm) {
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.globalCompositeOperation = 'difference'
@@ -1748,7 +1908,7 @@
               b.dir = 1
             } else if (!b.plan.length) {
               b.st = 'idle'
-              b.t = 1.5 + Math.random() * 3
+              b.t = 1.5 + rand() * 3
             }
           } else {
             b.dir = Math.sign(d)
@@ -1758,13 +1918,12 @@
         }
       } else if ((b.t -= dt) <= 0) {
         b.st = 'walk'
-        const c = Math.random()
+        const c = rand()
         if (b.f === 0 && home.own.includes('bed') && c < 0.35) b.plan = [{ x: 92, nap: 1 }]
         else if (b.f < home.floors - 1 && c < 0.6)
-          b.plan = [{ x: S0 }, { s: 1 }, { x: 120 + Math.random() * 180 }]
-        else if (b.f > 0 && c < 0.85)
-          b.plan = [{ x: S1 }, { s: -1 }, { x: 110 + Math.random() * 200 }]
-        else b.plan = [{ x: 85 + Math.random() * 270 }]
+          b.plan = [{ x: S0 }, { s: 1 }, { x: 120 + rand() * 180 }]
+        else if (b.f > 0 && c < 0.85) b.plan = [{ x: S1 }, { s: -1 }, { x: 110 + rand() * 200 }]
+        else b.plan = [{ x: 85 + rand() * 270 }]
       }
     }
     for (const p of pops) p.t += dt
@@ -1790,7 +1949,7 @@
     save()
     purse()
     shelf()
-    snd('see')
+    snd('score')
   }
   function shelf() {
     const n = home.floors,
@@ -2196,6 +2355,7 @@
     g.globalAlpha = 1
     g.fillStyle = '#000'
     g.fillRect(-ox - 20, -3, vw + 40, H / S + camY + 20)
+    veil(base)
   }
   cv.addEventListener('pointerdown', e => {
     if (mode !== 'home' || !pet) return
@@ -2265,7 +2425,7 @@
       ) {
         e.preventDefault()
         nextLine()
-      }
+      } else if (e.key === 'ArrowLeft' && !e.repeat) prevLine()
       return
     }
     if (KEY[e.key]) {
@@ -2286,12 +2446,7 @@
   })
   addEventListener('blur', () => (key.left = key.right = 0))
   addEventListener('contextmenu', e => e.preventDefault())
-  const wake = () => {
-    try {
-      ac ??= new AudioContext()
-      ac.resume()
-    } catch {}
-  }
+  const wake = () => A.wake()
   $('go').onclick = () => {
     wake()
     if (!ready) return
@@ -2311,7 +2466,11 @@
   $('named').onclick = named
   $('talk').onclick = e => {
     wake()
-    e.target.id === 'skip' ? endTalk() : nextLine()
+    const id = e.target.id
+    if (id === 'skip') endTalk()
+    else if (id === 'back') prevLine()
+    else if (id === 'bigger') biggerText()
+    else nextLine()
   }
   $('down').addEventListener('pointerdown', e => {
     e.preventDefault()
@@ -2333,6 +2492,7 @@
   }
   $('snd').onclick = () => {
     mute = !mute
+    A.setMute(mute)
     $('snd').textContent = mute ? 'Sound off' : 'Sound on'
     $('snd').blur()
   }
@@ -2356,14 +2516,23 @@
       reset(true)
       ready = 1
       menu()
-      let last = performance.now()
+      let last = performance.now(),
+        acc = 0
+      const TICK = 1 / 60
       const loop = n => {
-        const d = Math.min(0.05, (n - last) / 1000)
+        acc += Math.min(0.1, (n - last) / 1000)
         last = n
         if (!window.__stop) {
-          step(d)
+          // the rules always advance in the same 1/60 s steps, whatever the screen's refresh rate
+          for (let i = 0; acc >= TICK && i < 5; i++) {
+            acc -= TICK
+            iris = Math.max(0, iris - TICK * 1.9)
+            if (freeze > 0) freeze -= TICK
+            else step(TICK)
+          }
+          tune()
           draw()
-        }
+        } else acc = 0
         requestAnimationFrame(loop)
       }
       requestAnimationFrame(loop)
@@ -2377,6 +2546,7 @@
           job,
           named,
           nextLine,
+          prevLine,
           endTalk,
           buy,
           shoot,

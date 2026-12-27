@@ -17,6 +17,7 @@ Chapter 1 is finished and playable. This file explains how it works, which rules
 | --- | --- |
 | `warbunny.html` | Page, styles, buttons, cards (start, end of level, shop, conversation, naming the boar) |
 | `warbunny-game/levels.js` | All levels, the ride, every conversation, and `FLOW`, the order of the chapter. The top comment explains each field |
+| `warbunny-game/audio.js` | Every sound and the music, made in code. `WBAudio.sfx(kind)` plays a sound, `WBAudio.mood(name)` changes the music |
 | `warbunny-game/game.js` | Everything else, on one canvas, with no libraries |
 | `tests/warbunny.e2e.ts` | Runs every step of the chapter, and buys an item |
 
@@ -29,6 +30,18 @@ Inside `game.js`:
 - `SHOP` lists furniture, `ART` draws each piece, `FLOOR` holds floor prices.
 - Progress is in `localStorage` under `warbunny-home`: `wheat`, `floors`, `own`, `ch` (step reached), `done`, `boar` (his name). Keep old saves working when you change this.
 - Opening `warbunny.html#test` exposes `window.__wb` for the automated tests only.
+- The rules advance in fixed 1/60 second steps and use the seeded `rand()`, never `Math.random()`. The same inputs must always give the same run, because the leaderboard will check scores by replaying them. `Math.random()` is allowed only for things that cannot change a result, such as screen shake.
+- Effects that add feel without changing rules: `puff()` dust, `freeze` (a short pause on a big hit), `veil()` (the iris at the start of a scene). All are skipped when the player asks for reduced motion.
+
+## How conversations are written
+
+Each line in `TALKS` is `[speaker, text]`. The game shows one line at a time with the speaker's name and portrait, a Back button and a text size button.
+
+- An empty speaker is the story describing what happens.
+- The speaker `'>'` is the player's next goal. Put it last.
+- Keep every line under 80 characters and at most two sentences. Use plain words. One idea per line.
+- A new speaker needs a portrait: add a crop to `FACE` in `game.js`.
+- `tests/warbunny.e2e.ts` fails if a line is too long.
 
 To add a level: copy a block in `levels.js`, change the numbers, add its id to `FLOW`. No code change is needed unless the level has a new kind of object.
 
