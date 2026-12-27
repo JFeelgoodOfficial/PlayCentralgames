@@ -81,6 +81,18 @@ Done when: the chapter can be finished unseen, and can be finished without being
 - Rescue: the wolf. Riding him uses the ride code in `rideStep`.
 - New: the sunrise chase. White spreads from the left and removes every hiding place behind the player.
 
+## What Chapters 2 and 3 added (built)
+
+Tasks 2 and 3 above are done. For whoever builds Chapter 4:
+
+- **Chapters.** `levels.js` holds `CHAPTER_LIST`. It builds `FLOW` (every step in order) and `CHAPTERS` (name and first step of each chapter). A step with `done` ends a chapter and can bring an animal home with `pal`. Add a chapter by adding one entry to the list.
+- **Level fields.** `walls` (brick, only the boar breaks them), `bars` (locked gates, opened with a key), `keys` (keys on high hooks, as `[x, height]`), `keyGuard` (which guard carries a key on his belt), `need` (the animal the level is played with), `goal.kind` of `tower` or `kennel`, and `crow` (changes made to a level when the crow is brought instead of the boar).
+- **The crow.** `crowCall` and `crowStep` in `game.js`. It flies to the nearest key in reach and back. Paint falls along its path and spoils hiding places for 8 seconds. It takes a belt key only when the guard faces away from where it comes from. If he faces it, he feels it and goes to look.
+- **Animal puppets.** The `BEAST` table describes a four-legged animal (body image, four leg images, joints, seat height). `beast(kind, ...)` draws any of them. The crow has its own `crowArt`. Add the next animal by cutting its drawing into parts and adding a row.
+- **Rides.** `RIDES` holds every ride. A ride with `sun` has a white front that moves from the left. Behind it nothing hides the rider, and being caught by it counts as a fall. Hitting a fence slows the wolf, so fences must be jumped.
+- **Animal choice.** Chapter levels set their own animal with `need`. For Tonight's job the player chooses on the `#pick` card. Only the boar and the crow can be chosen. The wolf is for the chase only.
+- **Automated players.** `tests/warbunny-bots.js` has three: one never seen, one seen but never hit, one for rides. The tests run them on every level. A new level must pass the first two before it ships.
+
 ## Task 4: accounts, nightly job, leaderboard
 
 - Ask the owner before choosing a paid service. The outline suggests Firebase.
@@ -96,4 +108,7 @@ After that, follow the build order in `OUTLINE.md`.
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.
 - An automated player finished both break-in levels in under two minutes each. Guards may need to be harder.
 - The wolf, deer and lynx drawings have weak eyes, because the source images were small.
-- Only the boar and the rabbits are cut into moving parts.
+- Only the boar, the crow, the wolf and the rabbits are cut into moving parts.
+- The two perfect runs do not tie exactly in the tower and the kennels. The automated players scored 2,350 unseen against 2,500 daring in the tower, and 2,550 against 2,500 in the kennels. The gap comes from optional points (landing on guards, slipping past them). Rule 4 needs these evened out.
+- The wolf in the house stands still. It does not yet walk the rooms.
+- On a phone the conversation panel covers the floor of the house during house scenes.

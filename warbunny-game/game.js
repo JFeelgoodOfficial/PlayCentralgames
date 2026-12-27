@@ -1,4 +1,4 @@
-/* global LEVELS, RIDE, TALKS, FLOW */
+/* global LEVELS, RIDES, TALKS, FLOW, CHAPTERS */
 // War Bunny. Plain canvas, no libraries. Levels and story live in levels.js.
 ;(() => {
   // ---------- art: pieces cut from the original drawings; [x,y] is where each sat in its source image ----------
@@ -23,6 +23,14 @@
     hob: [0, 0],
     diane: [0, 0],
     lovers: [0, 0],
+    crow: [5, 4, 2],
+    crowwing: [5, 252, 2],
+    crowhead: [700, 5, 2],
+    wolf: [6, 5, 2],
+    wl1: [940, 740, 2],
+    wl2: [788, 700, 2],
+    wl3: [440, 750, 2],
+    wl4: [225, 890, 2],
   }
   const IMGDIR = 'images/warbunny/'
   const IMG = {}
@@ -58,7 +66,10 @@
     CHECK,
     flow = -1,
     TK = null,
-    R = null
+    R = null,
+    RD = RIDES.out, // the ride being played
+    pal = 'boar', // the animal brought on this mission
+    rerun = false // replaying a finished chapter: progress is not moved back
   function load(l) {
     LV = l
     END = l.end
@@ -85,6 +96,8 @@
     lamp: 50,
     smash: 50,
     out: 500,
+    tower: 500,
+    kennel: 500,
   }
   const JUMP = 760,
     GRAV = 1900,
@@ -108,7 +121,10 @@
     shots,
     splats,
     bits,
-    wall,
+    walls = [],
+    picks = [], // things the crow can fetch: a key on a hook {x, y} or on a guard {e}
+    C = null, // the crow, while it is flying
+    hint = { s: '', t: 0 },
     cam = 0,
     t = 0,
     flash = 0,
@@ -142,11 +158,38 @@
       pops = []
       $('score').textContent = 0
       stats = { time: 0, hits: 0, shots: 0, seen: 0, falls: 0 }
-      wall = { x: LV.wall || -1e6, w: 56, up: !!LV.wall }
       G = (LV.guards || []).map(q => guard(...q))
       LV.out = []
-    } else for (const e of G) if (!e.dead) Object.assign(e, guard(e.a, e.b, e.b))
+      // bringing the crow to a level built for it swaps brick walls for locked gates
+      const alt = pal === 'crow' && LV.crow,
+        brick = alt ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
+      walls = [
+        ...brick.map((x, i) => ({
+          x,
+          w: 56,
+          up: true,
+          tower: LV.goal.kind === 'tower' && i === brick.length - 1,
+        })),
+        ...((alt ? alt.bars : LV.bars) || []).map(x => ({ x, w: 30, up: true, bars: true })),
+      ]
+      picks = ((alt ? alt.keys : LV.keys) || []).map(([x, y]) => ({ x, y }))
+      if (LV.keyGuard !== undefined) {
+        G[LV.keyGuard].key = 1
+        picks.push({ e: G[LV.keyGuard] })
+      }
+    } else {
+      for (const e of G) if (!e.dead) Object.assign(e, guard(e.a, e.b, e.b))
+      // a key the crow was still carrying goes back where it was
+      for (const k of picks)
+        if (k.got && !k.home) {
+          k.got = 0
+          if (k.e) k.e.key = 1
+        }
+    }
+    const keys = full || !P ? 0 : P.keys || 0
+    C = null
     P = {
+      keys,
       x: CHECK[check],
       dir: 1,
       v: 0,
@@ -175,7 +218,12 @@
   const zoneAt = x => ZONES.find((z, i) => x > z[0] + 14 && x < z[1] - 14 && !lit(i))
   const painted = x => splats.some(s => Math.abs(s.x - x) < 48 && s.life > 2.5)
   const hidden = () => P.h < 1 && !!zoneAt(P.x) && !painted(P.x) && P.lit <= 0
-  const blocked = (a, b) => wall.up && (a - wall.x) * (b - wall.x) < 0
+  const blocked = (a, b) => walls.some(w => w.up && !w.bars && (a - w.x) * (b - w.x) < 0)
+  const has = k => k === 'boar' || (home.pals || []).includes(k)
+  // a short message in place of the level's tip
+  function note(s) {
+    hint = { s, t: 2.6 }
+  }
 
   // ---------- sound: made in audio.js ----------
   let mute = false
@@ -259,11 +307,71 @@
       snd('boar')
       return
     }
-    if (mode !== 'play' || !LV.boar || P.dead || P.boar < 1) return
+    if (mode !== 'play' || !LV.boar || P.dead || P.boar < 1 || B || C) return
+    if (pal === 'crow') return crowCall()
     P.boar = 0
     B = { x: P.x - P.dir * 360, dir: P.dir, go: 0, last: P.x - P.dir * 360 }
     snd('boar')
     hud()
+  }
+  // The crow flies to the nearest thing it can fetch and brings it back. It drips paint all the way.
+  const pickAt = k => (k.e ? [k.e.x, k.e.dead ? -24 : -118] : [k.x, k.y])
+  function crowCall() {
+    const tg = picks
+      .filter(k => !k.got && (!k.e || k.e.key) && Math.abs(pickAt(k)[0] - P.x) < 780)
+      .sort((a, b) => Math.abs(pickAt(a)[0] - P.x) - Math.abs(pickAt(b)[0] - P.x))[0]
+    if (!tg) return note('Nothing here for the crow to fetch.')
+    P.boar = 0
+    C = { x: P.x, y: -150 - P.h, st: 'out', tg, last: P.x, from: P.x, go: 0, dir: P.dir }
+    snd('crow')
+    hud()
+  }
+  function crowStep(dt) {
+    C.go += dt
+    const tg = C.tg,
+      [tx, ty] = C.st === 'out' ? pickAt(tg) : [P.x, -150 - P.h],
+      dx = tx - C.x,
+      dy = ty - C.y,
+      d = Math.hypot(dx, dy),
+      len = 620 * dt
+    if (Math.abs(dx) > 2) C.dir = Math.sign(dx)
+    if (d > len + 6) {
+      C.x += (dx / d) * len
+      C.y += (dy / d) * len
+    } else if (C.st === 'out') {
+      const e = tg.e
+      if (e && !e.dead && e.dir * (C.from - e.x) > 0) {
+        // he was facing the crow as it came in
+        pops.push({ x: e.x, y: -260, s: 'He felt it', t: 0 })
+        snd('see')
+        if (e.st === 'patrol') {
+          e.st = 'search'
+          e.seek = C.from
+          e.lost = 0
+          e.wait = 0.4
+        }
+      } else {
+        tg.got = 1
+        C.carry = 1
+        if (e) e.key = 0
+        snd('score')
+      }
+      C.st = 'back'
+    } else {
+      if (C.carry) {
+        P.keys++
+        tg.home = 1
+        pops.push({ x: P.x, y: -270 - P.h, s: 'Key', t: 0 })
+        snd('score')
+      }
+      C = null
+      return
+    }
+    while (Math.abs(C.x - C.last) > 34) {
+      C.last += Math.sign(C.x - C.last) * 34
+      splat(C.last)
+      splats[splats.length - 1].life = 8
+    }
   }
   function splat(x) {
     const y = -20 - rand() * 170,
@@ -347,7 +455,18 @@
       P.v += (w * 185 - P.v) * Math.min(1, dt * 12)
       if (w) P.dir = w
       let nx = P.x + P.v * dt
-      if (wall.up && nx > wall.x - 52 && P.x < wall.x) nx = wall.x - 52
+      for (const w of walls)
+        if (w.up && nx > w.x - 52 && P.x < w.x) {
+          if (w.bars && P.keys > 0) {
+            P.keys--
+            w.up = false
+            snd('gate')
+            pops.push({ x: w.x, y: -300, s: 'Unlocked', t: 0 })
+          } else {
+            nx = w.x - 52
+            if (w.bars && !C && hint.t <= 0) note('Locked. Send the crow for the key.')
+          }
+        }
       for (const f of LV.fences || [])
         if (P.h < 42) {
           if (P.x <= f - 24 && nx > f - 24) nx = f - 24
@@ -367,8 +486,8 @@
       P.aim = Math.max(0, P.aim - dt)
       P.lit = Math.max(0, P.lit - dt)
       P.hurt = Math.max(0, P.hurt - dt)
-      if (P.boar < 1 && !B) {
-        P.boar = Math.min(1, P.boar + dt / 12)
+      if (P.boar < 1 && !B && !C) {
+        P.boar = Math.min(1, P.boar + dt / (pal === 'crow' ? 8 : 12))
         $('boar').style.setProperty('--c', P.boar * 100 + '%')
       }
       CHECK.forEach((c, i) => {
@@ -444,7 +563,10 @@
           if (e.wait <= 0 && e.st === 'patrol') e.dir = e.x > (e.a + e.b) / 2 ? -1 : 1
         } else if (e.st === 'search') {
           const k = e.seek - e.x
-          if (Math.abs(k) > 70 && !(wall.up && Math.abs(e.x + Math.sign(k) * 40 - wall.x) < 20)) {
+          if (
+            Math.abs(k) > 70 &&
+            !walls.some(w => w.up && Math.abs(e.x + Math.sign(k) * 40 - w.x) < 20)
+          ) {
             e.dir = Math.sign(k)
             v = e.dir * 105
           } else if (e.lost > 4) {
@@ -484,7 +606,7 @@
                 })
             }
           }
-      if (wall.up && hit(wall.x)) s.off = 1
+      if (walls.some(w => w.up && !w.bars && hit(w.x))) s.off = 1
       else if (s.mine) {
         for (const e of G)
           if (!s.off && !e.dead && s.y > -205 && hit(e.x)) {
@@ -521,9 +643,10 @@
           drop(e, B.dir)
           score('boar', 'Flattened', e.x)
         }
-      if (wall.up && Math.abs(B.x + B.dir * 70 - wall.x) < 40) {
+      const wall = walls.find(w => w.up && !w.bars && Math.abs(B.x + B.dir * 70 - w.x) < 40)
+      if (wall) {
         wall.up = false
-        B.broke = 1
+        B.broke = wall
         shake = 14
         snd('wall')
         for (let i = 0; i < 34; i++)
@@ -537,11 +660,12 @@
             s: rand() * 10 - 5,
           })
       }
-      if (!wall.up && B.broke && Math.abs(B.x - wall.x) > 190) {
+      if (B.broke && Math.abs(B.x - B.broke.x) > 190) {
         for (let i = 0; i < 9; i++) splat(B.x + (rand() - 0.5) * 150)
         B = null
       } else if (Math.abs(B.x - P.x) > 1050) B = null
     }
+    if (C) crowStep(dt)
     for (const s of splats) {
       s.age += dt
       s.life -= dt
@@ -557,8 +681,17 @@
     }
     for (const p of pops) p.t += dt
     pops = pops.filter(p => p.t < 1.3)
-    const tip = TIPS.filter(z => P.x >= z[0]).pop()[1]
+    hint.t -= dt
+    const tip = hint.t > 0 ? hint.s : TIPS.filter(z => P.x >= z[0]).pop()[1]
     if ($('tip').textContent !== tip) $('tip').textContent = tip
+  }
+  // the animal button shows whoever is with you
+  let icon = ''
+  function palIcon(k) {
+    if (k === icon) return
+    icon = k
+    $('boar').firstElementChild.src = IMGDIR + (k === 'boar' ? 'boar' : k + 'i') + '.png'
+    $('boar').setAttribute('aria-label', k === 'wolf' ? 'Sprint' : 'Call the ' + k)
   }
   let shown = ''
   function pad() {
@@ -569,6 +702,7 @@
         boar: mode === 'ride' || LV.boar,
       },
       k = JSON.stringify(a)
+    palIcon(mode === 'ride' ? RD.beast : pal)
     if (k === shown) return
     const was = shown ? JSON.parse(shown) : {}
     shown = k
@@ -593,22 +727,28 @@
     const ghost = !ride && !stats.seen,
       dare = !ride && !ghost && !stats.hits && G.every(e => e.paid > 1)
     $('et').textContent = ride
-      ? 'You both made it out'
+      ? RD.done
       : ghost
         ? 'Nobody saw you'
         : dare
           ? 'Nobody could touch you'
           : kind === 'gate'
             ? 'You are in'
-            : 'You reached the wheat'
-    score(kind === 'gate' ? 'gate' : kind === 'out' ? 'out' : 'wheat')
+            : kind === 'tower'
+              ? 'The tower is open'
+              : kind === 'kennel'
+                ? 'You reached the wolf'
+                : 'You reached the wheat'
+    score(['gate', 'out', 'tower', 'kennel'].includes(kind) ? kind : 'wheat')
     if (ghost) score('ghost')
     if (dare) score('daring')
     if (!ride) score('ammo', '', 0, 0, open('shoot') ? P.ammo : 0)
     const NAME = {
       gate: 'Inside the estate',
       wheat: 'Wheat reached',
-      out: 'Escaped together',
+      out: RD.sun ? 'Outran the sunrise' : 'Escaped together',
+      tower: 'Tower opened',
+      kennel: 'Kennel reached',
       ghost: 'Never seen',
       daring: 'Untouchable',
       past: 'Guards slipped past',
@@ -658,8 +798,9 @@
   }
 
   // ---------- the boar ride ----------
-  function startRide(at = 0, full = true) {
-    const L = RIDE
+  function startRide(at = 0, full = true, id) {
+    if (id) RD = RIDES[id]
+    const L = RD
     if (!L.zones) {
       L.zones = []
       for (let x = 420, i = 0; x < L.end - 800; x += 390, i++)
@@ -675,7 +816,9 @@
       $('score').textContent = 0
       stats = { time: 0, hits: 0, shots: 0, seen: 1, falls: 0 }
     }
-    wall = { x: -1e6, w: 56, up: false }
+    walls = []
+    picks = []
+    C = null
     G = []
     B = null
     shots = []
@@ -713,7 +856,11 @@
           x,
           e: k === 'guard' ? Object.assign(guard(x, x), { dir: -1 }) : null,
         })),
-      mob: [0, 1, 2].map(i => Object.assign(guard(0, 0), { gap: 205 + i * 95, ph: i * 2, v: 300 })),
+      mob: L.sun
+        ? []
+        : [0, 1, 2].map(i => Object.assign(guard(0, 0), { gap: 205 + i * 95, ph: i * 2, v: 300 })),
+      sun: L.sun ? at - L.sun.gap : -1e9,
+      slow: 0,
     }
     cam = at - 120
     hud()
@@ -734,7 +881,8 @@
   function rideStep(dt) {
     stats.time += dt
     dusty(dt)
-    const sp = P.dead ? 0 : R.charge > 0 ? 590 : RIDE.speed
+    R.slow = Math.max(0, R.slow - dt)
+    const sp = P.dead ? 0 : (R.charge > 0 ? RD.dash || 590 : RD.speed) * (R.slow > 0 ? 0.6 : 1)
     if (P.h > 0 || P.vy > 0) {
       P.h += P.vy * dt
       P.vy -= GRAV * dt
@@ -757,6 +905,16 @@
     P.x += sp * dt
     P.v = 300
     ears(P, dt)
+    if (RD.sun && !P.dead) {
+      // the sunrise. If the light reaches you there is nowhere left to hide
+      R.sun += RD.sun.speed * dt
+      if (R.sun > P.x - 40) {
+        P.hp = 1
+        P.hurt = 0
+        hurt()
+        note('The light caught you.')
+      }
+    }
     while (P.x - R.last > 38) {
       R.last += 38
       splat(R.last - 120)
@@ -782,6 +940,7 @@
       if (q.k === 'rail' && Math.abs(d) < 58 && P.h < 44) {
         q.off = 1
         smash(q, 9, 50)
+        if (RD.sun) R.slow = 0.7
         hurt()
       }
       if (q.k === 'wall' && d < 120) {
@@ -841,7 +1000,14 @@
     bits = bits.filter(b => b.x > P.x - 600)
     for (const p of pops) p.t += dt
     pops = pops.filter(p => p.t < 1.3)
-    const tip = TIPS.filter(z => P.x >= z[0]).pop()[1]
+    hint.t -= dt
+    const gap = P.x - R.sun,
+      tip =
+        hint.t > 0
+          ? hint.s
+          : RD.sun && gap < 260 && !P.dead
+            ? 'The light is right behind you. Sprint!'
+            : TIPS.filter(z => P.x >= z[0]).pop()[1]
     if ($('tip').textContent !== tip) $('tip').textContent = tip
     if (P.x > END - 450) finish()
   }
@@ -851,7 +1017,8 @@
     iris = 1
     dust = []
     wasHidden = false
-    for (const i of ['start', 'end', 'name', 'store', 'talk']) $(i).hidden = true
+    for (const i of ['start', 'end', 'name', 'store', 'talk', 'pick']) $(i).hidden = true
+    hint.t = 0
     document.body.classList.remove('home', 'ride', 'talk')
     key.left = key.right = 0
     document.activeElement?.blur()
@@ -862,38 +1029,60 @@
     clear()
     size()
     flow = i
-    home.ch = i
-    save()
     const f = FLOW[i]
+    if (!rerun) {
+      home.ch = i
+      save()
+    }
+    if (f.kind === 'done') return chapterDone(f, i)
     if (f.kind === 'talk') return talk(f)
     if (f.kind === 'ride') {
       mode = 'ride'
       document.body.classList.add('ride')
-      return startRide()
+      return startRide(0, true, f.id || 'out')
     }
     load(LEVELS[f.id])
+    pal = LV.need || 'boar'
     mode = 'play'
     reset(true)
     cam = 0
     pad()
   }
+  // how many chapters are finished, and which chapter a step belongs to
+  const chap = () => home.chap || (home.done ? 1 : 0)
+  const chapterOf = i => CHAPTERS.filter(c => c.at <= i).length
+  function chapterDone(f, i) {
+    const n = chapterOf(i)
+    home.chap = Math.max(chap(), n)
+    if (f.pal && !has(f.pal)) home.pals = [...(home.pals || []), f.pal]
+    if (!rerun) home.ch = i + 1
+    save()
+    flow = -1
+    goHome()
+    $('tip').textContent = f.tip || ''
+  }
   function talk(f) {
     const id = f.id
-    TK = { id, i: 0, lines: TALKS[id] }
+    TK = { id, i: 0, lines: TALKS[id], f }
     if (f.at === 'home') {
       goHome(true)
       P.x = 150
       pet = { x: 300, f: 0, dir: -1, go: 0, v: 0, st: 'idle', t: 3, climb: null, plan: [] }
     } else if (f.at === 'ride') {
-      startRide(RIDE.end - 450)
+      startRide(RIDES[f.ride].end - 450, true, f.ride)
       R.things = []
       mode = 'talk'
     } else {
       load(LEVELS[f.at])
+      pal = LV.need || 'boar'
       reset(true)
       mode = 'talk'
-      if (id === 'found') P.x = P.far = LV.goal.x - 25
-      else P.x = 135
+      if (f.open) {
+        // the level as it is once the player has been through it
+        for (const w of walls) w.up = false
+        G.length = 0
+      }
+      P.x = P.far = f.x === 'goal' ? LV.goal.x - 25 : f.x || 135
     }
     cam = Math.max(0, P.x - 90)
     document.body.classList.add('talk')
@@ -957,10 +1146,12 @@
     $('next').textContent = TK.i === TK.lines.length - 1 ? (goal ? 'Go' : 'Continue') : 'Next'
     face(l[0])
     textSize()
-    if (l[2] === 'free' && !TK.free) {
-      snd('wall')
-      TK.free = 1
-      if (pet) pet.hop = 0.4
+    if (l[2] && !TK[l[2]]) {
+      TK[l[2]] = 1
+      if (l[2] === 'free') {
+        snd(TK.id === 'found' ? 'wall' : TK.id === 'crow' ? 'crow' : 'gate')
+        if (pet) pet.hop = 0.4
+      }
     }
   }
   function nextLine() {
@@ -993,7 +1184,8 @@
   function named() {
     home.boar = ($('pet').value.trim() || 'Biscuit').slice(0, 14)
     home.done = 1
-    home.ch = 0
+    home.chap = Math.max(chap(), 1)
+    if (!rerun) home.ch = CHAPTERS[1] ? CHAPTERS[1].at : FLOW.length
     save()
     flow = -1
     goHome()
@@ -1001,23 +1193,51 @@
     shelf()
     $('store').hidden = false
   }
-  function job() {
+  // the next unplayed step of the story, or -1 when every chapter that exists is finished
+  const next = () => ((home.ch || 0) < FLOW.length && chap() < CHAPTERS.length ? home.ch || 0 : -1)
+  function story() {
+    rerun = false
+    const i = next()
+    i < 0 ? job() : go(i)
+  }
+  function nextName() {
+    const i = next()
+    if (i < 0) return 'Tonight\'s job'
+    const n = chapterOf(i)
+    return `${i > CHAPTERS[n - 1].at ? 'Continue' : 'Start'} Chapter ${n}`
+  }
+  // Tonight's job. With more than one animal at home, the player picks one first.
+  function job(k) {
     TK = null
     clear()
     size()
     flow = -1
     load(LEVELS.job)
+    if (!k && has('crow')) {
+      mode = 'end'
+      $('pick').hidden = false
+      $('pk-boar').focus()
+      return
+    }
+    pal = k || 'boar'
     mode = 'play'
     reset(true)
     cam = 0
     pad()
   }
   function menu() {
-    const d = home.done
-    $('go').textContent = d ? 'Tonight\'s job' : home.ch ? 'Continue Chapter 1' : 'Start Chapter 1'
+    const d = chap()
+    $('go').textContent = nextName()
     $('house1').hidden = !(d || home.own.length || home.floors > 1)
-    $('redo').hidden = !(d || home.ch)
-    $('redo').textContent = d ? 'Replay Chapter 1' : 'Start over'
+    $('redo').hidden = !(!d && home.ch)
+    $('redo').textContent = 'Start over'
+    $('job1').hidden = !(d && next() >= 0)
+    $('chs').innerHTML = CHAPTERS.slice(0, d)
+      .map(
+        (c, i) =>
+          `<button type="button" class="alt sm" data-ch="${i}">Replay Chapter ${i + 1}</button>`
+      )
+      .join(' ')
   }
 
   // ---------- puppets ----------
@@ -1185,25 +1405,91 @@
       g.restore()
     })
   }
-  function beast(x, y, dir, s, q, amp, tilt, lie) {
-    g.save()
-    g.translate(x, y)
-    g.scale(dir * s, s)
-    g.rotate(tilt)
-    g.translate(-440, -760)
-    if (!lie)
-      [
+  // An animal cut into a body and four legs. ox, oy: the point between its feet. k: its size next to the boar.
+  const BEAST = {
+    boar: {
+      ox: 440,
+      oy: 760,
+      k: 1,
+      seat: 52,
+      legs: [
         ['bl1', 518, 620, 0],
         ['bl3', 300, 640, 2.6],
         ['bl2', 478, 610, 0.7],
         ['bl4', 228, 620, 3.3],
-      ].forEach(([k, x, y, o]) => spin(x, y, Math.sin(q + o) * amp, () => put(k)))
-    put('boar')
+      ],
+    },
+    wolf: {
+      ox: 700,
+      oy: 1240,
+      k: 0.62,
+      seat: 56,
+      legs: [
+        ['wl2', 835, 750, 0],
+        ['wl4', 320, 940, 2.6],
+        ['wl1', 1050, 800, 0.7],
+        ['wl3', 560, 800, 3.3],
+      ],
+    },
+  }
+  function beast(kind, x, y, dir, s, q, amp, tilt, lie) {
+    const b = BEAST[kind]
+    g.save()
+    g.translate(x, y)
+    g.scale(dir * s * b.k, s * b.k)
+    g.rotate(tilt)
+    g.translate(-b.ox, -b.oy)
+    if (!lie) b.legs.forEach(([k, x, y, o]) => spin(x, y, Math.sin(q + o) * amp, () => put(k)))
+    put(kind)
+    g.restore()
+  }
+  // The crow: body, one wing that beats, and a head that nods. tilt leans it forward to fly.
+  function crowArt(x, y, dir, s, flap, tilt) {
+    g.save()
+    g.translate(x, y)
+    g.scale(dir * s, s)
+    g.rotate(tilt)
+    g.translate(-640, -560)
+    put('crow')
+    spin(880, 215, Math.sin(t * 3) * 0.04, () => put('crowhead'))
+    spin(760, 300, flap, () => put('crowwing'))
+    g.restore()
+  }
+  function keyArt(x, y, c = '#000', o = '#fff') {
+    g.save()
+    g.translate(x, y)
+    g.lineWidth = 9
+    g.lineCap = 'round'
+    for (const [col, w] of [
+      [o, 9],
+      [c, 4.5],
+    ]) {
+      g.strokeStyle = col
+      g.lineWidth = w
+      g.beginPath()
+      g.arc(0, 0, 7, 0, 7)
+      g.moveTo(0, 7)
+      g.lineTo(0, 30)
+      g.moveTo(0, 22)
+      g.lineTo(8, 22)
+      g.moveTo(0, 29)
+      g.lineTo(8, 29)
+      g.stroke()
+    }
     g.restore()
   }
   function boarArt() {
     const q = B.go * 17
-    beast(B.x, -Math.abs(Math.sin(q * 0.5)) * 20, B.dir, 0.33, q, 0.62, Math.sin(q * 0.5) * 0.07)
+    beast(
+      'boar',
+      B.x,
+      -Math.abs(Math.sin(q * 0.5)) * 20,
+      B.dir,
+      0.33,
+      q,
+      0.62,
+      Math.sin(q * 0.5) * 0.07
+    )
   }
 
   // ---------- scenery ----------
@@ -1456,10 +1742,98 @@
       g.fillRect(x + q, -110, 34, 110)
     }
   }
-  function cage(x, open) {
+  // a hook too high to reach, with a key on it
+  function hook(k) {
+    g.fillStyle = '#000'
+    g.fillRect(k.x + 34, k.y - 40, 9, -k.y + 40)
+    g.fillRect(k.x - 4, k.y - 40, 44, 8)
+    g.fillRect(k.x - 4, k.y - 40, 5, 26)
+    if (!k.got) keyArt(k.x - 1, k.y - 4 + Math.sin(t * 2 + k.x) * 1.5)
+  }
+  // a locked gate of iron bars. A guard can see through it and a bullet passes it
+  function barsArt(w) {
+    g.fillStyle = '#000'
+    g.save()
+    g.translate(w.x, 0)
+    if (!w.up) g.transform(0.3, -0.12, 0, 1, 0, 0)
+    for (let i = -2; i <= 2; i++) g.fillRect(i * 13 - 3, -330, 6, 330)
+    g.fillRect(-34, -334, 68, 9)
+    g.fillRect(-34, -170, 68, 7)
+    g.fillRect(-34, -12, 68, 9)
+    if (w.up) {
+      g.fillStyle = '#fff'
+      g.strokeStyle = '#000'
+      g.lineWidth = 3
+      g.fillRect(-13, -160, 26, 24)
+      g.strokeRect(-13, -160, 26, 24)
+      g.beginPath()
+      g.arc(0, -160, 8, 3.14, 0)
+      g.stroke()
+    }
+    g.restore()
+    g.fillRect(w.x - 40, -350, 12, 350)
+  }
+  // the bricked-up tower. Its doorway is the last wall of the level
+  function tower(w) {
+    const x = w.x
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = 4
+    g.fillRect(x - 70, -640, 330, 640)
+    g.strokeRect(x - 70, -640, 330, 640)
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.moveTo(x - 100, -640)
+    g.lineTo(x + 95, -860)
+    g.lineTo(x + 290, -640)
+    g.fill()
+    for (const [wx, wy] of [
+      [x + 10, -520],
+      [x + 150, -420],
+    ]) {
+      g.beginPath()
+      g.moveTo(wx, wy)
+      g.lineTo(wx, wy - 50)
+      g.arc(wx + 18, wy - 50, 18, 3.14, 0)
+      g.lineTo(wx + 36, wy)
+      g.fill()
+    }
+    // the doorway: black once it is open, brick while it is shut
+    g.beginPath()
+    g.moveTo(x - 30, 0)
+    g.lineTo(x - 30, -230)
+    g.arc(x + 60, -230, 90, 3.14, 0)
+    g.lineTo(x + 150, 0)
+    g.fill()
+    if (w.up) {
+      g.save()
+      g.beginPath()
+      g.moveTo(x - 24, 0)
+      g.lineTo(x - 24, -230)
+      g.arc(x + 60, -230, 84, 3.14, 0)
+      g.lineTo(x + 144, 0)
+      g.clip()
+      g.fillStyle = '#fff'
+      g.fillRect(x - 30, -330, 190, 330)
+      g.lineWidth = 2
+      g.beginPath()
+      for (let y = -312, i = 0; y < 0; y += 24, i++) {
+        g.moveTo(x - 30, y)
+        g.lineTo(x + 150, y)
+        for (let q = x - 30 + (i % 2 ? 20 : 48); q < x + 150; q += 56) {
+          g.moveTo(q, y)
+          g.lineTo(q, y + 24)
+        }
+      }
+      g.stroke()
+      g.restore()
+    }
+  }
+  function cage(x, open, kind = 'boar') {
     const w = 150
     if (!open || 1)
       beast(
+        kind,
         x + 6,
         Math.sin(t * 2) * 0.8 -
           (open && pet && pet.hop ? Math.sin((pet.hop / 0.4) * 3.14) * 30 : 0),
@@ -1488,7 +1862,11 @@
   }
   function sight(e) {
     if (e.dead) return
-    const r = wall.up && (wall.x - e.x) * e.dir > 0 ? Math.min(350, Math.abs(wall.x - e.x)) : 350
+    // his sight stops at the nearest brick wall in front of him
+    const r = walls.reduce(
+      (r, w) => (w.up && !w.bars && (w.x - e.x) * e.dir > 0 ? Math.min(r, Math.abs(w.x - e.x)) : r),
+      350
+    )
     g.save()
     g.translate(e.x + e.dir * 18, -150)
     g.scale(e.dir, 1)
@@ -1591,12 +1969,12 @@
       vw = W / S,
       gy = base / S,
       k = calm ? 0 : shake
-    const riding = LV === RIDE,
+    const riding = LV === RD,
       mid =
         TK && TK.id === 'hired'
           ? 230
-          : TK && TK.id === 'found'
-            ? LV.goal.x + 130
+          : TK && TK.f.x === 'goal'
+            ? LV.goal.x + (TK.id === 'wolf' ? 50 : 130)
             : TK
               ? P.x + 190
               : 0
@@ -1604,7 +1982,10 @@
       0,
       TK
         ? mid - vw / 2
-        : Math.min(END + 90 - vw, P.x - vw * (riding ? 0.27 : P.dir > 0 ? 0.34 : 0.62))
+        : Math.min(
+            END + 90 - vw,
+            P.x - vw * (riding ? (RD.sun ? 0.33 : 0.27) : P.dir > 0 ? 0.34 : 0.62)
+          )
     )
     if (mode === 'ride') cam = want
     else cam += (want - cam) * 0.06
@@ -1623,15 +2004,31 @@
     if (go && go.kind === 'gate' && on(go.x - 100, go.x + 200))
       zone([go.x + 10, go.x + 140, 'arch'], -1)
     ZONES.forEach((z, i) => on(z[0] - 60, z[1] + 60) && zone(z, i))
-    if (go && go.kind !== 'gate' && on(go.x - 150, go.x + 420)) {
+    if (go && (go.kind === 'wheat' || go.kind === 'cage') && on(go.x - 150, go.x + 420)) {
       plinth(go.x + (go.kind === 'cage' ? 95 : 25))
       if (go.kind === 'cage') cage(go.x + 270, TK && TK.free)
     }
-    if (wall.up && on(wall.x - 60, wall.x + 60)) brick(wall.x, wall.w)
+    if (go && go.kind === 'kennel' && on(go.x - 150, go.x + 460))
+      cage(go.x + 200, TK && TK.free, 'wolf')
+    if (riding && RD.sun && R.sun > cam - 100) {
+      // everything the sunrise has passed is bleached white
+      g.fillStyle = '#fff'
+      g.fillRect(cam - 100, -2000, R.sun - cam + 100, 2000)
+    }
+    for (const w of walls)
+      if (on(w.x - 120, w.x + 300)) {
+        if (w.tower) tower(w)
+        else if (w.bars) barsArt(w)
+        else if (w.up) brick(w.x, w.w)
+      }
+    for (const k of picks) if (!k.e && on(k.x - 60, k.x + 60)) hook(k)
     for (const f of LV.fences || []) if (on(f - 40, f + 40)) rail(f)
     splats.forEach(paint)
     G.forEach(e => on(e.x - 420, e.x + 420) && sight(e))
     G.forEach(e => on(e.x - 120, e.x + 120) && guardArt(e))
+    for (const k of picks)
+      if (k.e && k.e.key)
+        k.e.dead ? keyArt(k.e.x, -38) : keyArt(k.e.x - k.e.dir * 4, -122, '#fff', '#000')
     if (riding) {
       for (const q of R.things)
         if (on(q.x - 420, q.x + 100)) {
@@ -1641,7 +2038,7 @@
           } else if (!q.off) q.k === 'rail' ? rail(q.x) : brick(q.x, 56)
         }
       if (mode === 'ride') for (const m of R.mob) guardArt(m)
-      if (TK) {
+      if (TK && TK.id === 'gate') {
         zone([END + 10, END + 140, 'arch'], -1)
         g.save()
         g.translate(P.x + 330, 0)
@@ -1653,6 +2050,7 @@
         q = still ? 0 : R.go * 15,
         b = still || P.h > 0 ? 0 : -Math.abs(Math.sin(q * 0.5)) * 14
       beast(
+        RD.beast,
         P.x,
         -P.h + b,
         1,
@@ -1662,7 +2060,7 @@
         still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
       )
       if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
-        const o = { ...P, h: P.h - b + (P.dead ? 0 : 52), x: P.x - 8, v: 0 }
+        const o = { ...P, h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat), x: P.x - 8, v: 0 }
         rabbit(o)
       }
     } else if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) rabbit(P)
@@ -1674,7 +2072,30 @@
       g.drawImage(IMG.lovers, -235, -690)
       g.restore()
     }
+    if (TK && TK.id === 'crow') {
+      beast('boar', P.x + 170, Math.sin(t * 2) * 0.8, -1, 0.24, 0, 0, 0)
+      if (TK.free) crowArt(P.x + 185, -205, -1, 0.07, 0.12 + Math.sin(t * 2.4) * 0.03, 0)
+    }
+    if (TK && TK.id === 'wolf' && TK.hob) {
+      g.save()
+      g.translate(P.x - 120, 0)
+      g.scale(-0.26, 0.26)
+      g.drawImage(IMG.hob, -250, -772)
+      g.restore()
+    }
+    if (P.keys > 0 && !P.dead && mode === 'play') keyArt(P.x - P.dir * 30, -262 - P.h)
     if (B) boarArt()
+    if (C) {
+      crowArt(
+        C.x,
+        C.y + Math.sin(C.go * 9) * 7,
+        C.dir,
+        0.075,
+        Math.sin(C.go * 22) * 0.6 - 0.25,
+        0.45
+      )
+      if (C.carry) keyArt(C.x + C.dir * 6, C.y + 22)
+    }
     g.fillStyle = '#000'
     for (const d of dust) {
       g.globalAlpha = 0.5 * (1 - d.t / 0.55)
@@ -1752,6 +2173,17 @@
     g.restore()
     g.fillStyle = '#000'
     g.fillRect(-20, -3, vw + 40, H / S)
+    if (riding && RD.sun && mode === 'ride') {
+      // the ground the light has reached, and a glare on the left that grows as it closes in
+      const edge = Math.max(R.sun - cam, (P.x - cam) * Math.max(0, 1 - (P.x - R.sun) / 620) * 0.9)
+      if (edge > 0) {
+        g.fillStyle = '#fff'
+        g.fillRect(-20, 0, edge + 20, H / S)
+        g.fillStyle = '#000'
+        g.fillRect(-20, -3, edge + 20, 4)
+        g.fillRect(edge - 3, -3, 6, H / S)
+      }
+    }
     veil(base)
     if (flash > 0 && !calm) {
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -1783,14 +2215,30 @@
     ['scope', 'Telescope', 'For watching the estate', 24, 2],
   ]
   const fresh = {}
+  const nudge = {} // how far the crow has pushed each thing: {id: [now, wanted]}
+  // where the crow can sit on the ground floor: [thing it sits on, x, y]
+  const PERCH = [
+    ['', 280, -196],
+    ['', 395, -3],
+    ['lamp', 31, -162],
+    ['clock', 186, -180],
+    ['paint', 99, -207],
+    ['bed', 150, -22],
+  ]
   let home = { wheat: 0, floors: 1, own: [] },
+    bird = null,
     pet,
     rise = 1,
     camY = 0
   try {
     const h = JSON.parse(localStorage.getItem('warbunny-home'))
-    if (h && h.own) home = h
-    else home.wheat = Math.floor((+localStorage.getItem('warbunny-best') || 0) / 50)
+    if (h && h.own) {
+      home = h
+      if (home.done && !home.chap) {
+        home.chap = 1
+        home.ch = CHAPTERS[1] ? CHAPTERS[1].at : FLOW.length
+      }
+    } else home.wheat = Math.floor((+localStorage.getItem('warbunny-best') || 0) / 50)
   } catch {}
   function save() {
     try {
@@ -1830,7 +2278,9 @@
     }
     pet = { x: 300, f: 0, dir: -1, go: 0, v: 0, st: 'idle', t: 1.5, climb: null, plan: [] }
     if (!home.done && talking !== true) pet = null
-    $('out').textContent = home.done ? 'Tonight\'s job' : 'Continue Chapter 1'
+    bird = has('crow') ? { x: 280, y: -196, tx: 280, ty: -196, t: 4, go: 0, dir: -1, on: '' } : null
+    $('out').textContent = nextName()
+    $('night').hidden = !(chap() && next() >= 0)
     pad()
     purse()
   }
@@ -1928,6 +2378,31 @@
     }
     for (const p of pops) p.t += dt
     pops = pops.filter(p => p.t < 1.3)
+    for (const k in nudge) nudge[k][0] += (nudge[k][1] - nudge[k][0]) * Math.min(1, dt * 4)
+    const c = bird
+    if (c) {
+      const dx = c.tx - c.x,
+        dy = c.ty - c.y,
+        d = Math.hypot(dx, dy)
+      if (d > 3) {
+        // flying to the next perch
+        c.go += dt
+        c.dir = Math.sign(dx) || c.dir
+        c.x += (dx / d) * Math.min(d, 260 * dt)
+        c.y += (dy / d) * Math.min(d, 260 * dt)
+        if (Math.hypot(c.tx - c.x, c.ty - c.y) <= 3 && c.on) {
+          // it has landed on something, and shoves it along a little
+          nudge[c.on] = [nudge[c.on] ? nudge[c.on][0] : 0, Math.round(rand() * 36 - 18)]
+        }
+      } else if ((c.t -= dt) <= 0) {
+        const spots = PERCH.filter(q => (!q[0] || home.own.includes(q[0])) && q[1] !== c.tx),
+          q = spots[Math.floor(rand() * spots.length)]
+        c.on = q[0]
+        c.tx = q[1] + (nudge[q[0]] ? nudge[q[0]][1] : 0)
+        c.ty = q[2]
+        c.t = 5 + rand() * 7
+      }
+    }
   }
   function buy(id) {
     const n = home.floors,
@@ -2243,7 +2718,7 @@
           const k = fresh[id] ?? 1,
             e = k < 1 ? 1 + 0.25 * Math.sin(k * 3.14) - (1 - k) : 1
           g.save()
-          g.translate(110, 0)
+          g.translate(110 + (nudge[id] ? nudge[id][0] : 0), 0)
           g.scale(e, e)
           g.translate(-110, 0)
           g.strokeStyle = '#000'
@@ -2307,11 +2782,16 @@
         g.fill()
       }
     g.restore()
+    if (has('wolf')) {
+      // the wolf stands guard by the door
+      beast('wolf', 64, Math.sin(t * 1.5) * 0.6, 1, 0.26, 0, 0, 0)
+    }
     if (pet) {
       const by = -lift(pet) - (pet.hop ? Math.sin((pet.hop / 0.4) * 3.14) * 24 : 0),
         mv = pet.plan.length || pet.climb,
         nap = pet.st === 'nap' && !mv
       beast(
+        'boar',
         pet.x,
         by +
           (nap
@@ -2341,6 +2821,17 @@
     g.translate(0, -lift(P))
     rabbit(P)
     g.restore()
+    if (bird) {
+      const fly = Math.hypot(bird.tx - bird.x, bird.ty - bird.y) > 3
+      crowArt(
+        bird.x,
+        bird.y - 20 + (fly ? Math.sin(bird.go * 9) * 5 : 0),
+        bird.dir,
+        0.06,
+        fly ? Math.sin(bird.go * 22) * 0.6 - 0.25 : 0.1,
+        fly ? 0.5 : 0
+      )
+    }
     for (const p of pops) {
       g.globalAlpha = Math.min(1, (1.3 - p.t) * 2)
       g.fillStyle = '#b03fb0'
@@ -2450,19 +2941,34 @@
   $('go').onclick = () => {
     wake()
     if (!ready) return
-    home.done ? job() : go(home.ch || 0)
+    story()
   }
   $('redo').onclick = () => {
     wake()
+    rerun = false
     go(0)
   }
-  $('again').onclick = () => (flow < 0 ? job() : go(flow + 1))
+  $('job1').onclick = () => {
+    wake()
+    job()
+  }
+  $('chs').onclick = e => {
+    const b = e.target.closest('[data-ch]')
+    if (!b) return
+    wake()
+    rerun = true
+    go(CHAPTERS[+b.dataset.ch].at)
+  }
+  $('night').onclick = () => job()
+  $('pk-boar').onclick = () => job('boar')
+  $('pk-crow').onclick = () => job('crow')
+  $('again').onclick = () => (flow < 0 ? job(pal) : go(flow + 1))
   $('house1').onclick = () => {
     wake()
     goHome()
   }
   $('house2').onclick = () => (flow < 0 ? goHome() : go(flow))
-  $('out').onclick = () => (home.done ? job() : go(home.ch || 0))
+  $('out').onclick = story
   $('named').onclick = named
   $('talk').onclick = e => {
     wake()
@@ -2545,6 +3051,8 @@
           go,
           job,
           named,
+          story,
+          unveil: () => (iris = 0),
           nextLine,
           prevLine,
           endTalk,
@@ -2555,7 +3063,25 @@
           total,
           key,
           get s() {
-            return { P, G, B, wall, mode, stats, splats, shots, tally, R, TK, flow, LV }
+            return {
+              P,
+              G,
+              B,
+              C,
+              wall: walls[0],
+              walls,
+              picks,
+              pal,
+              mode,
+              stats,
+              splats,
+              shots,
+              tally,
+              R,
+              TK,
+              flow,
+              LV,
+            }
           },
         }
     })
