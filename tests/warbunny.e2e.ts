@@ -857,6 +857,134 @@ test("wheat buys upgrades, they change a mission, and tonight's job ignores them
   expect(r.job).toBe(4)
 })
 
+test('the long stay, the small flash and the soft-step mask each change a chapter', async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const once = () => {
+      // a shot: how long he stays lit
+      w.go(13)
+      w.shoot()
+      const lit = w.s.P.lit
+      // walking inside cover with a guard 70 steps ahead, facing him
+      w.go(13)
+      const z = w.s.LV.zones[0]
+      const e = w.s.G[0]
+      for (const o of w.s.G) o.x = 99999
+      w.s.P.x = z[0] + 20
+      let aware = 0
+      for (let i = 0; i < 20; i++) {
+        e.x = w.s.P.x + 70
+        e.dir = -1
+        e.st = 'patrol'
+        w.key.right = 1
+        w.step(1 / 60)
+        aware = Math.max(aware, e.aware)
+      }
+      w.key.right = 0
+      // the falcon: how long it stays
+      w.home.pals = ['falcon']
+      w.job('falcon')
+      const job = (w.boar(), w.s.aid.t)
+      return { lit, aware, job }
+    }
+    const before = once()
+    w.home.wheat = 500
+    // the long stay is locked until one of the four animals lives in the house
+    w.home.pals = []
+    w.buy('long')
+    const locked = !(w.home.up || []).includes('long')
+    w.home.pals = ['falcon']
+    for (const k of ['long', 'dim', 'soft']) w.buy(k)
+    const after = once()
+    // in a chapter the falcon now stays longer
+    w.go(47)
+    document.getElementById('pick')!.hidden ||
+      (document.querySelector('#pa button[data-k="falcon"]') as HTMLElement).click()
+    w.boar()
+    return { before, after, locked, stay: w.s.aid ? w.s.aid.t : 0, wheat: w.home.wheat }
+  })
+  expect(r.locked).toBe(true)
+  expect(r.wheat).toBe(500 - 35 - 30 - 45)
+  expect(r.before.lit).toBeCloseTo(1.4, 5)
+  expect(r.after.lit).toBeCloseTo(0.7, 5)
+  expect(r.before.aware).toBeGreaterThan(0)
+  expect(r.after.aware).toBe(0)
+  // tonight's job ignores it: nine seconds either way
+  expect(r.before.job).toBeCloseTo(9, 5)
+  expect(r.after.job).toBeCloseTo(9, 5)
+  expect(r.stay).toBeCloseTo(11.7, 5)
+})
+
+test('the house grows to six rooms, and furniture waits for its room', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  // a save from before the kitchen and the workshop still loads
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'warbunny-home',
+      JSON.stringify({
+        wheat: 2000,
+        floors: 4,
+        own: ['rug', 'tub'],
+        ch: 0,
+        done: 1,
+        boar: 'Biscuit',
+      })
+    )
+  )
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.goHome()
+    const start = { floors: w.home.floors, own: [...w.home.own] }
+    // the range belongs in the kitchen, which is not built yet
+    w.buy('range')
+    const early = w.home.own.includes('range')
+    w.buy('floor')
+    w.buy('range')
+    const kitchen = w.home.floors === 5 && w.home.own.includes('range')
+    w.buy('floor')
+    w.buy('floor') // there is no seventh room
+    for (const k of ['ktable', 'pots', 'bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward'])
+      w.buy(k)
+    for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
+    document.getElementById('shop')!.click()
+    const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
+    for (let f = 0; f < 6; f++) {
+      w.s.P.f = f
+      for (let i = 0; i < 30; i++) {
+        w.step(1 / 60)
+        w.draw()
+      }
+    }
+    return {
+      start,
+      early,
+      kitchen,
+      floors: w.home.floors,
+      own: w.home.own,
+      wheat: w.home.wheat,
+      rows,
+    }
+  })
+  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub'] })
+  expect(r.early).toBe(false)
+  expect(r.kitchen).toBe(true)
+  expect(r.floors).toBe(6)
+  expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
+  expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
+  expect(r.wheat).toBe(2000 - 220 - 300 - 235 - 60)
+  for (const k of ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Decor'])
+    expect(r.rows).toContain(k)
+  expect(r.rows.some((k: string) => k.startsWith('Build the'))).toBe(false)
+  expect(errors).toEqual([])
+})
+
 // ---------- tonight's job, the recording and the board ----------
 
 test("tonight's job is the same for everyone on a date and different the next night", async ({
