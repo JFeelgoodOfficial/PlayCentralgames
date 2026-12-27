@@ -14,5 +14,12 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "warbunny-game/{levels,game}.js",
+      "maxDuration": 15,
+      "memory": 512
+    }
+  }
 }

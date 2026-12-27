@@ -49,7 +49,7 @@
       }
     },
     {
-      "files": ["functions/**/*.js"],
+      "files": ["api/**/*.js", "tests/server/**/*.js"],
       "env": {
         "node": true,
         "browser": false
@@ -58,6 +58,5 @@
         "sourceType": "script"
       }
     }
-  ],
-  "ignorePatterns": ["functions/game/"]
+  ]
 }

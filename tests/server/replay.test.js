@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { replay } = require('../sim')
-const { submit, forget } = require('../submit')
+const { replay } = require('../../api/_lib/sim')
+const { submit, forget } = require('../../api/_lib/submit')
 const run = require('./run.json')
 
 // a Firestore small enough to read: documents in a Map
@@ -17,15 +17,6 @@ const fake = (docs = {}) => {
     m,
     doc,
     runTransaction: f => f({ get: r => r.get(), set: (r, v) => void m.set(r.path, v) }),
-    collectionGroup: () => ({
-      where: (_, __, uid) => ({
-        get: async () => ({
-          docs: [...m.keys()]
-            .filter(k => k.includes('/scores/') && m.get(k).uid === uid)
-            .map(k => ({ ref: doc(k) })),
-        }),
-      }),
-    }),
   }
 }
 const now = new Date(run.rec.date + 'T12:00:00Z')
@@ -118,4 +109,16 @@ test('deleting an account removes the name and every score', async () => {
   const out = await forget({ db, uid: 'u1' })
   assert.strictEqual(out.gone, 1)
   assert.deepStrictEqual([...db.m.keys()], ['nights/2027-01-01/scores/u2'])
+})
+
+test('the server routes load the way Vercel loads them', () => {
+  // Vercel's runtime refuses a require() of an ES module. One library inside the Firebase
+  // admin kit did that until package.json pinned it, and the routes crashed on every call.
+  const { execFileSync } = require('node:child_process')
+  for (const f of ['submit-run', 'delete-account'])
+    execFileSync(process.execPath, [
+      '--no-experimental-require-module',
+      '-e',
+      `require('./api/${f}')`,
+    ])
 })

@@ -959,11 +959,10 @@ const fakeKit = () => {
       initializeApp: () => ({}),
       getAuth: () => ({}),
       getFirestore: () => ({}),
-      getFunctions: () => ({}),
       onAuthStateChanged: (_: any, f: any) => (S.heard.push(f), f(S.user)),
       createUserWithEmailAndPassword: async (_: any, email: string) => {
         S.made.push(email)
-        S.user = { uid: 'u1' }
+        S.user = { uid: 'u1', getIdToken: async () => 'token-u1' }
         S.heard.forEach((f: any) => f(S.user))
         return { user: S.user }
       },
@@ -985,10 +984,6 @@ const fakeKit = () => {
           { data: () => ({ uid: 'u1', name: 'Me', score: 2300 }) },
         ],
       }),
-      httpsCallable: (_: any, name: string) => async (d: any) => {
-        S.sent.push([name, d])
-        return { data: { score: 2300, best: 2300 } }
-      },
     },
   }
 }
@@ -1024,6 +1019,11 @@ test('13 and up can make an account, gets a made-up name, and a finished job is 
   page,
 }) => {
   test.setTimeout(120000)
+  const sent: any[] = []
+  await page.route('**/api/submit-run', r => {
+    sent.push({ auth: r.request().headers().authorization, body: r.request().postDataJSON() })
+    return r.fulfill({ json: { score: 2300, best: 2300 } })
+  })
   await page.addInitScript(fakeKit)
   await open(page)
   await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
@@ -1042,24 +1042,23 @@ test('13 and up can make an account, gets a made-up name, and a finished job is 
   expect(made.docs['users/u1'].name).toMatch(/^[A-Z][a-z]{2,9} [A-Z][a-z]{2,9} [0-9]{2}$/)
   expect(Object.keys(made.docs['users/u1'])).toEqual(['name'])
   await page.click('#bx')
-  const sent = await page.evaluate(async () => {
+  await page.evaluate(() => {
     const w = (window as any).__wb
     ;(window as any).__stop = 1
     w.job('boar', '2027-03-04')
     ;(window as any).wbDare(w)
-    await new Promise(r => setTimeout(r, 50))
-    return (window as any).__fake.sent
   })
-  expect(sent.length).toBe(1)
-  expect(sent[0][0]).toBe('submitRun')
-  expect(Object.keys(sent[0][1].run).sort()).toEqual(['date', 'ev', 'n', 'pal', 'v', 'who'])
   await expect(page.locator('#on')).toContainText('Checked. 2300')
+  expect(sent.length).toBe(1)
+  expect(sent[0].auth).toBe('Bearer token-u1')
+  expect(Object.keys(sent[0].body)).toEqual(['run'])
+  expect(Object.keys(sent[0].body.run).sort()).toEqual(['date', 'ev', 'n', 'pal', 'v', 'who'])
   // a chapter of the story is never sent
-  const story = await page.evaluate(() => {
+  await page.evaluate(() => {
     const w = (window as any).__wb
     w.go(1)
     ;(window as any).wbDare(w)
-    return (window as any).__fake.sent.length
   })
-  expect(story).toBe(1)
+  await page.waitForTimeout(300)
+  expect(sent.length).toBe(1)
 })
