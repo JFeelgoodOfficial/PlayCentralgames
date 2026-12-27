@@ -9,7 +9,8 @@
   const DT = 1 / 60
   const lit = (LV, i) => !!LV.lamps && LV.lamps.includes(i) && !LV.out.includes(i)
   // a lit doorway is still worth walking to when its lamp has a hood he can knock down
-  const live = (LV, i) => !lit(LV, i) || !!LV.hoods
+  // a fox among the guests is no place to stop
+  const live = (LV, i) => (!lit(LV, i) || !!LV.hoods) && !(LV.foxes || []).includes(i)
   const brick = (s, a, b, skip) =>
     s.walls.some(q => q.up && !q.see && q !== skip && (a - q.x) * (b - q.x) < 0) ||
     (s.LV.roofs || []).some(r => Math.min(a, b) < r[1] + 20 && Math.max(a, b) > r[0] - 20)
