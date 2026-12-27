@@ -15,7 +15,13 @@
 //   keyGuard  index of the guard who carries a key on his belt
 //   need    the animal this level cannot be finished without
 //   crow    {bars, keys} used in place of walls when the player brings the crow
-//   goal    {x, kind: 'gate' | 'wheat' | 'cage' | 'tower' | 'kennel'}
+//   hoods   true if a lit lamp can also be put out by jumping at it
+//   carts   [x, furthest x] of a covered cart. It hides him and rolls along while he walks inside it
+//   roofs   [from, to, height] of a building. Nobody walks through it. Only the deer gets him on top
+//   vaults  x of each vault door. Only the octopus opens one
+//   heavy   x of each heavy gate. Only the bear lifts one
+//   goal    {x, kind: 'gate' | 'wheat' | 'cage' | 'tower' | 'kennel' | 'pen' | 'tank' | 'ledger' | 'door'}
+//           h: the goal is on a roof of this height
 window.LEVELS = {
   field: {
     name: 'The White Field',
@@ -226,10 +232,172 @@ window.LEVELS = {
       [4100, 'The last kennel.'],
     ],
   },
+  longgate: {
+    name: 'Past the Long Gate',
+    end: 5250,
+    goal: { x: 5020, kind: 'pen' },
+    need: 'boar',
+    boar: true,
+    hoods: true,
+    zones: [
+      [380, 510, 'hedge'],
+      [720, 850, 'arch'],
+      [1060, 1190, 'cyp'],
+      [1400, 1530, 'arch'],
+      [2680, 2810, 'hedge'],
+      [3020, 3150, 'arch'],
+      [3460, 3590, 'cyp'],
+      [3800, 3930, 'hedge'],
+      [4140, 4270, 'arch'],
+      [4480, 4610, 'cyp'],
+      [4800, 4920, 'hedge'],
+    ],
+    lamps: [1, 3, 5, 8],
+    carts: [[1640, 2500]],
+    guards: [
+      [560, 980, 940],
+      [1760, 2460, 2420],
+      [2860, 3230, 3190],
+      [3660, 4060, 4020],
+      [4330, 4720, 4350],
+    ],
+    walls: [3320],
+    fences: [2900],
+    checks: [90, 1420, 2700, 3380, 4160],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'The stables are lit tonight. A lit doorway hides nobody.'],
+      [560, 'Jump at a lamp to knock its hood down. Then the dark is yours.'],
+      [900, ''],
+      [1420, 'A covered cart. Walk inside its shadow and it rolls with you.'],
+      [1700, 'Stop when a guard comes close. He only sees you move.'],
+      [2600, ''],
+      [3160, 'A brick wall. Tap the boar and stand clear.'],
+      [3400, ''],
+      [4820, 'The pen at the end of the yard.'],
+    ],
+  },
+  works: {
+    name: 'The Waterworks',
+    end: 5560,
+    goal: { x: 5230, kind: 'tank', h: 240 },
+    need: 'deer',
+    boar: true,
+    hoods: true,
+    zones: [
+      [400, 530, 'hedge'],
+      [780, 910, 'arch'],
+      [1150, 1280, 'cyp'],
+      [2390, 2520, 'cyp'],
+      [2760, 2890, 'hedge'],
+      [3110, 3240, 'arch'],
+      [3460, 3590, 'cyp'],
+      [4350, 4470, 'hedge'],
+      [4570, 4690, 'cyp'],
+    ],
+    lamps: [1],
+    roofs: [
+      [1560, 2300, 240],
+      [3860, 4300, 240],
+      [4810, 5410, 240],
+    ],
+    guards: [
+      [560, 1060, 1020],
+      [2540, 2900, 2860],
+      [3290, 3720, 3330],
+      [4520, 4770, 4750],
+    ],
+    fences: [2650],
+    checks: [90, 1160, 2400, 3470, 4360],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'The waterworks. Its doors are bricked from the inside.'],
+      [600, ''],
+      [1100, 'No way through that building. Stand near it and tap the deer.'],
+      [1560, 'Nobody on the ground can see the roof. The leap left paint below.'],
+      [2200, 'Walk off the edge to drop down.'],
+      [2500, ''],
+      [3400, 'Another roof. The deer needs a moment between leaps.'],
+      [3900, 'Drop down at the far end. One more leap reaches the tank.'],
+      [4830, 'The water tank.'],
+    ],
+  },
+  vault: {
+    name: 'The Vault',
+    end: 4500,
+    goal: { x: 4180, kind: 'ledger' },
+    need: 'octopus',
+    boar: true,
+    hoods: true,
+    zones: [
+      [400, 530, 'cyp'],
+      [760, 890, 'arch'],
+      [1100, 1230, 'hedge'],
+      [1470, 1600, 'cyp'],
+      [1840, 1960, 'arch'],
+      [2200, 2330, 'hedge'],
+      [2560, 2690, 'cyp'],
+      [2930, 3060, 'hedge'],
+      [3290, 3420, 'cyp'],
+      [3530, 3640, 'hedge'],
+    ],
+    lamps: [1, 4],
+    guards: [
+      [560, 1020, 980],
+      [1300, 1780, 1740],
+      [2040, 2500, 2460],
+      [2760, 3230, 3190],
+    ],
+    vaults: [3740],
+    fences: [2440],
+    checks: [90, 1480, 2570, 3300],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'Under the east wing. The vault is at the far end.'],
+      [500, ''],
+      [3200, 'Four levers, and they must move together. Tap the octopus.'],
+      [3440, 'It leaves ink where it goes. The door is loud. Guards will come to look.'],
+      [3760, 'The ledger is inside.'],
+    ],
+  },
+  cellar: {
+    name: 'The Cellar',
+    end: 3500,
+    goal: { x: 3280, kind: 'door' },
+    need: 'bear',
+    boar: true,
+    zones: [
+      [380, 510, 'hedge'],
+      [760, 880, 'cyp'],
+      [1320, 1450, 'hedge'],
+      [1680, 1800, 'cyp'],
+      [2040, 2160, 'hedge'],
+      [2660, 2780, 'cyp'],
+      [2980, 3100, 'hedge'],
+    ],
+    guards: [
+      [1500, 1960, 1920],
+      [2300, 2840, 2800],
+      [2860, 3200, 2900],
+    ],
+    heavy: [1140, 2420],
+    checks: [90, 1330, 2670],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'The way out is through the cellar. The ledger is under your arm.'],
+      [600, 'A gate too heavy for anyone. Tap the bear.'],
+      [900, 'He leaves paint all the way to the gate. And a gate is loud.'],
+      [1200, ''],
+      [2100, 'One more gate.'],
+      [2500, ''],
+      [3000, 'The cellar door.'],
+    ],
+  },
 }
 
 // The rides. things: ['rail'|'wall'|'guard', x]. Jump rails and bullets, charge through walls.
 //   beast  the animal being ridden. dash: its speed while its button is charged
+//   clock  seconds until the gate at the end shuts. The rider falls if it runs out
 //   sun    {gap, speed}: the sunrise starts this far behind and moves this fast. If it reaches you, you fall
 window.RIDES = {}
 window.RIDES.dawn = {
@@ -262,6 +430,37 @@ window.RIDES.dawn = {
     [1000, 'Jump the fences. Hitting one slows him down.'],
     [2300, 'Jump the bullet, then run him over.'],
     [3300, ''],
+  ],
+}
+window.RIDES.gate = {
+  name: 'The Long Gate',
+  beast: 'wolf',
+  speed: 440,
+  dash: 700,
+  clock: 18.5,
+  done: 'You beat the gate',
+  end: 9600,
+  checks: [0, 3300, 6500],
+  things: [
+    ['rail', 1000],
+    ['rail', 1650],
+    ['guard', 2250],
+    ['rail', 2900],
+    ['rail', 3700],
+    ['rail', 4300],
+    ['guard', 4950],
+    ['rail', 5600],
+    ['rail', 6200],
+    ['rail', 7000],
+    ['guard', 7600],
+    ['rail', 8200],
+    ['rail', 8750],
+  ],
+  tips: [
+    [0, 'The gate shuts at dark. Sprint every time the button fills.'],
+    [800, 'Jump the fences. Hitting one slows him down.'],
+    [2400, ''],
+    [8300, 'The gate!'],
   ],
 }
 window.RIDE = window.RIDES.out = {
@@ -419,12 +618,89 @@ window.TALKS = {
     ['', 'Outside it is full daylight. The estate is white from wall to wall.'],
     ['Joey', 'Three cages open. She must have noticed by now.'],
   ],
+  // Chapter 4
+  knock: [
+    ['', 'Dusk. Someone knocks three times. The wolf does not growl.'],
+    ['Joey', 'Diane. You left her house.', 'in'],
+    ['Diane', 'I walked out with her mask still on my table.'],
+    ['Joey', 'What happened?'],
+    ['Diane', 'I saw something I should not have. I cannot say it yet.'],
+    ['Diane', 'There is a deer penned past the long gate.'],
+    ['Diane', 'She keeps it for its antlers. She has a wall waiting for them.'],
+    ['Diane', 'The gate shuts at dark. No rabbit can run that far in time.'],
+    ['Joey', 'A wolf can.'],
+    ['>', 'Ride the wolf to the long gate before it shuts.'],
+  ],
+  deer: [
+    ['', 'A pen at the end of the yard. Something tall stands very still inside.'],
+    ['Joey', 'Easy. I am not here for your antlers.'],
+    ['', 'The gate swings open. The deer steps out and bows its head.', 'free'],
+    ['Joey', 'You could have jumped this fence any night.'],
+    ['Joey', 'You were waiting for someone to ask.'],
+    ['>', 'The deer is yours. It can leap to a rooftop.'],
+  ],
+  // Chapter 5
+  water: [
+    ['', 'Diane has pinned a map of the estate to the wall.'],
+    ['Diane', 'Her vault opens with four levers. All four at once.'],
+    ['Joey', 'I have two hands.'],
+    ['Diane', 'She keeps something with eight in the water tank.'],
+    ['Diane', 'The tank is on the roof of the waterworks.'],
+    ['Joey', 'Then we go over the roofs.'],
+    ['Diane', 'Take me on a job some night. I walk softer than you do.'],
+    ['>', 'Cross the waterworks by rooftop. The deer leaps up.'],
+  ],
+  tank: [
+    ['', 'A water tank on the roof. Two eyes look up through the lid.'],
+    ['Joey', 'Hello down there.'],
+    ['', 'Eight arms come over the rim, one at a time.', 'free'],
+    ['Joey', 'Twelve years in a tank. I would be cross too.'],
+    ['', 'The octopus shakes his hand. Then his other hand. Then his hat.'],
+    ['Joey', 'All right. All right. You are hired.'],
+    ['>', 'The octopus is yours. It works four levers at once.'],
+  ],
+  // Chapter 6
+  four: [
+    ['', 'The octopus has taken the wash bucket. Nobody argues.'],
+    ['Diane', 'The vault is under the east wing. Her ledger is inside.'],
+    ['Joey', 'What is in the ledger?'],
+    ['Diane', 'Everything she sold. And who she sold it to.'],
+    ['Diane', 'Joey. When you read it, read all of it. Even my name.'],
+    ['Joey', 'Your name?'],
+    ['Diane', 'Go. I will tell you when you are back.'],
+    ['>', 'Reach the vault. The octopus pulls all four levers.'],
+  ],
+  ledger: [
+    ['', 'The vault is full to the roof. Sacks of wheat, stacked like bricks.'],
+    ['Joey', 'The wheat did not fail. She hid it.'],
+    ['', 'A ledger lies open on a stand. Joey reads.'],
+    ['Joey', 'Rifles sold to Parlaupar. Rifles sold to Venholm. The same week.'],
+    ['Joey', 'She starves them and she arms them. Both of them.'],
+    ['', 'Something huge moves behind the bars at the back.'],
+    ['Joey', 'And she caged you to guard it. Let us fix that.'],
+    ['', 'The cage opens. The bear walks out and does not hurry.', 'free'],
+    ['>', 'Carry the ledger out through the cellar. The bear lifts the gates.'],
+  ],
+  ears: [
+    ['', 'Home. The ledger lies open on the table. Diane does not look at it.'],
+    ['Joey', 'Your name is in here.'],
+    ['Joey', 'It says "D. Brown, one pair of ears, silk."'],
+    ['Diane', 'I sewed them. Long ears, lined with wire.'],
+    ['Diane', 'She is not a rabbit, Joey. She is a fox.'],
+    ['Joey', 'Her shadow. I saw it on the wall and did not believe it.'],
+    ['Diane', 'I was fourteen. She said they were for a play.'],
+    ['Diane', 'Then she wore them to dinner and never took them off.'],
+    ['Joey', 'Who else knows?'],
+    ['Diane', 'You. Me. And every animal she locked away.'],
+    ['', 'The bear sits down by the stairs. The floor creaks, and holds.'],
+  ],
 }
 
 // The chapters, in order. kind: talk, play (a level), ride, or done (the chapter is finished).
 //   talk: at is the level it happens in ('home' for the house). x is where Joey stands ('goal' = at the goal).
 //         open: the walls and gates are already open.
-//   done: pal is the animal that joins the house.
+//         up: he stands on the roof at the goal.
+//   done: pal is the animal that joins the house. who is a person who becomes playable.
 const CHAPTER_LIST = [
   [
     'The Wheat',
@@ -456,7 +732,42 @@ const CHAPTER_LIST = [
       { kind: 'talk', id: 'wolf', at: 'kennels', x: 'goal', open: true },
       { kind: 'ride', id: 'dawn' },
       { kind: 'talk', id: 'den', at: 'home' },
-      { kind: 'done', pal: 'wolf', tip: 'The wolf guards the door. Chapter 4 is not built yet.' },
+      { kind: 'done', pal: 'wolf', tip: 'The wolf guards the door.' },
+    ],
+  ],
+  [
+    'The Long Gate',
+    [
+      { kind: 'talk', id: 'knock', at: 'home' },
+      { kind: 'ride', id: 'gate' },
+      { kind: 'play', id: 'longgate' },
+      { kind: 'talk', id: 'deer', at: 'longgate', x: 'goal', open: true },
+      {
+        kind: 'done',
+        pal: 'deer',
+        who: 'diane',
+        tip: 'The deer has moved in. Diane can now go on a job in your place.',
+      },
+    ],
+  ],
+  [
+    'The Waterworks',
+    [
+      { kind: 'talk', id: 'water', at: 'home' },
+      { kind: 'play', id: 'works' },
+      { kind: 'talk', id: 'tank', at: 'works', x: 'goal', up: true, open: true },
+      { kind: 'done', pal: 'octopus', tip: 'The octopus has moved in. It wants a bathtub.' },
+    ],
+  ],
+  [
+    'The Vault',
+    [
+      { kind: 'talk', id: 'four', at: 'home' },
+      { kind: 'play', id: 'vault' },
+      { kind: 'talk', id: 'ledger', at: 'vault', x: 'goal', open: true },
+      { kind: 'play', id: 'cellar' },
+      { kind: 'talk', id: 'ears', at: 'home' },
+      { kind: 'done', pal: 'bear', tip: 'The bear has moved in. Chapter 7 is not built yet.' },
     ],
   ],
 ]

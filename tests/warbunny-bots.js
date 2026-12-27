@@ -7,9 +7,12 @@
 // Each returns { done, time, tally, stats } after playing the current level to its end.
 ;(() => {
   const DT = 1 / 60
-  const live = (LV, i) => !(LV.lamps && LV.lamps.includes(i) && !LV.out.includes(i))
+  const lit = (LV, i) => !!LV.lamps && LV.lamps.includes(i) && !LV.out.includes(i)
+  // a lit doorway is still worth walking to when its lamp has a hood he can knock down
+  const live = (LV, i) => !lit(LV, i) || !!LV.hoods
   const brick = (s, a, b, skip) =>
-    s.walls.some(q => q.up && !q.bars && q !== skip && (a - q.x) * (b - q.x) < 0)
+    s.walls.some(q => q.up && !q.see && q !== skip && (a - q.x) * (b - q.x) < 0) ||
+    (s.LV.roofs || []).some(r => Math.min(a, b) < r[1] + 20 && Math.max(a, b) > r[0] - 20)
 
   // Would a guard notice a walk from x0 to x1 that starts now? Guards are simple enough to predict.
   function risky(s, x0, x1, lead, skip, stay = 0, not) {
@@ -19,17 +22,33 @@
     for (const late of [0, 0.45])
       for (const e of s.G) {
         if (e.dead || e === not) continue
-        if (e.st !== 'patrol') return 1
-        const g = { x: e.x, dir: e.dir, wait: e.wait + late, aware: e.aware }
+        if (e.st === 'alert') return 1
+        const g = {
+          x: e.x,
+          dir: e.dir,
+          wait: e.wait + late,
+          aware: e.aware,
+          st: e.st,
+          lost: e.lost,
+          turn: e.wait > 0,
+        }
         let px = x0,
           time = 0
         const total = lead + Math.abs(x1 - x0) / 185 + 0.6 + stay
         while (time < total) {
           time += 1 / 30
           if (time > lead) px = dir > 0 ? Math.min(x1, px + 185 / 30) : Math.max(x1, px - 185 / 30)
+          g.lost += 1 / 30
           if (g.wait > 0) {
             g.wait -= 1 / 30
-            if (g.wait <= 0 && (e.wait > 0 || g.turn)) g.dir = g.x > (e.a + e.b) / 2 ? -1 : 1
+            if (g.wait <= 0 && g.st === 'patrol' && g.turn) g.dir = g.x > (e.a + e.b) / 2 ? -1 : 1
+          } else if (g.st === 'search') {
+            // he walks to the noise, stands there a while, then goes back to his rounds
+            const k = e.seek - g.x
+            if (Math.abs(k) > 70 && !brick(s, g.x, g.x + Math.sign(k) * 45, skip)) {
+              g.dir = Math.sign(k)
+              g.x += (g.dir * 105) / 30
+            } else if (g.lost > 4) g.st = 'patrol'
           } else if ((g.dir > 0 && g.x >= e.b) || (g.dir < 0 && g.x <= e.a)) {
             g.wait = 1.5
             g.turn = 1
@@ -83,7 +102,9 @@
       plan = null,
       seen = 0,
       waited = 0,
-      prey = null
+      prey = null,
+      drop = false,
+      tap = 0
     for (; time < 600 && w.s.mode === 'play'; time += DT) {
       const s = w.s,
         P = s.P,
@@ -98,12 +119,62 @@
             )
         )
       }
-      const zones = LV.zones.filter((z, i) => live(LV, i))
+      const zones = [
+        ...LV.zones.map((z, i) => [z[0], z[1], i]).filter(z => live(LV, z[2])),
+        ...s.carts.map(c => [c.x, c.x + c.w, -1]),
+      ].sort((a, b) => a[0] - b[0])
       const spoiled = x => s.splats.some(q => Math.abs(q.x - x) < 60 && q.life > 2.5)
-      const here = !!zones.find(z => P.x > z[0] + 20 && P.x < z[1] - 20) && !spoiled(P.x)
+      const dark = zones.find(z => P.x > z[0] + 20 && P.x < z[1] - 20)
+      const here = (!!dark && !lit(LV, dark[2]) && !spoiled(P.x)) || P.h > 180
       const wall = s.walls.find(q => q.up && q.x > P.x)
+      const roofs = LV.roofs || [],
+        roof = roofs.find(r => r[0] > P.x)
       crow(w, s, true)
       if (plan && P.dead) plan = null
+      if (P.dead) drop = false
+      // standing in a lit doorway: jump at the lamp to drop its hood
+      if (dark && lit(LV, dark[2]) && Math.abs(P.x - (dark[0] + dark[1]) / 2) < 30 && P.on >= 0)
+        w.jump()
+      if (s.D) {
+        w.key.right = w.key.left = 0
+        w.step(DT)
+        continue
+      }
+      // inside a cart that can still roll: push it along, and stand still while a guard is near
+      const cart = s.carts.find(c => P.x > c.x + 14 && P.x < c.x + c.w - 14 && c.x < c.max)
+      if (cart && P.h < 1 && !P.dead) {
+        plan = null
+        w.key.left = 0
+        w.key.right = s.G.some(e => !e.dead && Math.abs(e.x - P.x) < 210) ? 0 : 1
+        w.step(DT)
+        continue
+      }
+      if (P.on > 100 && !drop) {
+        // on a roof nobody below can see him. Leap on to the next roof, or pick a moment to drop
+        const r = roofs.find(q => P.x > q[0] - 20 && P.x < q[1] + 20),
+          on = roofs.find(q => q[0] > r[1] && q[0] - r[1] < 400),
+          goal = LV.goal.h && LV.goal.x < r[1],
+          edge = goal ? 1e9 : r[1] - (on ? 12 : 26)
+        let right = P.x < edge - 4 ? 1 : 0
+        if (!right && on) {
+          if (P.boar >= 1) w.boar()
+        } else if (!right) {
+          const z = zones.find(z => z[0] > r[1] - 20 && !spoiled((z[0] + z[1]) / 2)),
+            to = z ? (z[0] + z[1]) / 2 : LV.goal.x
+          waited += DT
+          if (risky(s, r[1] + 34, to, 0.55) < Math.min(0.3, 0.08 + waited / 300)) {
+            drop = true
+            plan = to
+            waited = 0
+            right = 1
+          }
+        }
+        w.key.left = 0
+        w.key.right = right
+        w.step(DT)
+        continue
+      }
+      if (P.on === 0) drop = false
       if (prey) {
         // creeping up behind a guard to land on him
         if (prey.dead || prey.dir < 0 || prey.st !== 'patrol' || P.dead) prey = null
@@ -120,10 +191,12 @@
       if (!plan && !P.dead && !s.C) {
         // the next place to stop: the next clean hiding place, a wall he has to open, or the goal
         // the boar's paint lands just past a wall he breaks, so the first hiding place there is no use
-        const brickAhead = wall && !wall.bars ? wall.x : -1e9
+        const brickAhead = wall && wall.brick ? wall.x : -1e9
+        const stop = roof ? roof[0] - 40 : 1e9
         const z = zones.find(
           z =>
             z[0] + 20 > P.x + 30 &&
+            z[0] < stop &&
             !spoiled((z[0] + z[1]) / 2) &&
             !(z[0] > brickAhead && z[0] < brickAhead + 300)
         )
@@ -133,10 +206,34 @@
           skip
         if (wall && wall.x < to + 60) {
           if (wall.bars) go = P.keys > 0
-          else if (P.boar >= 1 && !s.B) {
+          else if (wall.kind) {
+            // a vault door or a heavy gate: call the animal that opens it, from cover, when it is quiet
+            go = false
+            if (
+              !s.Hp &&
+              P.boar >= 1 &&
+              here &&
+              P.dir > 0 &&
+              wall.x - P.x < 600 &&
+              risky(s, P.x, P.x, 0, undefined, 1) < 0.1
+            )
+              w.boar()
+          } else if (P.boar >= 1 && !s.B) {
             lead = 0.9
             skip = wall
           } else go = false
+        }
+        if (roof && (!wall || roof[0] < wall.x) && roof[0] - 40 < to + 60) {
+          // a building in the way: the deer takes him up, from the last cover before it
+          go = false
+          if (P.dir < 0) tap = 2
+          else if (
+            here &&
+            P.boar >= 1 &&
+            roof[0] - P.x < 430 &&
+            risky(s, P.x, P.x, 0, undefined, 1) < 0.1
+          )
+            w.boar()
         }
         // leave only when no guard will notice. In the open with nowhere to stand, keep going.
         // the longer he has waited, the more of a chance he will take
@@ -175,7 +272,13 @@
           // caught in the open: the nearest clean hiding place, ahead or behind
           const near = zones
             .map(z => (z[0] + z[1]) / 2)
-            .filter(x => !spoiled(x) && !(wall && x > wall.x) && risky(s, P.x, x, 0) < 0.1)
+            .filter(
+              x =>
+                !spoiled(x) &&
+                !(wall && x > wall.x) &&
+                !(roof && x > roof[0]) &&
+                risky(s, P.x, x, 0) < 0.1
+            )
             .sort((a, b) => Math.abs(a - P.x) - Math.abs(b - P.x))[0]
           if (near !== undefined && Math.abs(near - P.x) > 6) {
             plan = near
@@ -185,7 +288,9 @@
       }
       const dir = plan && !P.dead ? Math.sign(plan - P.x) : 0
       if (plan && Math.abs(plan - P.x) < 4) plan = null
-      w.key.right = dir > 0 ? 1 : 0
+      // turn to face right without going anywhere
+      if (tap > 0 && !dir) tap--
+      w.key.right = dir > 0 || (tap > 0 && !dir) ? 1 : 0
       w.key.left = dir < 0 ? 1 : 0
       fences(w, s)
       w.step(DT)
@@ -196,45 +301,91 @@
 
   window.wbDare = w => {
     let time = 0,
-      rush = null
+      rush = null,
+      rushT = 0
     for (; time < 600 && w.s.mode === 'play'; time += DT) {
       const s = w.s,
         P = s.P,
         LV = s.LV
-      let move = 1
+      let move = 1,
+        back = 0
       // the nearest living guard that could see or reach him
-      const e = s.G.filter(e => !e.dead && !brick(s, e.x, P.x) && Math.abs(e.x - P.x) < 345).sort(
-        (a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x)
-      )[0]
-      const inZone = LV.zones.some((z, i) => live(LV, i) && P.x > z[0] + 8 && P.x < z[1] - 8)
+      const e = s.G.filter(
+        e => !e.dead && P.h < 180 && !brick(s, e.x, P.x) && Math.abs(e.x - P.x) < 345
+      ).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]
+      const inZone =
+        LV.zones.some((z, i) => !lit(LV, i) && P.x > z[0] + 8 && P.x < z[1] - 8) ||
+        s.carts.some(c => P.x > c.x + 8 && P.x < c.x + c.w - 8)
       if (e && !P.dead) {
         const gap = e.x - P.x,
           barred = s.walls.some(q => q.up && (q.x - P.x) * (q.x - e.x) < 0)
         move = inZone ? 1 : 0 // stand in the open and let him shoot
-        if (!(P.h > 0)) P.dir = Math.sign(gap) || 1
+        if (P.on === 0) P.dir = Math.sign(gap) || 1
         if ((e.paid || 0) >= 2 && !inZone) {
           // two bullets dodged. Shoot him, or with no bullets left, land on him between his shots
-          if (P.ammo > 0 || barred || gap < 0) {
-            if (P.h <= 0 && P.aim <= 0.35 && P.ammo > 0) w.shoot()
-          } else if (rush === e) {
-            move = 1
-            if (gap < 126 && P.h <= 0) w.jump()
-          } else if (gap > 245) move = 1
-          else if (e.cool > 0.62 && P.h <= 0) rush = e
+          // a lit lamp between them would take the bullet
+          const lamp = LV.zones.some((z, i) => {
+            const x = (z[0] + z[1]) / 2
+            return lit(LV, i) && (x - P.x) * (x - e.x) < 0
+          })
+          if ((P.ammo > 0 && !lamp) || barred || gap < 0) {
+            if (P.on === 0 && P.aim <= 0.35 && P.ammo > 0) w.shoot()
+          } else if (rush === e) move = 1
+          else {
+            // no clear shot. Stand one jump away, and take the jump over his next bullet on to him
+            // his bullets come too fast to react to from here, so jump just before he fires
+            if (gap > 160) move = 1
+            else if (gap < 135 && P.on === 0) back = 1
+            if (e.cool < 0.15 && P.on >= 0 && gap < 320) {
+              w.jump()
+              if (gap > 124 && gap < 176) {
+                rush = e
+                rushT = time
+                move = 1
+                back = 0
+              }
+            }
+          }
         }
+        // from close up his bullets come too fast to react to, so jump just before he fires
+        if (e.st === 'alert' && e.cool < 0.15 && P.on >= 0 && Math.abs(gap) < 345 && rush !== e)
+          w.jump()
       }
-      if (rush && (rush.dead || P.dead)) rush = null
+      if (rush && (rush.dead || P.dead || (P.on === 0 && time > rushT + 0.3))) rush = null
+      // too close to jump his bullet in time: back off until there is room
+      // the same when he has a bullet ready and has only lost sight for a moment
+      const crowd =
+        e &&
+        !P.dead &&
+        rush !== e &&
+        Math.abs(e.x - P.x) < ((e.paid || 0) < 2 ? 190 : e.cool <= 0 ? 250 : 0)
+      if (crowd || back) move = 0
+      // at the edge of a roof: do not drop on to a guard who has not fired twice yet
+      const under = (LV.roofs || []).find(r => P.on > 100 && P.x > r[1] - 40)
+      if (
+        under &&
+        s.G.some(g => !g.dead && (g.paid || 0) < 2 && Math.abs(g.x - under[1] - 40) < 300)
+      )
+        move = 0
       for (const b of s.shots)
-        if (!rush && !b.mine && (b.x - P.x) * b.v < 0 && Math.abs(b.x - P.x) < 250 && P.h <= 0)
+        if (!rush && !b.mine && (b.x - P.x) * b.v < 0 && Math.abs(b.x - P.x) < 250 && P.on >= 0)
           w.jump()
       const wall = s.walls.find(q => q.up && q.x > P.x && q.x - P.x < 70)
-      if (wall && !wall.bars && P.boar >= 1 && !s.B) w.boar()
+      if (wall && wall.brick && P.boar >= 1 && !s.B) w.boar()
+      // a door for the octopus or the bear, or a building for the deer: call once nobody is shooting
+      const door = s.walls.find(q => q.up && q.kind && q.x > P.x && q.x - P.x < 420),
+        roof = (LV.roofs || []).find(r => r[0] > P.x && r[0] - P.x < 300)
+      if (!e && !s.Hp && !s.D && P.boar >= 1 && P.on === 0 && (door || roof)) {
+        if (P.dir < 0) move = 1
+        else w.boar()
+      }
       crow(w, s)
       w.key.right = move && !P.dead ? 1 : 0
+      w.key.left = (crowd || back) && !rush && e.x > P.x && P.x > 60 ? 1 : 0
       fences(w, s)
       w.step(DT)
     }
-    w.key.right = 0
+    w.key.right = w.key.left = 0
     return result(w, w.s.mode === 'end', time)
   }
 
@@ -253,7 +404,8 @@
       }
       for (const b of s.shots)
         if (!b.gone && P.h <= 0 && b.x - P.x > 0 && b.x - P.x < 40 + (sp + 680) * 0.2) w.jump()
-      if (sprint && R.sun > -1e8 && P.x - R.sun < 330 && R.cool <= 0 && !P.dead) w.boar()
+      const need = R.left ? true : R.sun > -1e8 && P.x - R.sun < 330
+      if (sprint && need && R.cool <= 0 && !P.dead) w.boar()
       w.step(DT)
     }
     return result(w, w.s.mode === 'end', time)
