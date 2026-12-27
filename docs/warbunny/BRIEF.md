@@ -107,13 +107,28 @@ For whoever builds Chapter 7:
 
 ## What Chapters 7 to 9 added (built)
 
-For whoever builds Chapter 10:
+Notes on these three chapters:
 
-- **Chapters.** 7 The Masked Ball (`ball`), 8 The Quarry (`quarry`), 9 The Bell Tower (`belfry`). Dot arrives in the first scene of Chapter 7. The falcon is freed at the end of Chapter 9. Its gift (showing guards beyond the screen) is not built: Chapter 10 is the first level that needs it.
+- **Chapters.** 7 The Masked Ball (`ball`), 8 The Quarry (`quarry`), 9 The Bell Tower (`belfry`). Dot arrives in the first scene of Chapter 7. The falcon is freed at the end of Chapter 9. Its gift is built in Chapter 10.
 - **The ballroom.** `hall` draws the room. Zones of kind `guest` are masked guests he hides beside. `foxes` lists the guests who are foxes. Every guest wears long ears, so the figure tells nothing. The shadow on the wall behind tells: a fox throws short ears and a tail. Stopping beside a fox makes her call the guards, and she stops being cover.
 - **The ram and the beetle.** They share `helpCall` and `helpStep` with the octopus and the bear. The `HELP` table has one row per animal: the kind of door, speed, working time and the messages. The ram shoves a boulder (`rocks`), which rolls on and flattens guards. The beetle flies to a raised bridge (`chains`) and cuts it down.
 - **Dot.** She joins when Chapter 7 starts (`home.dot`) and appears on the `#pick` card. She carries one rocket. It goes off at the first guard, wall or building, or after 640 units. Every guard within 240 goes down, every guard within 1,300 comes to look, and for six seconds nothing within 330 of the blast hides anyone (`glare`).
 - **The house.** The falcon sits on the roof and the beetle climbs the wall. With a second floor, the deer and the ram live upstairs.
+
+## What Chapters 10 and 11 added (built)
+
+The story is complete. For whoever builds accounts and the leaderboard:
+
+- **Chapters.** 10 The Convoy (`convoy`), 11 The Gallery (`gallery`). Hob reads the ledger and lets Joey go at the end of Chapter 10. Chapter 11 ends with the unmasking, then a flow step of kind `choice` shows the `#fate` card. The answer is saved as `home.fox` (`cage` or `home`) and picks the last scene (`endcage` or `endhome`). Replaying Chapter 11 lets the player choose again.
+- **Four animals that open nothing.** The falcon, owl, lynx and pangolin share the `AID` table, `aidCall` and `aidStep`. Each helps for a few seconds and each costs cover (rule 3):
+  - Falcon: pins every guard beyond the screen to the edge he is past, with the way he faces. It drips paint for 900 units ahead.
+  - Owl: shows which way each guard turns next and in how many seconds. It sheds paint where Joey stands.
+  - Lynx: jumps go 18% higher and guards do not notice him in the air. It leaves paint where he calls it and at every landing.
+  - Pangolin: walks ahead and stops bullets from the front. Nobody hides beside it. It is also in `HELP`: it rolls into a doorway covered by spring guns (`guns`).
+- **The owl and the lynx** come by how the player plays, counted in `home.ghosts`, `home.dodges` and `home.stomps`: five unseen finishes for the owl, 25 dodges and 10 stomps for the lynx. The end card shows the count.
+- **Tonight's job** offers the boar, crow, falcon, pangolin, owl and lynx. With one of the last four there is no wall.
+- **Upgrades** are in the shop (`UP`, saved in `home.up`): quicker animals, paint that fades sooner, a fifth bullet, a quieter shot, a mask that is slower to spot, a mask that shows a guard's aim sooner. They cost wheat only. The fifth bullet pays 50 on both routes, so rule 4 still ties.
+- **The house** has a fourth floor (the attic). The owl and lynx take the highest room, the pangolin sleeps by the door, and the fox lives there if she was brought home.
 
 ## Task 4: accounts, nightly job, leaderboard
 
@@ -130,11 +145,16 @@ After that, follow the build order in `OUTLINE.md`.
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.
 - An automated player finished both break-in levels in under two minutes each. Guards may need to be harder.
 - The wolf, deer and lynx drawings have weak eyes, because the source images were small.
-- The boar, crow, wolf, deer, bear and ram are cut into moving parts. The octopus, beetle and falcon are one image each. The pangolin, fox, owl and lynx are not used yet.
+- The boar, crow, wolf, deer, bear and ram are cut into moving parts. The octopus, beetle and falcon are one image each. The pangolin, owl, lynx and fox are one image each too.
 - Rule 4 holds on paper and is not proven by play. Each guard is worth 350 either way: slip past (200) or dodge two bullets (2 x 100), plus landing on him (150). The automated players do not play perfectly, so their totals differ by up to 600 a level. A daring player who shoots a guard gets 50 where landing on him gets 150, and loses the 50 for the unused bullet.
 - Diane and Dot are only drawn in missions and in the house. Diane has no aiming pose. Neither appears in rides.
 - Dot's rocket is not part of the rule 4 sums. A rocket that takes two guards scores 100, where the unseen and daring routes score 350 a guard.
 - The ballroom has no score for sorting guests. Foxes are only a hazard.
-- The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job. That job is still boar or crow.
+- The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job.
+- Upgrades change a mission, so a leaderboard must either fix them for the nightly job or replay with the player's set. Not decided.
+- Animals in the house stand still. The outline's wandering and habits are built only for the boar, crow and octopus.
+- The outline's daily gifts from animals are not built.
+- The wagon in Chapter 10 is scenery: it rolls ahead of him and stops at the goal. It changes no rule.
+- Hob's rifle does not move when he lowers it. He is one image. That job is still boar or crow.
 - In the house the wolf paces. The other animals only breathe.
 - On a phone the conversation panel covers the floor of the house during house scenes.
