@@ -140,13 +140,13 @@ The story is complete. For whoever builds accounts and the leaderboard:
 
 After that, follow the build order in `OUTLINE.md`.
 
-## What accounts and the board added (built, switched off)
+## What accounts and the board added (built, switched on)
 
 - Read `ACCOUNTS.md` before touching any of it.
 - Tonight's job is built from the date. Both automated players finish every night of two years of dates, with the boar and with the crow.
 - The game records the inputs of tonight's job and can play them again (`replay` in `game.js`). `api/_lib/sim.js` runs the same files on the server.
-- Sign-in, the age check and the board are in `warbunny-game/online.js`. They load only when `online-config.json` holds Firebase settings.
-- The lawyer's review has not happened. Do not put settings in `online-config.json` before it has.
+- Sign-in, the age check and the board are in `warbunny-game/online.js`. They run only while `online-config.json` holds Firebase settings, and fetch Firebase only when the board is opened.
+- The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
 ## Known weak spots

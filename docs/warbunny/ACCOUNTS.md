@@ -1,6 +1,8 @@
 # Accounts and tonight's board
 
-This is built and switched off. The live site behaves as before until the owner turns it on.
+This is switched on: `warbunny-game/online-config.json` holds the settings of the Firebase project `war-bunny-0666`. To switch it off, put `"firebase": null` back.
+
+The game contacts Firebase only when a player opens the board, or when that browser has signed in before. The settings leave out `measurementId` on purpose, so no analytics runs on War Bunny.
 
 ## What it does
 

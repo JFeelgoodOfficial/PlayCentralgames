@@ -30,9 +30,41 @@ async function settings() {
   }
 }
 
+// Nothing is fetched from Firebase until the player opens the board,
+// unless this browser signed in before. Then a finished job can be sent straight away.
 async function start() {
   const cfg = await settings()
   if (!cfg) return
+  let ready = null
+  const boot = () => (ready = ready || init(cfg))
+  const quiet = () => {
+    $('lb').disabled = false
+    $('lb').textContent = 'Tonight\'s board'
+  }
+  $('lb').onclick = async () => {
+    $('lb').disabled = true
+    $('lb').textContent = 'One moment'
+    try {
+      ;(await boot()).open()
+    } catch {
+      ready = null
+      $('lb').textContent = 'The board could not load'
+      return setTimeout(quiet, 2500)
+    }
+    quiet()
+  }
+  show('lb')
+  window.WBOnline = {
+    async finished(run) {
+      if (ready) return (await ready).finished(run)
+      $('on').hidden = false
+      $('on').textContent = 'Sign in from the first screen to put runs on tonight\'s board.'
+    },
+  }
+  if (cfg.kit || localStorage.getItem('warbunny-signed') === '1') boot().catch(() => (ready = null))
+}
+
+async function init(cfg) {
   // the Firebase kit, or a stand-in for automated tests
   let K = cfg.kit
   if (!K) {
@@ -119,6 +151,8 @@ async function start() {
   }
   K.onAuthStateChanged(auth, async u => {
     user = u
+    if (u) localStorage.setItem('warbunny-signed', '1')
+    else localStorage.removeItem('warbunny-signed')
     name = ''
     if (u) {
       try {
@@ -207,7 +241,7 @@ async function start() {
     $('bdel').textContent = 'Delete my account'
     list()
   }
-  $('lb').onclick = () => {
+  const open = () => {
     show('board')
     msg('')
     panel()
@@ -218,10 +252,9 @@ async function start() {
     show('board', false)
     $('lb').focus()
   }
-  show('lb')
-
-  // called by the game when tonight's job is finished
-  window.WBOnline = {
+  return {
+    open,
+    // called by the game when tonight's job is finished
     async finished(run) {
       const el = $('on')
       el.hidden = false
