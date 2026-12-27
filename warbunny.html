@@ -34,10 +34,21 @@ button:focus-visible{outline:3px solid #b03fb0;outline-offset:3px}
 body.home #hp,body.home .job,body:not(.home) .hm,body.ride .walk,body.talk #pad,body.talk #hud,body.talk #tip,body.talk .hm{display:none!important}
 #pad button.new{animation:pop .5s 3}@keyframes pop{50%{transform:scale(1.2)}}
 #talk{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));cursor:pointer}
-#talk>div{background:#fff;border:3px solid #000;width:min(100%,620px);min-height:132px;padding:12px 16px 8px;display:flex;flex-direction:column}
-#talk b{font:800 20px/1.2 Cinzel,serif}#talk p{margin:4px 0 6px;font-size:19px;line-height:1.35;flex:1}#talk p.act{font-style:italic}
-#talk span{display:flex;justify-content:space-between}#talk button{background:none;min-height:44px;font-weight:800;padding:0 4px;text-decoration:underline}
-@media(max-height:480px){#talk{align-items:flex-start}#talk>div{min-height:96px}#talk p{font-size:17px}#tip{top:50px!important}#bar{top:8px}}
+#talk>div{background:#fff;border:4px solid #000;width:min(100%,680px);padding:14px 16px 8px;display:flex;flex-direction:column;gap:8px}
+#talk .row{display:flex;gap:14px;align-items:flex-start;min-height:150px}
+#face{position:static;inset:auto;flex:none;width:90px;height:100px;border:3px solid #000;background:#fff}
+#talk .tx{flex:1;min-width:0}
+#talk b{display:block;font:800 21px/1.2 Cinzel,serif;margin-bottom:4px}
+#talk p{margin:0;font-size:21px;font-weight:500;line-height:1.4;max-width:32em}
+#talk p.act{font-weight:500;border-left:5px solid #000;padding-left:12px}
+#talk p.goal{font-weight:800}
+#talk span{display:flex;align-items:center;gap:6px;border-top:2px solid #000;padding-top:4px}
+#talk small{flex:1;text-align:center;font-size:15px}
+#talk button{background:none;min-height:48px;font-weight:800;font-size:17px;padding:0 8px;text-decoration:underline}
+#talk button:disabled{color:#767676;text-decoration:none;cursor:default}
+#talk #next{background:#000;color:#fff;text-decoration:none;padding:0 22px;min-width:104px}
+@media(max-width:420px){#talk button{font-size:15px;padding:0 5px}#talk #next{padding:0 14px;min-width:84px}#face{width:72px;height:80px}}
+@media(max-height:480px){#talk{align-items:flex-start}#talk .row{min-height:84px}#face{width:63px;height:70px}#tip{top:50px!important}#bar{top:8px}}
 #store .go{position:sticky;bottom:0;width:100%}
 #name input{font:800 24px "Alegreya Sans",sans-serif;width:100%;padding:10px;border:3px solid #000;border-radius:0;text-align:center;background:#fff;color:#000}
 @media(prefers-reduced-motion:reduce){#pad button.new{animation:none}}
@@ -54,7 +65,7 @@ body.home #tip{top:122px;font-size:17px}
 .card[hidden]{display:none}
 .card>div{background:#fff;padding:20px 22px;max-width:440px;border:3px solid #000}
 .card p{margin:10px 0}.card .go{background:#000;color:#fff;font-weight:800;font-size:20px;min-height:52px;padding:0 34px;margin-top:6px}
-#keys{font-size:15px}@media(hover:none){#keys{display:none}}
+.sm{font-size:15px}.sm a{color:#000;font-weight:800}#keys{font-size:15px}@media(hover:none){#keys{display:none}}
 @media(max-height:480px){.card{padding-top:10px}.card h1,.card h2{font-size:32px}.card p{margin:5px 0;font-size:15px}.card>div{padding:10px 18px;max-width:600px}#tip{top:14px;width:60vw}}
 </style></head><body>
 <canvas id="c" role="img" aria-label="War Bunny game"></canvas>
@@ -70,10 +81,11 @@ body.home #tip{top:122px;font-size:17px}
 <div class="card" id="start"><div><h1>War Bunny</h1>
 <p>The countess hoards the last wheat and cages anything stronger than she is. Joey Laurent grew up in her kitchen. Tonight he goes back.</p>
 <p id="keys">Arrow keys walk, Space jumps, F shoots, B calls the boar.</p>
-<button type="button" class="go" id="go">Loading</button> <button type="button" class="alt" id="house1" hidden>Your house</button> <button type="button" class="alt" id="redo" hidden>Replay Chapter 1</button></div></div>
+<button type="button" class="go" id="go">Loading</button> <button type="button" class="alt" id="house1" hidden>Your house</button> <button type="button" class="alt" id="redo" hidden>Replay Chapter 1</button><p class="sm">For ages 13 and up. <a href="/">Play Central Games</a></p></div></div>
 <div class="card" id="end" hidden><div><h2 id="et">Done</h2><div id="es"></div><button type="button" class="go" id="again">Play again</button> <button type="button" class="alt" id="house2">Go home</button></div></div>
-<div id="talk" hidden><div><b id="who"></b><p id="say" role="status"></p><span><button type="button" id="skip">Skip</button><button type="button" id="next">Next</button></span></div></div>
+<div id="talk" hidden><div><div class="row"><canvas id="face" width="180" height="200" aria-hidden="true"></canvas><div class="tx"><b id="who"></b><p id="say" role="status"></p></div></div><span><button type="button" id="back">Back</button><button type="button" id="bigger" aria-label="Change text size">Text size</button><small id="count"></small><button type="button" id="skip">Skip scene</button><button type="button" id="next">Next</button></span></div></div>
 <div class="card" id="name" hidden><div><h2>What did Joey call him?</h2><p>The boar has waited twelve years to hear it.</p><label><input type="text" id="pet" maxlength="14" value="Biscuit" autocomplete="off" aria-label="The boar's name"></label><button type="button" class="go" id="named">That's him</button></div></div>
 <div class="card" id="store" hidden><div><h2>Your house</h2><p id="purse"></p><div id="list"></div><button type="button" class="go" id="shut">Done</button></div></div>
+<script src="warbunny-game/audio.js"></script>
 <script src="warbunny-game/levels.js"></script>
 <script src="warbunny-game/game.js"></script></body></html>

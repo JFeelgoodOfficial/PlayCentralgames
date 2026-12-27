@@ -165,50 +165,58 @@ window.RIDE = {
   ],
 }
 
-// Conversations. Each line is [speaker, text]. An empty speaker is a stage direction.
+// Conversations. Each line is [speaker, text].
+//   speaker ''   the story describes what happens
+//   speaker '>'  the player's next goal, shown last
+//   a third value 'free' marks the line where the cage opens
+// Writing rules: short sentences, plain words, one idea per line.
 window.TALKS = {
   hired: [
-    ['', 'A hill above the estate. Everywhere else, the wheat has failed.'],
+    ['', 'A hill above the estate. Everywhere else, the wheat has died.'],
     ['Florian', 'You came. Diane said you would.'],
-    ['Joey', 'Diane says a lot. Which one of you is Parlaupar?'],
-    [
-      'Maren',
-      'He is. I am Venholm. If either house saw us together, the war would find a new reason.',
-    ],
-    [
-      'Florian',
-      'Countess Wrena has the last harvest behind that wall. One sheaf, enough to seed a field for both sides.',
-    ],
+    ['Joey', 'Diane says a lot of things.'],
+    ['Joey', 'Which one of you is Parlaupar?'],
+    ['Maren', 'He is. I am Venholm.'],
+    ['Maren', 'Our families are at war. Nobody can see us together.'],
+    ['Florian', 'Countess Wrena has the last wheat. It is behind that wall.'],
+    ['Florian', 'We need one bundle. It is enough seed for both sides.'],
     ['Joey', 'You could hire a hundred thieves.'],
-    ['Maren', 'None of them grew up in her kitchen.'],
-    ['Joey', 'Twelve years, and it still looks like it is waiting up for me.'],
-    ['Joey', 'One sheaf. In and out.'],
+    ['Maren', 'None of them grew up in her kitchen. You did.'],
+    ['Joey', 'Twelve years. The house still looks like it is waiting up for me.'],
+    ['Joey', 'One bundle of wheat. In and out.'],
+    ['>', 'Cross the field to the kitchen gate. Hide in the black shapes.'],
   ],
   found: [
-    ['', 'The wheat stands on its pedestal. Behind it, something breathes.'],
+    ['', 'The wheat sits on a stone stand. Behind it, something is breathing.'],
     ['Joey', 'No.'],
     ['Joey', 'They told me you were dead.'],
-    ['', 'He was the size of a loaf of bread the last time Joey held him.'],
+    ['', 'The last time Joey held him, he was as small as a loaf of bread.'],
     ['Joey', 'You got big, pal.'],
-    ['', 'The boar puts his nose through the bars. He remembers.'],
-    ['Joey', 'In and out, I said. Well. Change of plan.'],
-    ['', 'The lock breaks. Every guard on the hill hears it.'],
+    ['', 'The boar pushes his nose through the bars. He remembers Joey.'],
+    ['Joey', 'I said in and out. Change of plan.'],
+    ['Joey', 'You are coming with me.'],
+    ['', 'Joey breaks the lock. Every guard on the hill hears it.', 'free'],
+    ['>', 'Ride the boar out. Jump the fences. Charge through the walls.'],
   ],
   gate: [
-    ['Hob', 'Stop there. Mask off.'],
-    ['Joey', 'You taught me to tie it, Lucan.'],
+    ['Hob', 'Stop there. Take off the mask.'],
+    ['Joey', 'You taught me how to tie it, Lucan.'],
     ['Hob', '...Joey?'],
-    ['Joey', 'You stood up in front of everyone and said you saw me do it.'],
+    ['Joey', 'You stood up in front of everyone.'],
+    ['Joey', 'You said you saw me steal the grain.'],
     ['Hob', 'I said what I saw.'],
     ['Joey', 'Did you?'],
     ['', 'Hob has a clear shot. He does not take it.'],
     ['Joey', 'Go, pal. Go!'],
   ],
   home: [
-    ['', 'One room, one window, a roof that mostly works.'],
-    ['Joey', 'It is not a palace. But nobody locks the door from the outside.'],
-    ['', 'The boar turns around twice and lies down as if he had always lived here.'],
-    ['Joey', 'All right. You need a bed. And I suppose you need your name back.'],
+    ['', 'One room. One window. A roof that mostly keeps the rain out.'],
+    ['Joey', 'It is not a palace.'],
+    ['Joey', 'But nobody locks this door from the outside.'],
+    ['', 'The boar turns around twice and lies down.'],
+    ['', 'He looks like he has always lived here.'],
+    ['Joey', 'All right. You need a bed.'],
+    ['Joey', 'And I think you need your name back.'],
   ],
 }
 
