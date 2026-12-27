@@ -15,6 +15,8 @@ test('chapter 1 opens with a conversation and reaches the first level', async ({
 })
 
 test('every step of the chapter runs and draws without an error', async ({ page }) => {
+  // this walks every level of every chapter, so it grows with the game
+  test.setTimeout(120000)
   const errors: string[] = []
   page.on('pageerror', e => errors.push(String(e)))
   await open(page)
@@ -34,7 +36,7 @@ test('every step of the chapter runs and draws without an error', async ({ page 
         w.__wb.s.P.x = x
         w.__wb.s.P.hp = 3
         w.__wb.step(1 / 60)
-        for (let k = 0; k < 6; k++) w.__wb.draw()
+        w.__wb.draw()
       }
       for (let k = 0; k < 120; k++) {
         w.__wb.step(1 / 60)
@@ -77,6 +79,19 @@ test('every step of the chapter runs and draws without an error', async ({ page 
     'play',
     'home',
     'home', // Chapter 6
+    'home',
+    'play',
+    'talk',
+    'home', // Chapter 7
+    'home',
+    'play',
+    'talk',
+    'home', // Chapter 8
+    'home',
+    'play',
+    'talk',
+    'home',
+    'home', // Chapter 9
   ])
   expect(errors).toEqual([])
 })
@@ -173,6 +188,9 @@ const LEVELS: [string, string][] = [
   ['The Waterworks', 'w.go(24)'],
   ['The Vault', 'w.go(28)'],
   ['The Cellar', 'w.go(30)'],
+  ['The Masked Ball', 'w.go(34)'],
+  ['The Quarry', 'w.go(38)'],
+  ['The Bell Tower', 'w.go(42)'],
   ["Tonight's job with the boar", "w.job('boar')"],
   ["Tonight's job with the crow", "w.home.pals = ['crow']; w.job('crow')"],
 ]
@@ -191,7 +209,7 @@ for (const [name, start] of LEVELS)
     expect(r.tally.ghost).toBe(1)
   })
 
-for (const [name, start] of LEVELS.slice(2, 8))
+for (const [name, start] of LEVELS.slice(2, 11))
   test(`${name} can be finished untouchable`, async ({ page }) => {
     await bots(page)
     const r = await page.evaluate(start => {
@@ -497,4 +515,130 @@ test('chapters 4 to 6 bring Diane, the deer, the octopus and the bear home', asy
   expect(r.mid.chap).toBe(4)
   expect(r.end.chap).toBe(6)
   expect(r.end.pals).toEqual(expect.arrayContaining(['deer', 'octopus', 'bear']))
+})
+
+test('a fox among the guests gives him away, and a rabbit does not', async ({ page }) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const beside = (n: number) => {
+      w.go(34)
+      w.s.G.forEach((e: any) => {
+        e.x = e.a = e.b = 9000
+      })
+      const z = w.s.LV.zones[n]
+      w.s.P.x = (z[0] + z[1]) / 2
+      for (let i = 0; i < 90; i++) w.step(1 / 60)
+      return { told: [...w.s.LV.told], hidden: w.hidden() }
+    }
+    w.go(34)
+    const f = w.s.LV.foxes[0]
+    return { rabbit: beside(0), vixen: beside(f), f }
+  })
+  expect(r.rabbit).toEqual({ told: [], hidden: true })
+  expect(r.vixen).toEqual({ told: [r.f], hidden: false })
+})
+
+test('the ram shoves a boulder that rolls on, and the beetle cuts a bridge chain', async ({
+  page,
+}) => {
+  await bots(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const open = (i: number, kind: string) => {
+      w.go(i)
+      w.s.G.forEach((e: any) => (e.dead = 1))
+      const q = w.s.walls.find((q: any) => q.kind === kind)
+      w.s.P.x = q.x - 380
+      w.key.right = 1
+      w.step(1 / 60)
+      w.key.right = 0
+      const shut = q.up
+      // a guard standing just past the boulder
+      const g = w.s.G[0]
+      g.dead = 0
+      g.x = g.a = g.b = q.x + 200
+      w.boar()
+      let paint = 0
+      for (let i = 0; i < 420; i++) {
+        w.step(1 / 60)
+        paint = Math.max(paint, w.s.splats.length)
+      }
+      return { shut, up: q.up, paint, rolled: q.roll ? q.roll.x - q.x : 0, flat: !!g.dead }
+    }
+    return { rock: open(38, 'rock'), chain: open(42, 'chain') }
+  })
+  for (const k of ['rock', 'chain'] as const) {
+    expect(r[k].shut).toBe(true)
+    expect(r[k].up).toBe(false)
+    expect(r[k].paint).toBeGreaterThan(5)
+  }
+  expect(r.rock.rolled).toBeGreaterThan(200)
+  expect(r.rock.flat).toBe(true)
+  expect(r.chain.flat).toBe(false)
+})
+
+test('Dot has one rocket. It clears the guards near it and leaves nowhere to hide', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.home.dot = 1
+    w.go(38)
+  })
+  await expect(page.locator('#pk-dot')).toBeVisible()
+  await expect(page.locator('#pk-diane')).toBeHidden()
+  await page.click('#pk-dot')
+  await page.click('#pa button')
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const G = w.s.G,
+      ammo = w.s.P.ammo
+    const z = w.s.LV.zones[1]
+    w.s.P.x = (z[0] + z[1]) / 2
+    G[0].x = G[0].a = G[0].b = w.s.P.x + 380
+    G[1].x = G[1].a = G[1].b = w.s.P.x + 470
+    G[2].x = G[2].a = G[2].b = w.s.P.x + 1100
+    w.s.P.dir = 1
+    w.shoot()
+    for (let i = 0; i < 60; i++) w.step(1 / 60)
+    const far = G[2].st
+    w.s.P.x += 300
+    for (let i = 0; i < 30; i++) w.step(1 / 60)
+    return {
+      who: w.s.who,
+      ammo,
+      left: w.s.P.ammo,
+      dead: [!!G[0].dead, !!G[1].dead, !!G[2].dead],
+      far,
+      glare: w.s.glare.length,
+      shot: w.s.tally.shot,
+    }
+  })
+  expect(r.who).toBe('dot')
+  expect(r.ammo).toBe(1)
+  expect(r.left).toBe(0)
+  expect(r.dead).toEqual([true, true, false])
+  expect(r.far).toBe('search')
+  expect(r.glare).toBe(1)
+  expect(r.shot).toBe(2)
+})
+
+test('chapters 7 to 9 bring Dot, the ram, the beetle and the falcon home', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const F = (window as any).FLOW
+    ;(window as any).__stop = 1
+    w.go(F.findIndex((f: any) => f.id === 'crate'))
+    const dot = w.home.dot
+    for (const k of ['ram', 'beetle', 'falcon']) w.go(F.findIndex((f: any) => f.pal === k))
+    for (let i = 0; i < 30; i++) w.draw()
+    return { dot, end: JSON.parse(localStorage.getItem('warbunny-home') || '{}') }
+  })
+  expect(r.dot).toBe(1)
+  expect(r.end.chap).toBe(9)
+  expect(r.end.pals).toEqual(expect.arrayContaining(['ram', 'beetle', 'falcon']))
 })

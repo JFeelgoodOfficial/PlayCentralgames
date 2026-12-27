@@ -105,6 +105,16 @@ For whoever builds Chapter 7:
 - **The gate ride.** A ride with `clock` has no pursuers. The gate shuts when the clock runs out, so sprints are needed, and each fence hit costs time.
 - **The house.** The deer, the octopus (in a bucket) and the bear appear once freed. The wolf walks back and forth by the door.
 
+## What Chapters 7 to 9 added (built)
+
+For whoever builds Chapter 10:
+
+- **Chapters.** 7 The Masked Ball (`ball`), 8 The Quarry (`quarry`), 9 The Bell Tower (`belfry`). Dot arrives in the first scene of Chapter 7. The falcon is freed at the end of Chapter 9. Its gift (showing guards beyond the screen) is not built: Chapter 10 is the first level that needs it.
+- **The ballroom.** `hall` draws the room. Zones of kind `guest` are masked guests he hides beside. `foxes` lists the guests who are foxes. Every guest wears long ears, so the figure tells nothing. The shadow on the wall behind tells: a fox throws short ears and a tail. Stopping beside a fox makes her call the guards, and she stops being cover.
+- **The ram and the beetle.** They share `helpCall` and `helpStep` with the octopus and the bear. The `HELP` table has one row per animal: the kind of door, speed, working time and the messages. The ram shoves a boulder (`rocks`), which rolls on and flattens guards. The beetle flies to a raised bridge (`chains`) and cuts it down.
+- **Dot.** She joins when Chapter 7 starts (`home.dot`) and appears on the `#pick` card. She carries one rocket. It goes off at the first guard, wall or building, or after 640 units. Every guard within 240 goes down, every guard within 1,300 comes to look, and for six seconds nothing within 330 of the blast hides anyone (`glare`).
+- **The house.** The falcon sits on the roof and the beetle climbs the wall. With a second floor, the deer and the ram live upstairs.
+
 ## Task 4: accounts, nightly job, leaderboard
 
 - Ask the owner before choosing a paid service. The outline suggests Firebase.
@@ -120,9 +130,11 @@ After that, follow the build order in `OUTLINE.md`.
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.
 - An automated player finished both break-in levels in under two minutes each. Guards may need to be harder.
 - The wolf, deer and lynx drawings have weak eyes, because the source images were small.
-- The boar, crow, wolf, deer and bear are cut into moving parts. The octopus is one image with drawn arms. The other animals are not cut yet.
+- The boar, crow, wolf, deer, bear and ram are cut into moving parts. The octopus, beetle and falcon are one image each. The pangolin, fox, owl and lynx are not used yet.
 - Rule 4 holds on paper and is not proven by play. Each guard is worth 350 either way: slip past (200) or dodge two bullets (2 x 100), plus landing on him (150). The automated players do not play perfectly, so their totals differ by up to 600 a level. A daring player who shoots a guard gets 50 where landing on him gets 150, and loses the 50 for the unused bullet.
-- Diane is only drawn in missions and in the house. She has no aiming pose and does not appear in rides.
-- The deer, octopus and bear cannot be picked for Tonight's job. That job is still boar or crow.
+- Diane and Dot are only drawn in missions and in the house. Diane has no aiming pose. Neither appears in rides.
+- Dot's rocket is not part of the rule 4 sums. A rocket that takes two guards scores 100, where the unseen and daring routes score 350 a guard.
+- The ballroom has no score for sorting guests. Foxes are only a hazard.
+- The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job. That job is still boar or crow.
 - In the house the wolf paces. The other animals only breathe.
 - On a phone the conversation panel covers the floor of the house during house scenes.

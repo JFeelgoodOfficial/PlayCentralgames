@@ -20,7 +20,12 @@
 //   roofs   [from, to, height] of a building. Nobody walks through it. Only the deer gets him on top
 //   vaults  x of each vault door. Only the octopus opens one
 //   heavy   x of each heavy gate. Only the bear lifts one
-//   goal    {x, kind: 'gate' | 'wheat' | 'cage' | 'tower' | 'kennel' | 'pen' | 'tank' | 'ledger' | 'door'}
+//   hall    [from, to] of a ballroom. Zones of kind 'guest' are masked guests he can hide beside
+//   foxes   indexes of guest zones that are foxes. Stopping beside one makes her call the guards
+//   rocks   x of each boulder. Only the ram shoves one
+//   chains  x of each raised bridge. Only the beetle cuts its chain
+//   goal    {x, kind: 'gate' | 'wheat' | 'cage' | 'tower' | 'kennel' | 'pen' | 'tank' | 'ledger' | 'door'
+//           | 'ram' | 'jar' | 'perch'}
 //           h: the goal is on a roof of this height
 window.LEVELS = {
   field: {
@@ -393,6 +398,129 @@ window.LEVELS = {
       [3000, 'The cellar door.'],
     ],
   },
+  ball: {
+    name: 'The Masked Ball',
+    end: 5150,
+    goal: { x: 4830, kind: 'ram' },
+    need: 'bear',
+    boar: true,
+    hall: [250, 3300],
+    zones: [
+      [400, 520, 'guest'],
+      [760, 880, 'guest'],
+      [950, 1070, 'guest'],
+      [1140, 1260, 'guest'],
+      [1500, 1620, 'guest'],
+      [1700, 1820, 'guest'],
+      [1880, 2000, 'guest'],
+      [2240, 2360, 'guest'],
+      [2600, 2720, 'guest'],
+      [2790, 2910, 'guest'],
+      [2980, 3100, 'guest'],
+      [3460, 3590, 'hedge'],
+      [3830, 3960, 'cyp'],
+      [4450, 4580, 'hedge'],
+    ],
+    foxes: [2, 5, 9],
+    guards: [
+      [600, 1100, 1060],
+      [1360, 1860, 1820],
+      [2100, 2600, 2560],
+      [3200, 3780, 3740],
+    ],
+    heavy: [4150],
+    checks: [90, 1150, 2250, 3470],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'The ballroom. Every guest wears a mask and long ears.'],
+      [330, 'Look at the wall. A rabbit throws a shadow with long ears.'],
+      [800, 'Short ears and a tail in the shadow: a fox. Do not stop beside her.'],
+      [1200, ''],
+      [3300, 'Out of the ballroom. The quarry gate is ahead.'],
+      [3850, 'Too heavy to lift. Tap the bear.'],
+      [4200, 'The cage behind the gate.'],
+    ],
+  },
+  quarry: {
+    name: 'The Quarry',
+    end: 5000,
+    goal: { x: 4700, kind: 'jar' },
+    need: 'ram',
+    boar: true,
+    zones: [
+      [400, 530, 'cyp'],
+      [780, 910, 'hedge'],
+      [1160, 1290, 'cyp'],
+      [1900, 2030, 'hedge'],
+      [2270, 2400, 'cyp'],
+      [2650, 2780, 'hedge'],
+      [3560, 3690, 'cyp'],
+      [3940, 4070, 'hedge'],
+      [4310, 4440, 'cyp'],
+    ],
+    guards: [
+      [560, 1050, 1010],
+      [2040, 2540, 2500],
+      [2800, 3100, 3060],
+      [3700, 4200, 4160],
+    ],
+    rocks: [1560, 3260],
+    fences: [2600],
+    checks: [90, 1170, 1910, 3570],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'The quarry road. She rolled half the hill across it.'],
+      [600, ''],
+      [1200, 'A boulder blocks the road. Face it and tap the ram.'],
+      [1420, 'He charges past you and leaves paint. The boulder rolls on.'],
+      [1700, 'A rolling boulder flattens guards. It also wakes them.'],
+      [2100, ''],
+      [2900, 'Another boulder.'],
+      [3400, ''],
+      [4300, 'A lantern hangs from a hook. Something taps the glass.'],
+    ],
+  },
+  belfry: {
+    name: 'The Bell Tower',
+    end: 5100,
+    goal: { x: 4780, kind: 'perch' },
+    need: 'beetle',
+    boar: true,
+    hoods: true,
+    zones: [
+      [400, 530, 'hedge'],
+      [770, 900, 'arch'],
+      [1140, 1270, 'cyp'],
+      [1900, 2030, 'hedge'],
+      [2270, 2400, 'arch'],
+      [2640, 2770, 'cyp'],
+      [3010, 3140, 'hedge'],
+      [3760, 3890, 'cyp'],
+      [4120, 4250, 'arch'],
+      [4460, 4580, 'hedge'],
+    ],
+    lamps: [1, 4],
+    guards: [
+      [560, 1040, 1000],
+      [2050, 2540, 2500],
+      [2800, 3180, 3140],
+      [3900, 4400, 4360],
+    ],
+    chains: [1560, 3440],
+    fences: [2580],
+    checks: [90, 1150, 1910, 3020, 3770],
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, 'The bell tower is past two bridges. Both are pulled up.'],
+      [600, ''],
+      [1200, 'The bridge hangs by one chain. Tap the beetle.'],
+      [1420, 'It drips paint where it flies. A falling bridge is loud.'],
+      [1700, ''],
+      [3100, 'The second bridge.'],
+      [3500, ''],
+      [4400, 'Under the great bell.'],
+    ],
+  },
 }
 
 // The rides. things: ['rail'|'wall'|'guard', x]. Jump rails and bullets, charge through walls.
@@ -694,6 +822,66 @@ window.TALKS = {
     ['Diane', 'You. Me. And every animal she locked away.'],
     ['', 'The bear sits down by the stairs. The floor creaks, and holds.'],
   ],
+  // Chapter 7
+  crate: [
+    ['', 'A rocket takes the top off the chimney. The bear does not look up.'],
+    ['Dot', 'Sorry. I thought this was one of her gun sheds.', 'dot'],
+    ['Joey', 'It is my house.'],
+    ['Dot', 'Dot Calloway. I fought for Venholm until a rocket killed my squad.'],
+    ['Dot', 'It came from a crate marked 114. So did mine.'],
+    ['', 'Diane turns the ledger to a page and holds it out.'],
+    ['Diane', 'Crate 114. Sold to Venholm. Sold again to Parlaupar.'],
+    ['Dot', 'She sold both sides the same crate. I am coming with you.'],
+    ['Diane', 'The quarry road starts behind her ballroom. A ram is caged there.'],
+    ['Diane', 'Cross the dance floor. Trust the shadows, not the masks.'],
+    ['>', 'Cross the ballroom. Hide beside rabbits, never beside a fox.'],
+  ],
+  ram: [
+    ['', 'Behind the gate, a cage. Something inside hits the bars, hard.'],
+    ['Joey', 'Save it for the rocks.'],
+    ['', 'The cage opens. The ram walks out and lowers his horns at the hill.', 'free'],
+    ['>', 'The ram is yours. He shoves boulders out of the way.'],
+  ],
+  // Chapter 8
+  rocks: [
+    ['', 'The ram has found the stairs. He goes up and down them all night.'],
+    ['Dot', 'The quarry is where she tests what she sells.'],
+    ['Dot', 'She keeps a beetle there. Its jaws cut chain like thread.'],
+    ['Joey', 'And the road?'],
+    ['Dot', 'Blocked. She rolled half the hill across it.'],
+    ['>', 'Clear the quarry road with the ram. Find the beetle.'],
+  ],
+  jar: [
+    ['', 'A glass lantern hangs from a hook. Inside, something taps the glass.'],
+    ['Joey', 'You are smaller than I expected.'],
+    ['', 'He lifts the lid. The beetle climbs out and bites the hook in half.', 'free'],
+    ['Joey', 'Point taken.'],
+    ['>', 'The beetle is yours. It cuts chains.'],
+  ],
+  // Chapter 9
+  bell: [
+    ['', 'The beetle sleeps in the sugar bowl. Dot is cleaning her launcher.'],
+    ['Diane', 'There is a falcon chained in the bell tower.'],
+    ['Diane', 'It used to hunt for her. Then it saw too much from up there.'],
+    ['Dot', 'A bird that sees the whole estate. We want that bird.'],
+    ['Joey', 'The bridges to the tower are pulled up and chained.'],
+    ['>', 'Cut the bridge chains with the beetle. Reach the bell tower.'],
+  ],
+  falcon: [
+    ['', 'Under the great bell, a falcon on a perch. A chain holds its leg.'],
+    ['Joey', 'Hold still. This one has jaws.'],
+    ['', 'The chain falls. The falcon opens its wings and does not leave.', 'free'],
+    ['Joey', 'You can go.'],
+    ['', 'It steps on to his shoulder instead.'],
+    ['>', 'The falcon is yours. It sees guards you cannot.'],
+  ],
+  sky: [
+    ['', 'Home. The falcon sits on the roof and watches the road.'],
+    ['Diane', 'It keeps looking east. What is out there?'],
+    ['Dot', 'Wagons. One leaves the estate every night.'],
+    ['Joey', 'Carrying what?'],
+    ['Dot', 'A cage. It never stops in the same place twice.'],
+  ],
 }
 
 // The chapters, in order. kind: talk, play (a level), ride, or done (the chapter is finished).
@@ -767,7 +955,35 @@ const CHAPTER_LIST = [
       { kind: 'talk', id: 'ledger', at: 'vault', x: 'goal', open: true },
       { kind: 'play', id: 'cellar' },
       { kind: 'talk', id: 'ears', at: 'home' },
-      { kind: 'done', pal: 'bear', tip: 'The bear has moved in. Chapter 7 is not built yet.' },
+      { kind: 'done', pal: 'bear', tip: 'The bear has moved in. It sleeps by the stairs.' },
+    ],
+  ],
+  [
+    'The Masked Ball',
+    [
+      { kind: 'talk', id: 'crate', at: 'home', who: 'dot' },
+      { kind: 'play', id: 'ball' },
+      { kind: 'talk', id: 'ram', at: 'ball', x: 'goal', open: true },
+      { kind: 'done', pal: 'ram', tip: 'The ram has moved in. Dot can go on missions now.' },
+    ],
+  ],
+  [
+    'The Quarry',
+    [
+      { kind: 'talk', id: 'rocks', at: 'home' },
+      { kind: 'play', id: 'quarry' },
+      { kind: 'talk', id: 'jar', at: 'quarry', x: 'goal', open: true },
+      { kind: 'done', pal: 'beetle', tip: 'The beetle has moved in. It likes the sugar bowl.' },
+    ],
+  ],
+  [
+    'The Bell Tower',
+    [
+      { kind: 'talk', id: 'bell', at: 'home' },
+      { kind: 'play', id: 'belfry' },
+      { kind: 'talk', id: 'falcon', at: 'belfry', x: 'goal', open: true },
+      { kind: 'talk', id: 'sky', at: 'home' },
+      { kind: 'done', pal: 'falcon', tip: 'The falcon has moved in. Chapter 10 is not built yet.' },
     ],
   ],
 ]
