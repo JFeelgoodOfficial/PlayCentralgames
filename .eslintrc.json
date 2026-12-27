@@ -16,35 +16,21 @@
       }
     ],
     "no-undef": "error",
-    "eqeqeq": [
-      "error",
-      "always"
-    ],
+    "eqeqeq": ["error", "always"],
     "no-console": [
       "warn",
       {
-        "allow": [
-          "warn",
-          "error"
-        ]
+        "allow": ["warn", "error"]
       }
     ],
     "no-var": "error",
     "prefer-const": "error",
-    "semi": [
-      "error",
-      "never"
-    ],
-    "quotes": [
-      "error",
-      "single"
-    ]
+    "semi": ["error", "never"],
+    "quotes": ["error", "single"]
   },
   "overrides": [
     {
-      "files": [
-        "scripts/**/*.js"
-      ],
+      "files": ["scripts/**/*.js"],
       "env": {
         "node": true,
         "browser": false
@@ -57,12 +43,21 @@
       }
     },
     {
-      "files": [
-        "warbunny-game/**/*.js"
-      ],
+      "files": ["warbunny-game/**/*.js"],
+      "parserOptions": {
+        "sourceType": "script"
+      }
+    },
+    {
+      "files": ["functions/**/*.js"],
+      "env": {
+        "node": true,
+        "browser": false
+      },
       "parserOptions": {
         "sourceType": "script"
       }
     }
-  ]
+  ],
+  "ignorePatterns": ["functions/game/"]
 }

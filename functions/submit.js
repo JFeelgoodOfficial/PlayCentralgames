@@ -1,0 +1,65 @@
+// What the server does with a finished job. It trusts nothing but the inputs:
+// it plays them again and writes the score that comes out.
+const { replay } = require('./sim')
+
+const fail = (code, message) => Object.assign(new Error(message), { code })
+const day = d => d.toISOString().slice(0, 10)
+
+// db: a Firestore. uid: who is signed in. run: the recorded job. now: a Date. stamp: the time to store
+async function submit({ db, uid, run, now, stamp }) {
+  if (!uid) throw fail('unauthenticated', 'Sign in first.')
+  let size = 0
+  try {
+    size = JSON.stringify(run).length
+  } catch {
+    throw fail('invalid-argument', 'That is not a run.')
+  }
+  if (!run || typeof run !== 'object' || size > 300000)
+    throw fail('invalid-argument', 'That is not a run.')
+  // tonight's job, or last night's for someone who finished just after midnight
+  const ok = [day(now), day(new Date(now - 864e5))]
+  if (!ok.includes(run.date)) throw fail('failed-precondition', 'That night is over.')
+  const user = await db.doc(`users/${uid}`).get()
+  if (!user.exists || !user.data().name) throw fail('failed-precondition', 'No player name yet.')
+  // one run every few seconds is plenty
+  const limit = db.doc(`limits/${uid}`),
+    seen = await limit.get()
+  if (seen.exists && now - seen.data().ms < 3000) throw fail('resource-exhausted', 'Too fast.')
+  await limit.set({ ms: +now })
+  let out
+  try {
+    out = await replay(run)
+  } catch {
+    throw fail('invalid-argument', 'That run could not be played again.')
+  }
+  if (!out.done) throw fail('failed-precondition', 'That run does not reach the wheat.')
+  const ref = db.doc(`nights/${run.date}/scores/${uid}`)
+  const best = await db.runTransaction(async t => {
+    const old = await t.get(ref),
+      was = old.exists ? old.data().score : -1
+    if (out.score > was)
+      t.set(ref, {
+        uid,
+        name: user.data().name,
+        score: out.score,
+        who: run.who,
+        pal: run.pal,
+        steps: out.steps,
+        at: stamp,
+      })
+    return Math.max(was, out.score)
+  })
+  return { score: out.score, best }
+}
+
+// Everything kept about one player: the name and every score
+async function forget({ db, uid }) {
+  if (!uid) throw fail('unauthenticated', 'Sign in first.')
+  const scores = await db.collectionGroup('scores').where('uid', '==', uid).get()
+  for (const d of scores.docs) await d.ref.delete()
+  await db.doc(`users/${uid}`).delete()
+  await db.doc(`limits/${uid}`).delete()
+  return { gone: scores.docs.length }
+}
+
+module.exports = { submit, forget }

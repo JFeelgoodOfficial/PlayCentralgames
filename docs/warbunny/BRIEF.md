@@ -140,6 +140,15 @@ The story is complete. For whoever builds accounts and the leaderboard:
 
 After that, follow the build order in `OUTLINE.md`.
 
+## What accounts and the board added (built, switched off)
+
+- Read `ACCOUNTS.md` before touching any of it.
+- Tonight's job is built from the date. Both automated players finish every night of two years of dates, with the boar and with the crow.
+- The game records the inputs of tonight's job and can play them again (`replay` in `game.js`). `functions/sim.js` runs the same files on the server.
+- Sign-in, the age check and the board are in `warbunny-game/online.js`. They load only when `online-config.json` holds Firebase settings.
+- The lawyer's review has not happened. Do not put settings in `online-config.json` before it has.
+- `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
+
 ## Known weak spots
 
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.
@@ -151,7 +160,8 @@ After that, follow the build order in `OUTLINE.md`.
 - Dot's rocket is not part of the rule 4 sums. A rocket that takes two guards scores 100, where the unseen and daring routes score 350 a guard.
 - The ballroom has no score for sorting guests. Foxes are only a hazard.
 - The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job.
-- Upgrades change a mission, so a leaderboard must either fix them for the nightly job or replay with the player's set. Not decided.
+- Upgrades do not count on tonight's job. The owner has not confirmed this choice.
+- After the game's rules change, the server functions must be deployed again or honest runs are refused.
 - Animals in the house stand still. The outline's wandering and habits are built only for the boar, crow and octopus.
 - The outline's daily gifts from animals are not built.
 - The wagon in Chapter 10 is scenery: it rolls ahead of him and stops at the goal. It changes no rule.

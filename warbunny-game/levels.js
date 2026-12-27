@@ -1171,3 +1171,75 @@ for (const [name, steps] of CHAPTER_LIST) {
   window.CHAPTERS.push({ name, at: window.FLOW.length })
   window.FLOW.push(...steps)
 }
+
+// Tonight's job is built from the date, so every player gets the same one that night.
+// The same code runs on the server when it checks a score.
+window.nightly = date => {
+  let h = 2166136261
+  for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
+  const r = () => {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+    return h / 4294967296
+  }
+  const n = 9 + Math.floor(r() * 3),
+    wallAt = 4 + Math.floor(r() * 2),
+    zones = [],
+    guards = [],
+    fences = [],
+    checks = [90],
+    watched = []
+  // Which hiding places have a guard walking the road after them: never two in a row,
+  // never beside the wall, and never more guards than he has bullets.
+  // The second pass fills in until there are at least three.
+  for (const sure of [0, 1])
+    for (let k = 0; k < n - 1; k++)
+      if (
+        watched.length < (sure ? 3 : 4) &&
+        Math.abs(k - wallAt) > 1 &&
+        watched.every(q => Math.abs(q - k) > 1) &&
+        (sure || r() < 0.7)
+      )
+        watched.push(k)
+  watched.sort((a, b) => a - b)
+  let x = 400,
+    wall = 0
+  for (let i = 0; i < n; i++) {
+    const w = 120 + Math.floor(r() * 3) * 10
+    zones.push([x, x + w, ['cyp', 'hedge', 'arch'][Math.floor(r() * 3)]])
+    let gap = 250 + Math.floor(r() * 4) * 10
+    if (i === wallAt) {
+      wall = x + w + 430
+      gap = 560
+      checks.push(wall + 140)
+    } else if (!watched.includes(i) && !watched.includes(i - 1) && i < n - 1 && r() < 0.5)
+      fences.push(x + w + gap / 2)
+    x += w + gap
+  }
+  for (const k of watched) {
+    const b = zones[k + 1][1] + 140
+    guards.push([zones[k][1] + 30, b, b - 40])
+    if (zones[k + 2]) checks.push(zones[k + 2][0] + 10)
+  }
+  const goal = zones[n - 1][1] + 260
+  return {
+    name: 'Tonight\'s job',
+    date,
+    end: goal + 215,
+    goal: { x: goal, kind: 'wheat' },
+    zones,
+    guards,
+    fences,
+    checks: [...new Set(checks)].sort((a, b) => a - b),
+    wall,
+    crow: { bars: [wall], keys: [[wall - 220, -400]] },
+    lady: wall - 240,
+    boar: true,
+    unlock: { jump: 0, shoot: 0, boar: 0 },
+    tips: [
+      [0, ''],
+      [wall - 130, 'No way over the wall. Call your animal.'],
+      [wall + 90, 'Color ruins the dark. Wait for it to fade.'],
+      [wall + 440, ''],
+    ],
+  }
+}

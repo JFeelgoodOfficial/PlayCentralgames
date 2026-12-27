@@ -1,0 +1,234 @@
+// Accounts and tonight's board. Switched off while online-config.json says "firebase": null.
+// The browser never writes a score. It sends the inputs of a run, and the server plays them again.
+const $ = i => document.getElementById(i)
+const V = '13.5.1'
+const A1 = [
+  'Quiet',
+  'Swift',
+  'Clever',
+  'Brave',
+  'Gentle',
+  'Lucky',
+  'Silent',
+  'Bold',
+  'Merry',
+  'Steady',
+]
+const A2 = ['Heron', 'Badger', 'Otter', 'Wren', 'Marten', 'Hare', 'Finch', 'Stoat', 'Robin', 'Vole']
+const pickName = () =>
+  `${A1[(Math.random() * 10) | 0]} ${A2[(Math.random() * 10) | 0]} ${10 + ((Math.random() * 90) | 0)}`
+const night = () => new Date().toISOString().slice(0, 10)
+const show = (i, on = true) => ($(i).hidden = !on)
+
+async function settings() {
+  if (location.hash === '#test') return window.WB_TEST_ONLINE || null
+  try {
+    const r = await fetch('warbunny-game/online-config.json')
+    return r.ok ? (await r.json()).firebase : null
+  } catch {
+    return null
+  }
+}
+
+async function start() {
+  const cfg = await settings()
+  if (!cfg) return
+  // the Firebase kit, or a stand-in for automated tests
+  let K = cfg.kit
+  if (!K) {
+    const base = `https://www.gstatic.com/firebasejs/${V}/firebase-`
+    const [app, auth, store, fn] = await Promise.all(
+      ['app', 'auth', 'firestore', 'functions'].map(k => import(`${base}${k}.js`))
+    )
+    K = { ...app, ...auth, ...store, ...fn }
+  }
+  const app = K.initializeApp(cfg),
+    auth = K.getAuth(app),
+    db = K.getFirestore(app),
+    fn = K.getFunctions(app, 'us-central1')
+  if (cfg.emulator) {
+    K.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    K.connectFirestoreEmulator(db, '127.0.0.1', 8080)
+    K.connectFunctionsEmulator(fn, '127.0.0.1', 5001)
+  }
+  let user = null,
+    name = '',
+    fresh = pickName(),
+    making = false
+  const msg = s => ($('bmsg').textContent = s)
+  const plain = e =>
+    ({
+      'auth/invalid-credential': 'That email and password do not match.',
+      'auth/email-already-in-use': 'That email already has an account. Sign in.',
+      'auth/weak-password': 'Use a longer password.',
+      'auth/invalid-email': 'That is not an email address.',
+      'auth/too-many-requests': 'Too many tries. Wait a minute.',
+    })[e && e.code] || 'That did not work. Try again.'
+
+  async function list() {
+    $('bd').textContent = `The same job for everyone, until midnight at Greenwich. ${night()}`
+    try {
+      const q = K.query(
+        K.collection(db, 'nights', night(), 'scores'),
+        K.orderBy('score', 'desc'),
+        K.limit(20)
+      )
+      const rows = (await K.getDocs(q)).docs.map(d => d.data())
+      $('bl').replaceChildren(
+        ...rows.map(r => {
+          const li = document.createElement('li'),
+            b = document.createElement('b')
+          li.textContent = r.name + ' '
+          b.textContent = r.score
+          li.append(b)
+          if (user && r.uid === user.uid) li.className = 'me'
+          return li
+        })
+      )
+      $('bme').textContent = rows.length ? '' : 'Nobody has finished tonight\'s job yet.'
+    } catch {
+      $('bme').textContent = 'The board could not be read just now.'
+    }
+  }
+  function panel() {
+    const under = localStorage.getItem('warbunny-age') === 'under'
+    show('bin', !!user)
+    show('bf', !user && (!making || sessionStorage.getItem('warbunny-age') === 'ok'))
+    show('bage', !user && making && !under && sessionStorage.getItem('warbunny-age') !== 'ok')
+    show('bno', !user && making && under)
+    show('bnm', making)
+    show('bre', making)
+    show('bfp', !making)
+    $('bgo').textContent = making ? 'Make my account' : 'Sign in'
+    $('bsw').textContent = making ? 'I have an account' : 'New here? Make an account'
+    $('bp').autocomplete = making ? 'new-password' : 'current-password'
+    $('bnm').textContent = `Your name on the board will be ${fresh}.`
+    $('bname').textContent = user ? `Signed in as ${name || '...'}.` : ''
+  }
+  K.onAuthStateChanged(auth, async u => {
+    user = u
+    name = ''
+    if (u) {
+      try {
+        const d = await K.getDoc(K.doc(db, 'users', u.uid))
+        if (d.exists()) name = d.data().name
+        else {
+          // the account exists but the name was never saved: save one now
+          await K.setDoc(K.doc(db, 'users', u.uid), { name: fresh })
+          name = fresh
+        }
+      } catch {
+        msg('Your name could not be read just now.')
+      }
+    }
+    panel()
+  })
+
+  // the age check. The answer stays in this browser. No birth date is sent anywhere
+  const year = new Date().getFullYear()
+  for (let y = year; y > year - 100; y--) $('by').add(new Option(y, y))
+  $('by').value = ''
+  $('bok').onclick = () => {
+    const y = +$('by').value,
+      m = +$('bm').value
+    if (!y || !m) return msg('Choose a month and a year.')
+    const now = new Date(),
+      age = now.getFullYear() - y - (now.getMonth() + 1 < m ? 1 : 0)
+    // the month is all we ask, so someone turning 13 this month waits until next month
+    if (age < 13 || (age === 13 && now.getMonth() + 1 === m)) {
+      localStorage.setItem('warbunny-age', 'under')
+    } else sessionStorage.setItem('warbunny-age', 'ok')
+    msg('')
+    panel()
+  }
+  $('bsw').onclick = () => {
+    making = !making
+    msg('')
+    panel()
+  }
+  $('bre').onclick = () => {
+    fresh = pickName()
+    panel()
+  }
+  $('bf').onsubmit = async e => {
+    e.preventDefault()
+    msg('One moment.')
+    try {
+      if (making) {
+        const c = await K.createUserWithEmailAndPassword(auth, $('be').value, $('bp').value)
+        await K.setDoc(K.doc(db, 'users', c.user.uid), { name: fresh })
+        name = fresh
+      } else await K.signInWithEmailAndPassword(auth, $('be').value, $('bp').value)
+      $('bp').value = ''
+      msg('')
+      panel()
+      list()
+    } catch (err) {
+      msg(plain(err))
+    }
+  }
+  $('bfp').onclick = async () => {
+    if (!$('be').value) return msg('Type your email first.')
+    try {
+      await K.sendPasswordResetEmail(auth, $('be').value)
+    } catch {
+      // the same message either way, so nobody can test which emails have accounts
+    }
+    msg('If that email has an account, a reset link is on its way.')
+  }
+  $('bout').onclick = () => K.signOut(auth)
+  $('bdel').onclick = async () => {
+    if ($('bdel').dataset.sure !== '1') {
+      $('bdel').dataset.sure = '1'
+      $('bdel').textContent = 'Tap again to delete everything'
+      return
+    }
+    msg('Deleting.')
+    try {
+      await K.httpsCallable(fn, 'deleteAccount')()
+      await K.signOut(auth)
+      msg('Your account, name and scores are deleted.')
+    } catch {
+      msg('That did not work. Try again.')
+    }
+    $('bdel').dataset.sure = ''
+    $('bdel').textContent = 'Delete my account'
+    list()
+  }
+  $('lb').onclick = () => {
+    show('board')
+    msg('')
+    panel()
+    list()
+    $('bx').focus()
+  }
+  $('bx').onclick = () => {
+    show('board', false)
+    $('lb').focus()
+  }
+  show('lb')
+
+  // called by the game when tonight's job is finished
+  window.WBOnline = {
+    async finished(run) {
+      const el = $('on')
+      el.hidden = false
+      if (!user)
+        return (el.textContent = 'Sign in from the first screen to put runs on tonight\'s board.')
+      el.textContent = 'Sending your run to be checked.'
+      try {
+        const { data } = await K.httpsCallable(fn, 'submitRun')({ run })
+        el.textContent =
+          data.score >= data.best
+            ? `Checked. ${data.score} is on tonight's board.`
+            : `Checked: ${data.score}. Your best tonight is still ${data.best}.`
+      } catch (err) {
+        el.textContent =
+          err && err.code === 'functions/failed-precondition'
+            ? 'The server could not confirm that run, so it is not on the board.'
+            : 'Your run could not be sent just now.'
+      }
+    },
+  }
+}
+start()
