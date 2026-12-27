@@ -1,9 +1,7 @@
 {
   "functions": {
     "source": "functions",
-    "predeploy": [
-      "mkdir -p functions/game && cp warbunny-game/levels.js warbunny-game/game.js functions/game/"
-    ],
+    "predeploy": ["node scripts/copy-game.js"],
     "ignore": ["node_modules", "test"]
   },
   "firestore": {
