@@ -27,6 +27,10 @@ available as a physical product and as a free browser game.
   2–4 players. Visitors can play for free against an AI opponent directly in
   the browser with no download or account required.
 
+- Privacy: https://playcentralgames.com/privacy
+  What the site keeps about players, what it does not keep, and how to delete
+  an account.
+
 ## Products
 
 - **Bunny Warren** — Physical card game, 2–4 players, suitable for ages 10+.

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-const pages = ['/', '/warbunny', '/game']
+const pages = ['/', '/warbunny', '/game', '/privacy']
 
 for (const route of pages) {
   test.describe(`SEO — ${route}`, () => {
