@@ -110,3 +110,15 @@ test('deleting an account removes the name and every score', async () => {
   assert.strictEqual(out.gone, 1)
   assert.deepStrictEqual([...db.m.keys()], ['nights/2027-01-01/scores/u2'])
 })
+
+test('the server routes load the way Vercel loads them', () => {
+  // Vercel's runtime refuses a require() of an ES module. One library inside the Firebase
+  // admin kit did that until package.json pinned it, and the routes crashed on every call.
+  const { execFileSync } = require('node:child_process')
+  for (const f of ['submit-run', 'delete-account'])
+    execFileSync(process.execPath, [
+      '--no-experimental-require-module',
+      '-e',
+      `require('./api/${f}')`,
+    ])
+})
