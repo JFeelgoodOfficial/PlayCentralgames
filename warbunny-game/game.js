@@ -173,6 +173,8 @@
     carts = [], // covered carts: hiding places that roll
     glare = [], // where a rocket went off: nothing hides near it until it burns out
     aid = null, // the falcon, owl, lynx or pangolin, while its help lasts
+    rec = null, // tonight's job as it is played: every input and the step it came on
+    replaying = false,
     who = 'joey', // who is on the mission: joey, diane or dot
     hint = { s: '', t: 0 },
     cam = 0,
@@ -307,7 +309,8 @@
     walls.some(w => w.up && !w.see && (a - w.x) * (b - w.x) < 0) || roofed(a, b)
   const has = k => k === 'boar' || (home.pals || []).includes(k)
   // upgrades bought with wheat
-  const up = k => (home.up || []).includes(k)
+  // They stay at home on tonight's job, so every player runs it on the same terms
+  const up = k => flow >= 0 && (home.up || []).includes(k)
   // how long an animal's paint lasts
   const fade = () => (up('thin') ? 6 : 8)
   // a short message in place of the level's tip
@@ -363,7 +366,13 @@
 
   // ---------- rules ----------
   const key = { left: 0, right: 0 }
+  // one input of tonight's job, kept with the step it came on
+  const log = k => {
+    if (rec && flow < 0 && mode === 'play' && !replaying && rec.ev.length < 20000)
+      rec.ev.push([rec.n, k])
+  }
   function shoot() {
+    log('S')
     if (mode !== 'play' || !open('shoot') || P.dead || P.ammo < 1 || P.aim > 0.35) return
     P.ammo--
     stats.shots++
@@ -396,6 +405,7 @@
     hud()
   }
   function jump() {
+    log('J')
     if (mode === 'home') return upstairs()
     if (
       !P.dead &&
@@ -409,6 +419,7 @@
     }
   }
   function boar() {
+    log('B')
     if (mode === 'ride' && !P.dead && R.cool <= 0) {
       R.charge = 0.75
       R.cool = 1.25
@@ -755,6 +766,18 @@
       }
       ears(P, dt)
       return
+    }
+    if (rec && flow < 0) {
+      if (!replaying)
+        for (const [k, a, b] of [
+          ['left', 'L', 'l'],
+          ['right', 'R', 'r'],
+        ])
+          if (!!key[k] !== !!rec[k]) {
+            rec[k] = !!key[k]
+            log(rec[k] ? a : b)
+          }
+      rec.n++
     }
     stats.time += dt
     dusty(dt)
@@ -1210,7 +1233,7 @@
       job = flow < 0
     home.wheat += pay
     let came = ''
-    if (!ride) {
+    if (!ride && !replaying) {
       home.ghosts = (home.ghosts || 0) + (ghost ? 1 : 0)
       home.dodges = (home.dodges || 0) + (tally.dodge || 0)
       home.stomps = (home.stomps || 0) + (tally.stomp || 0)
@@ -1252,6 +1275,10 @@
         )
         .join('') +
       `<tr><td>Points</td><td>${pts}</td></tr></table><p>${line}${pts} points buys ${pay} wheat. You have ${home.wheat} to spend on your house${can.length ? ', enough for the ' + can.join(' or the ') : ''}.${came}</p>`
+    $('on').hidden = true
+    // signed in, the run goes to the server, which plays it again before it believes the score
+    if (job && rec && !replaying && window.WBOnline)
+      window.WBOnline.finished({ v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }, pts)
     $('again').textContent = job ? 'Play again' : 'Continue'
     $('house2').textContent = job ? 'Go home' : 'Play it again'
     $('end').hidden = false
@@ -1765,12 +1792,17 @@
     return `${i > CHAPTERS[n - 1].at ? 'Continue' : 'Start'} Chapter ${n}`
   }
   // Tonight's job. With more than one animal at home, the player picks one first.
-  function job(k) {
+  // the night everyone shares turns over at midnight, Greenwich time
+  const tonight = () => new Date().toISOString().slice(0, 10)
+  const NIGHTS = {}
+  function job(k, date) {
     TK = null
     clear()
     size()
     flow = -1
-    load(LEVELS.job)
+    // automated tests keep the first night's layout unless they name a date
+    date = typeof date === 'string' ? date : location.hash === '#test' ? '' : tonight()
+    load(date ? (NIGHTS[date] = NIGHTS[date] || window.nightly(date)) : LEVELS.job)
     if (!k && ((home.pals || []).length || home.diane || home.dot))
       return pick(['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].filter(has), job)
     if (!k) who = 'joey'
@@ -1778,8 +1810,53 @@
     if (AID[pal]) TIPS = [[0, AID[pal].tip]]
     mode = 'play'
     reset(true)
+    rec = { date: date || 'first', n: 0, ev: [], left: false, right: false }
     cam = 0
     pad()
+  }
+  // Play a recorded job again from its inputs and say how it came out. The server runs this too.
+  function replay(r) {
+    const ok =
+      r &&
+      typeof r.date === 'string' &&
+      (r.date === 'first' || /^\d{4}-\d\d-\d\d$/.test(r.date)) &&
+      typeof r.who === 'string' &&
+      Object.prototype.hasOwnProperty.call(WHO, r.who) &&
+      ['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].includes(r.pal) &&
+      Number.isInteger(r.n) &&
+      r.n > 0 &&
+      r.n <= 36000 &&
+      Array.isArray(r.ev) &&
+      r.ev.length <= 20000
+    if (!ok) return { done: false, score: 0, why: 'bad' }
+    const keep = home,
+      was = mute
+    home = { wheat: 0, floors: 1, own: [], pals: [r.pal], diane: 1, dot: 1 }
+    replaying = true
+    mute = true
+    A.setMute(true)
+    who = r.who
+    job(r.pal, r.date === 'first' ? '' : r.date)
+    let e = 0
+    for (let i = 0; i < r.n && mode === 'play'; i++) {
+      for (; e < r.ev.length && r.ev[e][0] <= i; e++) {
+        const k = r.ev[e][1]
+        if (k === 'J') jump()
+        else if (k === 'S') shoot()
+        else if (k === 'B') boar()
+        else if (k === 'L' || k === 'l') key.left = k === 'L' ? 1 : 0
+        else if (k === 'R' || k === 'r') key.right = k === 'R' ? 1 : 0
+      }
+      step(1 / 60)
+    }
+    const out = { done: mode === 'end', score: mode === 'end' ? total() : 0, steps: rec.n }
+    key.left = key.right = 0
+    home = keep
+    replaying = false
+    mute = was
+    A.setMute(was)
+    save()
+    return out
   }
   function menu() {
     const d = chap()
@@ -4588,11 +4665,17 @@
         requestAnimationFrame(loop)
       }
       requestAnimationFrame(loop)
-      if (location.hash === '#test')
+      if (location.hash === '#test' || window.WB_HEADLESS)
         window.__wb = {
+          replay,
+          get rec() {
+            return rec && { v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }
+          },
           step,
           draw,
-          home,
+          get home() {
+            return home
+          },
           goHome,
           go,
           job,

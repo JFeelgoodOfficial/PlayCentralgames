@@ -68,6 +68,10 @@ jobs:
       - name: SEO files check
         run: node scripts/check-seo-files.js
 
+      # The server's score check: it plays a recorded run again with the game's own rules.
+      - name: Server replay tests
+        run: node --test functions/test/replay.test.js
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
 

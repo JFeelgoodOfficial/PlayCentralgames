@@ -827,33 +827,239 @@ test('the owl comes for a thief nobody sees, and the lynx for one who dodges and
   )
 })
 
-test('wheat buys upgrades, and each one changes a mission', async ({ page }) => {
+test("wheat buys upgrades, they change a mission, and tonight's job ignores them", async ({
+  page,
+}) => {
   await open(page)
   const r = await page.evaluate(() => {
     const w = (window as any).__wb
     ;(window as any).__stop = 1
     w.home.wheat = 100
-    w.job('boar')
+    w.go(13)
     const four = w.s.P.ammo
     w.buy('round')
     w.buy('round')
     w.buy('thin')
-    w.job('boar')
+    w.go(13)
     const five = w.s.P.ammo
     w.s.P.x = 400
     w.boar()
     for (let i = 0; i < 40; i++) w.step(1 / 60)
-    return {
-      four,
-      five,
-      wheat: w.home.wheat,
-      up: w.home.up,
-      life: Math.max(...w.s.splats.map((q: any) => q.life)),
-    }
+    const life = Math.max(...w.s.splats.map((q: any) => q.life))
+    w.job('boar')
+    return { four, five, wheat: w.home.wheat, up: w.home.up, life, job: w.s.P.ammo }
   })
   expect(r.four).toBe(4)
   expect(r.five).toBe(5)
   expect(r.wheat).toBe(30)
   expect(r.up).toEqual(['round', 'thin'])
   expect(r.life).toBeLessThan(14)
+  expect(r.job).toBe(4)
+})
+
+// ---------- tonight's job, the recording and the board ----------
+
+test("tonight's job is the same for everyone on a date and different the next night", async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const n = (window as any).nightly
+    const a = JSON.stringify(n('2027-03-04'))
+    const all = []
+    for (let i = 0; i < 60; i++) {
+      const L = n(new Date(Date.UTC(2027, 0, 1) + i * 864e5).toISOString().slice(0, 10))
+      // every guard walks a road that starts after one hiding place and ends past the next
+      const fair = L.guards.every(
+        (g: number[]) =>
+          L.zones.some((z: any[]) => z[1] < g[0] + 60 && z[1] > g[0] - 60) && g[1] - g[0] >= 400
+      )
+      all.push(fair && L.guards.length >= 2 && L.guards.length <= 4 && L.goal.x < L.end)
+    }
+    return {
+      same: a === JSON.stringify(n('2027-03-04')),
+      other: a !== JSON.stringify(n('2027-03-05')),
+      all,
+    }
+  })
+  expect(r.same).toBe(true)
+  expect(r.other).toBe(true)
+  expect(r.all.every(Boolean)).toBe(true)
+})
+
+test('a run played again from its inputs gives the same score, and both routes work on a built night', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const out: any[] = []
+    for (const bot of ['wbGhost', 'wbDare']) {
+      w.job('boar', '2027-03-04')
+      const b = (window as any)[bot](w)
+      const rec = JSON.parse(JSON.stringify(w.rec))
+      const score = w.total()
+      const wheat = w.home.wheat
+      const again = w.replay(rec)
+      // half the inputs: he never arrives
+      const cut = w.replay({ ...rec, n: Math.floor(rec.n / 2) })
+      out.push({
+        done: b.done,
+        hits: b.stats.hits,
+        seen: b.stats.seen,
+        score,
+        again,
+        cut,
+        kept: w.home.wheat === wheat,
+      })
+    }
+    const bad = [
+      null,
+      {},
+      { date: 'x' },
+      { date: '2027-03-04', who: 'joey', pal: 'boar', n: 1e9, ev: [] },
+    ].map((x: any) => w.replay(x).done)
+    return { out, bad }
+  })
+  for (const o of r.out) {
+    expect(o.done).toBe(true)
+    expect(o.again.done).toBe(true)
+    expect(o.again.score).toBe(o.score)
+    expect(o.cut.done).toBe(false)
+    expect(o.kept).toBe(true)
+  }
+  expect(r.out[0].seen).toBe(0)
+  expect(r.out[1].hits).toBe(0)
+  expect(r.bad).toEqual([false, false, false, false])
+})
+
+test('with no Firebase settings there is no board button and nothing is sent', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', q => {
+    if (
+      /gstatic\.com\/firebasejs|googleapis\.com\/(identitytoolkit|google\.firestore)/.test(q.url())
+    )
+      asked.push(q.url())
+  })
+  await page.goto('/warbunny.html')
+  await page.waitForTimeout(1500)
+  await expect(page.locator('#lb')).toBeHidden()
+  expect(asked).toEqual([])
+})
+
+// A stand-in for Firebase, so sign-in and the board can be tested without a network.
+const fakeKit = () => {
+  const w = window as any
+  const S: any = (w.__fake = { user: null, docs: {}, sent: [], made: [], heard: [] })
+  w.WB_TEST_ONLINE = {
+    kit: {
+      initializeApp: () => ({}),
+      getAuth: () => ({}),
+      getFirestore: () => ({}),
+      getFunctions: () => ({}),
+      onAuthStateChanged: (_: any, f: any) => (S.heard.push(f), f(S.user)),
+      createUserWithEmailAndPassword: async (_: any, email: string) => {
+        S.made.push(email)
+        S.user = { uid: 'u1' }
+        S.heard.forEach((f: any) => f(S.user))
+        return { user: S.user }
+      },
+      signInWithEmailAndPassword: async () => {
+        throw { code: 'auth/invalid-credential' }
+      },
+      sendPasswordResetEmail: async () => {},
+      signOut: async () => ((S.user = null), S.heard.forEach((f: any) => f(null))),
+      doc: (_: any, ...p: string[]) => p.join('/'),
+      getDoc: async (p: string) => ({ exists: () => p in S.docs, data: () => S.docs[p] }),
+      setDoc: async (p: string, v: any) => void (S.docs[p] = v),
+      collection: (_: any, ...p: string[]) => p.join('/'),
+      query: (c: string) => c,
+      orderBy: () => 0,
+      limit: () => 0,
+      getDocs: async () => ({
+        docs: [
+          { data: () => ({ uid: 'u9', name: 'Bold Wren 31<b>', score: 2850 }) },
+          { data: () => ({ uid: 'u1', name: 'Me', score: 2300 }) },
+        ],
+      }),
+      httpsCallable: (_: any, name: string) => async (d: any) => {
+        S.sent.push([name, d])
+        return { data: { score: 2300, best: 2300 } }
+      },
+    },
+  }
+}
+
+test('an account asks for an age first, and under 13 is turned away with nothing sent', async ({
+  page,
+}) => {
+  await page.addInitScript(fakeKit)
+  await open(page)
+  await page.click('#lb')
+  await expect(page.locator('#board')).toBeVisible()
+  // the board reads names as text, never as markup
+  await expect(page.locator('#bl li').first()).toHaveText('Bold Wren 31<b> 2850')
+  await page.click('#bsw')
+  await expect(page.locator('#bage')).toBeVisible()
+  await expect(page.locator('#bf')).toBeHidden()
+  await page.selectOption('#bm', '1')
+  await page.selectOption('#by', String(new Date().getFullYear() - 10))
+  await page.click('#bok')
+  await expect(page.locator('#bno')).toBeVisible()
+  await expect(page.locator('#bf')).toBeHidden()
+  // the answer is remembered, so trying again with another year is not offered
+  await page.reload()
+  await page.waitForFunction(() => (window as any).__wb)
+  await page.click('#lb')
+  await page.click('#bsw')
+  await expect(page.locator('#bno')).toBeVisible()
+  await expect(page.locator('#bage')).toBeHidden()
+  expect(await page.evaluate(() => (window as any).__fake.made)).toEqual([])
+})
+
+test('13 and up can make an account, gets a made-up name, and a finished job is sent as inputs only', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  await page.addInitScript(fakeKit)
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  await page.click('#lb')
+  await page.click('#bsw')
+  await page.selectOption('#bm', '1')
+  await page.selectOption('#by', String(new Date().getFullYear() - 20))
+  await page.click('#bok')
+  await expect(page.locator('#bf')).toBeVisible()
+  await page.fill('#be', 'someone@example.com')
+  await page.fill('#bp', 'a long password')
+  await page.click('#bgo')
+  await expect(page.locator('#bname')).toContainText('Signed in as')
+  const made = await page.evaluate(() => (window as any).__fake)
+  expect(made.made).toEqual(['someone@example.com'])
+  expect(made.docs['users/u1'].name).toMatch(/^[A-Z][a-z]{2,9} [A-Z][a-z]{2,9} [0-9]{2}$/)
+  expect(Object.keys(made.docs['users/u1'])).toEqual(['name'])
+  await page.click('#bx')
+  const sent = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.job('boar', '2027-03-04')
+    ;(window as any).wbDare(w)
+    await new Promise(r => setTimeout(r, 50))
+    return (window as any).__fake.sent
+  })
+  expect(sent.length).toBe(1)
+  expect(sent[0][0]).toBe('submitRun')
+  expect(Object.keys(sent[0][1].run).sort()).toEqual(['date', 'ev', 'n', 'pal', 'v', 'who'])
+  await expect(page.locator('#on')).toContainText('Checked. 2300')
+  // a chapter of the story is never sent
+  const story = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(1)
+    ;(window as any).wbDare(w)
+    return (window as any).__fake.sent.length
+  })
+  expect(story).toBe(1)
 })
