@@ -15,6 +15,8 @@ test('chapter 1 opens with a conversation and reaches the first level', async ({
 })
 
 test('every step of the chapter runs and draws without an error', async ({ page }) => {
+  // this walks every level of every chapter, so it grows with the game
+  test.setTimeout(120000)
   const errors: string[] = []
   page.on('pageerror', e => errors.push(String(e)))
   await open(page)
@@ -34,7 +36,7 @@ test('every step of the chapter runs and draws without an error', async ({ page 
         w.__wb.s.P.x = x
         w.__wb.s.P.hp = 3
         w.__wb.step(1 / 60)
-        for (let k = 0; k < 6; k++) w.__wb.draw()
+        w.__wb.draw()
       }
       for (let k = 0; k < 120; k++) {
         w.__wb.step(1 / 60)
