@@ -149,6 +149,20 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## Wardrobe (built)
+
+Nine pieces Joey can wear, in three places: hats, neck and face (`WEAR` in `game.js`). They are bought with coins from the "Wardrobe" button in the house, shown on him in a mirror on the card, and worn in the house, in chapters and on tonight's job. One piece per place. They are saved as `home.wear`: `own`, and `on` by place.
+
+Clothes are drawn only. No rule reads them, so cover, sight, score and the server's replay are the same dressed or not, and a test checks that. They are black and white, because color belongs to the animals. They cost coins only. Selling them for real money is not built: it needs the owner's choice of a payment service and the lawyer's review first.
+
+## Garage, car and the drive (built)
+
+The shop has a "Garage" shelf (`MOTOR`): the garage for 250 coins, then the car for 400. The garage is built on the right side of the house. On a narrow screen the view follows Joey so it comes into sight when he walks right.
+
+With the car, a "Drive" button appears. The drive is its own mode, `drive`: a road along the hills above the sea at sunset. The car rolls by itself; right goes faster, left slower. There is no score, no coins, no guards and no end. "Drive home" goes back to the house. It is drawn in black, white and grey.
+
+`docs/warbunny/ART-LIST.md` lists every piece the house can hold, with sizes, for whoever draws them.
+
 ## Leaderboard (built)
 
 The board card has two boards. "Tonight" is the nightly job, as before. "All time" is each player's best score from every night, added up, with the number of nights beside it. The server keeps the total when it writes a night's score (`api/_lib/submit.js`), so a browser cannot write it. Playing more nights raises a total; replaying one night only counts its best run.

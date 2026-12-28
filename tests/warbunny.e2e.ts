@@ -1537,3 +1537,141 @@ test('after one visit the game opens and plays with no connection', async ({
   expect(errors).toEqual([])
   await context.setOffline(false)
 })
+
+test('the wardrobe sells clothes that change how Joey looks and nothing else', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.wheat = 100
+    w.goHome()
+  })
+  await page.click('#wear')
+  await expect(page.locator('#closet')).toBeVisible()
+  // nine pieces in three places, priced in coins
+  await expect(page.locator('#wlist [data-wear]')).toHaveCount(9)
+  await expect(page.locator('[data-wear=top]')).toHaveText('30 coins')
+  const ink = () =>
+    page.locator('#wsee').evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let dark = 0,
+        color = 0
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 60) dark++
+        if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) color++
+      }
+      return { dark, color }
+    })
+  await page.waitForTimeout(200)
+  const bare = await ink()
+  expect(bare.dark).toBeGreaterThan(2000)
+  // buying puts it on
+  await page.click('[data-wear=top]')
+  await expect(page.locator('[data-wear=top]')).toHaveText('Take off')
+  await expect(page.locator('#wpurse')).toContainText('You have 70 coins.')
+  // too dear for now
+  await expect(page.locator('[data-wear=cape]')).toBeDisabled()
+  await page.evaluate(() => (window as any).__wb.dress('scarf'))
+  await page.waitForTimeout(200)
+  const dressed = await ink()
+  expect(dressed.dark).not.toBe(bare.dark)
+  // color belongs to the animals: clothes are black and white
+  expect(dressed.color).toBe(0)
+  // one piece in each place: a second hat replaces the first, and both stay owned
+  await page.click('[data-wear=cap]')
+  await expect(page.locator('[data-wear=cap]')).toHaveText('Take off')
+  await expect(page.locator('[data-wear=top]')).toHaveText('Wear')
+  await page.click('[data-wear=cap]')
+  await expect(page.locator('[data-wear=cap]')).toHaveText('Wear')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
+  expect(saved.wheat).toBe(100 - 30 - 20 - 15)
+  expect(saved.wear.own.sort()).toEqual(['cap', 'scarf', 'top'])
+  expect(saved.wear.on).toEqual({ hat: '', neck: 'scarf' })
+  await page.click('#wshut')
+  // dressed, he hides, is seen and scores exactly as before
+  const same = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const run = () => {
+      w.go(0)
+      w.endTalk()
+      const out = []
+      for (let i = 0; i < 600; i++) {
+        w.key.right = i > 30 ? 1 : 0
+        w.step(1 / 60)
+        if (i % 60 === 0) out.push([Math.round(w.s.P.x), w.hidden() ? 1 : 0, w.s.P.hp])
+      }
+      w.key.right = 0
+      w.draw()
+      return JSON.stringify(out)
+    }
+    w.dress('top')
+    w.dress('cape')
+    const a = run()
+    w.home.wear = { own: [], on: {} }
+    return a === run()
+  })
+  expect(same).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('a garage and a car can be bought, and the car goes for a drive by the sea', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.wheat = 700
+    w.goHome()
+  })
+  await expect(page.locator('#drive')).toBeHidden()
+  await page.click('#shop')
+  // the car needs somewhere to live
+  await expect(page.locator('[data-buy=car]')).toBeDisabled()
+  await expect(page.locator('[data-buy=car]')).toHaveText('Locked')
+  await page.click('[data-buy=garage]')
+  await expect(page.locator('[data-buy=car]')).toHaveText('400 coins')
+  await page.click('[data-buy=car]')
+  await expect(page.locator('#purse')).toContainText('You have 50 coins.')
+  await page.click('#shut')
+  await page.waitForTimeout(300)
+  await expect(page.locator('#drive')).toBeVisible()
+  await page.click('#drive')
+  const w = () =>
+    page.evaluate(() => {
+      const b = (window as any).__wb
+      return { mode: b.s.mode, x: b.dr && b.dr.x, v: b.dr && b.dr.v }
+    })
+  expect((await w()).mode).toBe('drive')
+  await expect(page.locator('#park')).toBeVisible()
+  await expect(page.locator('#bar')).toBeHidden()
+  await expect(page.locator('#jump')).toBeHidden()
+  // it rolls along by itself, and faster when asked
+  await page.waitForTimeout(700)
+  const slow = await w()
+  expect(slow.x).toBeGreaterThan(10)
+  await page.keyboard.down('ArrowRight')
+  await page.waitForTimeout(2500)
+  const fast = await w()
+  await page.keyboard.up('ArrowRight')
+  expect(fast.v).toBeGreaterThan(slow.v + 40)
+  // the evening is in black, white and grey: color still belongs to the animals
+  const color = await page.locator('#c').evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 40)
+      if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) n++
+    return n
+  })
+  expect(color).toBe(0)
+  // nothing is won or lost on a drive
+  await page.click('#park')
+  expect((await w()).mode).toBe('home')
+  await expect(page.locator('#park')).toBeHidden()
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
+  expect(saved.wheat).toBe(50)
+  expect(saved.own).toEqual(expect.arrayContaining(['garage', 'car']))
+  expect(errors).toEqual([])
+})
