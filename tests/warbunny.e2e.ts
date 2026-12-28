@@ -122,17 +122,17 @@ test('coins buy something for the house and are remembered', async ({ page }) =>
   await expect(page.locator('#purse')).toHaveText(
     'You have 10 coins. Every 50 points on a job earns 1.'
   )
-  await expect(page.locator('[data-buy=rug]')).toHaveText('3 coins')
+  await expect(page.locator('[data-buy=lamp]')).toHaveText('6 coins')
   await expect(page.locator('#score svg')).toHaveAttribute('aria-label', 'Coins')
   expect(await page.locator('#shop-list, #board, #purse, #score').allInnerTexts()).not.toContain(
     'wheat'
   )
-  await page.click('[data-buy=rug]')
-  await expect(page.locator('#purse')).toContainText('You have 7 coins.')
+  await page.click('[data-buy=lamp]')
+  await expect(page.locator('#purse')).toContainText('You have 4 coins.')
   // a save made before the rename still holds its money under the old name
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
-  expect(saved.wheat).toBe(7)
-  expect(saved.own).toContain('rug')
+  expect(saved.wheat).toBe(4)
+  expect(saved.own).toContain('lamp')
 })
 
 test('conversations show one line at a time, with a speaker, Back and a goal', async ({ page }) => {
@@ -346,8 +346,9 @@ test('a save from before Chapter 2 existed continues at Chapter 2', async ({ pag
   await expect(page.locator('#go')).toHaveText('Start Chapter 2')
   await expect(page.locator('#chs button')).toHaveCount(1)
   const home = await page.evaluate(() => (window as any).__wb.home)
-  expect(home.wheat).toBe(12)
-  expect(home.own).toEqual(['rug'])
+  // the rug was drawn in code and is gone: its 3 coins come back
+  expect(home.wheat).toBe(15)
+  expect(home.own).toEqual([])
 })
 
 test("with the crow at home, tonight's job asks which animal to bring", async ({ page }) => {
@@ -973,8 +974,8 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
     w.buy('floor')
     w.buy('floor')
     w.buy('floor') // there is no eighth room
-    for (const k of ['bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward']) w.buy(k)
-    for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
+    for (const k of ['gatling', 'sofa', 'cage']) w.buy(k)
+    for (const k of ['stripe', 'check', 'drape', 'drape']) w.buy(k)
     document.getElementById('shop')!.click()
     const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
     for (let f = 0; f < 7; f++) {
@@ -995,13 +996,14 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
     }
   })
   // pieces drawn in code before the owner's pictures came are swapped for the pictures
-  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub', 'petbed', 'canopy', 'kitchen'] })
+  expect(r.start).toEqual({ floors: 4, own: ['petbed', 'canopy', 'kitchen'] })
   expect(r.early).toBe(false)
   expect(r.kitchen).toBe(true)
   expect(r.floors).toBe(7)
-  expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
+  expect(r.own).toEqual(expect.arrayContaining(['gatling', 'sofa', 'stripe', 'check', 'drape']))
   expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
-  expect(r.wheat).toBe(2000 - 220 - 300 - 400 - 165 - 60)
+  // the rug and the bathtub were drawn in code: their 19 coins come back
+  expect(r.wheat).toBe(2000 + 19 - 220 - 300 - 400 - 305 - 60)
   for (const k of [
     'Hall',
     'Washroom',

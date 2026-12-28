@@ -4284,24 +4284,7 @@
   const usable = id => id !== 'long' || ['falcon', 'pangolin', 'owl', 'lynx'].some(has)
   const SHOP = [
     // id, name, note, price, floor it stands on
-    ['rug', 'Rag rug', '', 3, 0],
-    ['bunt', 'Bunting', 'Hangs from the ceiling', 4, 0],
     ['lamp', 'Standing lamp', '', 6, 0],
-    ['paint', 'Portrait of the countess', 'Look at it closely', 10, 0],
-    ['vane', 'Weathervane', 'For the roof. It turns with the wind', 8, 0],
-    ['clock', 'Tall clock', 'It keeps time', 12, 0],
-    ['tub', 'Bathtub', 'Saved for the octopus', 16, 1],
-    ['books', 'Bookcase', '', 18, 1],
-    ['scope', 'Telescope', 'For watching the estate', 24, 2],
-    ['coat', 'Coat stand', 'His scarf hangs here', 7, 0],
-    ['mirror', 'Wash stand', 'A mirror and a basin', 14, 1],
-    ['fern', 'Potted fern', '', 9, 1],
-    ['ward', 'Wardrobe', 'Full of black coats', 20, 2],
-    ['trunk', 'Old trunk', 'Nobody has the key', 15, 3],
-    ['hammock', 'Hammock', 'Strung between the beams', 18, 3],
-    ['bench', 'Mask bench', 'Diane works here', 32, 5],
-    ['form', 'Dress form', '', 22, 5],
-    ['masks', 'Wall of masks', 'Every face at the ball', 28, 5],
     // the owner's drawn pieces. They are pictures, and they are allowed red
     ['petbed', 'Velvet pet bed', 'The boar naps here now', 45, 0],
     ['canopy', 'Canopy bed', 'Red curtains, tied back', 120, 2],
@@ -4319,8 +4302,6 @@
     ['', 280, -196],
     ['', 395, -3],
     ['lamp', 31, -162],
-    ['clock', 186, -180],
-    ['paint', 99, -207],
     ['petbed', 94, -92],
   ]
   let home = { wheat: 0, floors: 1, own: [] },
@@ -4341,6 +4322,28 @@
         pots: 'kitchen',
       }
       home.own = [...new Set(home.own.map(k => NOW[k] || k))]
+      // pieces taken out of the shop to wait for the owner's art. Their price goes back in the purse
+      const GONE = {
+        rug: 3,
+        bunt: 4,
+        paint: 10,
+        vane: 8,
+        clock: 12,
+        tub: 16,
+        books: 18,
+        scope: 24,
+        coat: 7,
+        mirror: 14,
+        fern: 9,
+        ward: 20,
+        trunk: 15,
+        hammock: 18,
+        bench: 32,
+        form: 22,
+        masks: 28,
+      }
+      for (const k of home.own) home.wheat += GONE[k] || 0
+      home.own = home.own.filter(k => !GONE[k])
       if (home.done && !home.chap) {
         home.chap = 1
         home.ch = CHAPTERS[1] ? CHAPTERS[1].at : FLOW.length
@@ -4569,6 +4572,7 @@
         f > n
           ? ''
           : head(room, f === n ? 'Not built yet' : '') +
+            (SHOP.some(i => i[4] === f) ? '' : head('', 'Nothing to buy for this room yet')) +
             SHOP.filter(i => i[4] === f)
               .map(([id, a, b, c]) =>
                 row(
@@ -4636,279 +4640,7 @@
     lowtable: () => pic('lowtable', 98, 106),
     cage: () => pic('cage', 388, 46),
     lamp: () => pic('lamp2', 6, 46),
-    rug() {
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(300, -3, 92, 8, 0, 0, 7)
-      g.fill()
-      g.stroke()
-      for (const q of [70, 46, 22]) {
-        g.beginPath()
-        g.ellipse(300, -3, q, q * 0.08, 0, 0, 7)
-        g.stroke()
-      }
-    },
-    bunt() {
-      g.lineWidth = 2
-      g.beginPath()
-      g.moveTo(4, -238)
-      g.quadraticCurveTo(220, -196, 436, -238)
-      g.stroke()
-      for (let i = 1; i < 13; i++) {
-        const u = i / 13,
-          x = 4 + 432 * u,
-          y = -238 + 4 * 21 * u * (1 - u)
-        g.fillStyle = i % 2 ? '#000' : '#fff'
-        g.beginPath()
-        g.moveTo(x - 11, y)
-        g.lineTo(x + 11, y)
-        g.lineTo(x + Math.sin(t * 1.6 + i) * 2, y + 24)
-        g.closePath()
-        g.fill()
-        g.stroke()
-      }
-    },
     vane() {},
-    paint() {
-      box(66, -205, 66, 80)
-      g.lineWidth = 2
-      box(73, -198, 52, 66, '#fff')
-      g.save()
-      g.beginPath()
-      g.rect(73, -198, 52, 66)
-      g.clip()
-      g.globalAlpha = 0.28
-      g.drawImage(IMG.fox, 74, -186, 56, 60)
-      g.globalAlpha = 1
-      g.drawImage(IMG.lady, 68, -190, 66, 94)
-      g.restore()
-    },
-    clock() {
-      box(166, -158, 40, 158)
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.moveTo(160, -158)
-      g.lineTo(186, -178)
-      g.lineTo(212, -158)
-      g.fill()
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.arc(186, -134, 14, 0, 7)
-      g.fill()
-      g.stroke()
-      const d = new Date(),
-        m = (d.getMinutes() / 60) * 6.283,
-        h = (((d.getHours() % 12) + d.getMinutes() / 60) / 12) * 6.283
-      for (const [a, l] of [
-        [m, 11],
-        [h, 7],
-      ]) {
-        g.beginPath()
-        g.moveTo(186, -134)
-        g.lineTo(186 + Math.sin(a) * l, -134 - Math.cos(a) * l)
-        g.stroke()
-      }
-      const w = calm ? 0 : Math.sin(t * 3.14) * 0.28
-      g.lineWidth = 2
-      g.strokeRect(173, -108, 26, 84)
-      g.beginPath()
-      g.moveTo(186, -106)
-      g.lineTo(186 + Math.sin(w) * 56, -106 + Math.cos(w) * 56)
-      g.stroke()
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.arc(186 + Math.sin(w) * 56, -106 + Math.cos(w) * 56, 6, 0, 7)
-      g.fill()
-    },
-    tub() {
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.moveTo(22, -52)
-      g.lineTo(140, -52)
-      g.quadraticCurveTo(138, -10, 112, -9)
-      g.lineTo(50, -9)
-      g.quadraticCurveTo(24, -10, 22, -52)
-      g.fill()
-      g.stroke()
-      g.fillStyle = '#000'
-      g.fillRect(14, -57, 134, 7)
-      g.fillRect(48, -9, 8, 9)
-      g.fillRect(106, -9, 8, 9)
-      g.lineWidth = 5
-      g.beginPath()
-      g.moveTo(30, -56)
-      g.lineTo(30, -86)
-      g.quadraticCurveTo(40, -98, 52, -84)
-      g.stroke()
-    },
-    books() {
-      box(158, -168, 58, 168)
-      for (let r = 0; r < 4; r++) {
-        g.fillStyle = '#000'
-        g.fillRect(158, -130 + r * 42, 58, 4)
-        for (let i = 0; i < 7; i++) {
-          const h = 20 + rnd(r * 9 + i) * 13
-          g.lineWidth = 1.5
-          box(162 + i * 7.2, -130 + r * 42 - h, 6.5, h, rnd(r * 5 + i * 3) > 0.45 ? '#000' : '#fff')
-        }
-      }
-    },
-    coat() {
-      g.lineWidth = 4
-      g.beginPath()
-      g.moveTo(416, 0)
-      g.lineTo(416, -150)
-      g.moveTo(402, 0)
-      g.lineTo(430, 0)
-      g.moveTo(404, -138)
-      g.quadraticCurveTo(416, -150, 428, -138)
-      g.stroke()
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.moveTo(404, -138)
-      g.lineTo(410, -138)
-      g.lineTo(412, -70)
-      g.lineTo(400, -62)
-      g.fill()
-    },
-    mirror() {
-      box(20, -52, 46, 52)
-      g.fillStyle = '#000'
-      g.fillRect(16, -58, 54, 7)
-      g.beginPath()
-      g.ellipse(43, -64, 16, 6, 0, 0, 7)
-      g.fillStyle = '#fff'
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      g.ellipse(43, -116, 17, 24, 0, 0, 7)
-      g.fillStyle = '#cfcfcf'
-      g.fill()
-      g.stroke()
-    },
-    fern() {
-      box(402, -26, 28, 26, '#000')
-      g.lineWidth = 3
-      for (let i = 0; i < 7; i++) {
-        const a = -2.5 + i * 0.32
-        g.beginPath()
-        g.moveTo(416, -26)
-        g.quadraticCurveTo(
-          416 + Math.cos(a) * 20,
-          -70,
-          416 + Math.cos(a) * 34,
-          -62 + Math.sin(a) * 30
-        )
-        g.stroke()
-      }
-    },
-    ward() {
-      box(396, -176, 40, 176)
-      g.fillStyle = '#000'
-      g.fillRect(392, -182, 48, 8)
-      g.fillRect(415, -170, 3, 160)
-      g.fillRect(409, -92, 4, 12)
-      g.fillRect(420, -92, 4, 12)
-    },
-    trunk() {
-      box(22, -40, 78, 40)
-      g.fillStyle = '#000'
-      g.fillRect(22, -30, 78, 5)
-      g.fillRect(36, -40, 6, 40)
-      g.fillRect(80, -40, 6, 40)
-      g.fillRect(56, -32, 10, 12)
-    },
-    hammock() {
-      g.lineWidth = 3
-      g.beginPath()
-      g.moveTo(108, -150)
-      g.quadraticCurveTo(162, -40, 216, -150)
-      g.lineTo(216, -150)
-      g.quadraticCurveTo(162, -78, 108, -150)
-      g.fillStyle = '#fff'
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      for (let i = 1; i < 6; i++) {
-        g.moveTo(108 + i * 18, -150 + Math.sin((i / 6) * 3.14) * 36)
-        g.lineTo(108 + i * 18, -150 + Math.sin((i / 6) * 3.14) * 55)
-      }
-      g.lineWidth = 1.5
-      g.stroke()
-    },
-    bench() {
-      g.fillStyle = '#000'
-      g.fillRect(150, -60, 76, 7)
-      g.fillRect(156, -54, 6, 54)
-      g.fillRect(214, -54, 6, 54)
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(176, -68, 14, 8, 0, 0, 7)
-      g.fill()
-      g.stroke()
-      g.fillStyle = '#000'
-      g.fillRect(170, -70, 5, 3)
-      g.fillRect(178, -70, 5, 3)
-      box(200, -78, 10, 18)
-    },
-    form() {
-      g.lineWidth = 4
-      g.beginPath()
-      g.moveTo(40, 0)
-      g.lineTo(40, -62)
-      g.moveTo(26, 0)
-      g.lineTo(54, 0)
-      g.stroke()
-      g.lineWidth = 3
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.moveTo(28, -62)
-      g.quadraticCurveTo(22, -92, 30, -112)
-      g.lineTo(50, -112)
-      g.quadraticCurveTo(58, -92, 52, -62)
-      g.closePath()
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      g.arc(40, -118, 5, 0, 7)
-      g.fillStyle = '#000'
-      g.fill()
-    },
-    masks() {
-      for (let i = 0; i < 6; i++) {
-        const x = 160 + (i % 3) * 26,
-          y = -200 + Math.floor(i / 3) * 34
-        g.lineWidth = 2.5
-        g.beginPath()
-        g.ellipse(x, y, 10, 12, 0, 0, 7)
-        g.fillStyle = i % 2 ? '#000' : '#fff'
-        g.fill()
-        g.stroke()
-        g.fillStyle = i % 2 ? '#fff' : '#000'
-        g.fillRect(x - 6, y - 3, 4, 3)
-        g.fillRect(x + 2, y - 3, 4, 3)
-      }
-    },
-    scope() {
-      g.lineWidth = 4
-      g.beginPath()
-      g.moveTo(206, -68)
-      g.lineTo(188, 0)
-      g.moveTo(206, -68)
-      g.lineTo(224, 0)
-      g.moveTo(206, -68)
-      g.lineTo(206, 0)
-      g.stroke()
-      g.save()
-      g.translate(206, -72)
-      g.rotate(-0.5)
-      g.lineWidth = 3
-      box(-32, -7, 44, 14)
-      box(12, -10, 30, 20, '#000')
-      g.restore()
-    },
   }
   function homeDraw() {
     const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2))
@@ -5044,29 +4776,6 @@
     g.lineTo(ROOM / 2, -104)
     g.lineTo(ROOM + 44, 4)
     g.fill()
-    if (home.own.includes('vane')) {
-      g.save()
-      g.translate(ROOM / 2, -100)
-      g.fillRect(-2, -58, 4, 58)
-      g.scale(Math.cos(calm ? 0 : t * 0.35), 1)
-      g.fillRect(-34, -44, 68, 4)
-      g.beginPath()
-      g.moveTo(34, -52)
-      g.lineTo(50, -42)
-      g.lineTo(34, -32)
-      g.fill()
-      g.beginPath()
-      g.ellipse(-2, -64, 17, 10, 0, 0, 7)
-      g.fill()
-      g.beginPath()
-      g.arc(14, -74, 8, 0, 7)
-      g.fill()
-      g.beginPath()
-      g.ellipse(9, -92, 3.5, 13, -0.2, 0, 7)
-      g.ellipse(17, -92, 3.5, 13, 0.15, 0, 7)
-      g.fill()
-      g.restore()
-    }
     if (!calm)
       for (let i = 0; i < 4; i++) {
         const u = (t * 0.22 + i / 4) % 1
