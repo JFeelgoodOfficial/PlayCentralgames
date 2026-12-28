@@ -12,7 +12,7 @@ Three rules run through everything:
 - **White exposes you.** Guards see you in the open, and every shot you fire lights you up.
 - **Color is power, and it costs you.** Only the animals have color. Using one solves a problem and splashes paint you can’t hide against until it fades.
 
-A session has two halves. A mission takes 3 to 6 minutes and earns wheat. The house is where you spend it, choose your animals and pick the next job.
+A session has two halves. A mission takes 3 to 6 minutes and earns coins. The lovers pay Joey for each job; wheat is what the houses fight over, not the money. The house is where you spend it, choose your animals and pick the next job.
 
 ## Story and characters
 
@@ -113,14 +113,14 @@ Untouchable means at least two bullets jumped from every guard without being hit
 
 ## The house and upgrades
 
-The house is a cutaway tower the player walks around in, bought floor by floor with wheat. Every 50 points in a mission earns 1 wheat.
+The house is a cutaway tower the player walks around in, bought floor by floor with coins. Every 50 points in a mission earns 1 coin.
 
 - **Floors:** start with one room, the Hall. Each new floor is a named room (Washroom, Bedroom, Attic, Kitchen, Workshop), costs more than the last and makes the tower taller for good.
 - **Furniture:** black and white only, so the animals stay the only color. It never affects missions. Each room has its own pieces. Wallpaper, floors and curtains are bought once for the whole house.
 - **Animals:** each rescued animal moves in, wanders between floors and has a habit. The octopus takes the bathtub, the owl claims the attic, and the crow moves your things.
-- **Daily visit:** animals leave small gifts of wheat or furniture. Missing a day costs nothing.
+- **Daily visit:** animals leave small gifts of coins or furniture. Missing a day costs nothing.
 
-Wheat also pays for upgrades:
+Coins also pay for upgrades:
 
 | Upgrade | Examples |
 | --- | --- |
@@ -128,7 +128,7 @@ Wheat also pays for upgrades:
 | Weapons | Quieter shot, one extra bullet, a smaller flash |
 | Masks | Hide while walking slowly, see a guard’s sight lines sooner |
 
-Missions and the house share one supply of wheat, so players choose between a taller tower and a stronger rabbit.
+Missions and the house share one supply of coins, so players choose between a taller tower and a stronger rabbit.
 
 ## Social, events and seasons
 
@@ -155,9 +155,9 @@ The game launches free with nothing for sale. The shop opens once players keep c
 | Furniture and wallpaper | Animals and their upgrades |
 | Outfits that change shape, not color | House floors |
 | Season pass with cosmetic rewards | Chapters, bullets and weapon upgrades |
-| Optional ads for a little extra wheat | Random boxes of any kind |
+| Optional ads for a few extra coins | Random boxes of any kind |
 
-Random rewards stay in the game only as finds during missions. The odds appear next to each one, and a duplicate turns into wheat.
+Random rewards stay in the game only as finds during missions. The odds appear next to each one, and a duplicate turns into coins.
 
 Three items from the original feature list are cut: energy timers, paid random pulls and a player marketplace. Players as young as 13 will be here, and paid chance plus trading works too much like gambling.
 

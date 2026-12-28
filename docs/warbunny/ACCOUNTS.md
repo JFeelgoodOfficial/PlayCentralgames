@@ -10,7 +10,7 @@ The game contacts Firebase only when a player opens the board, or when that brow
 - While a player runs tonight's job, the game keeps every input and the step it came on.
 - A signed-in player's inputs go to this site's own server route, `/api/submit-run`, which Vercel runs. It plays them again with the game's own files and writes the score that comes out. The browser never sends a score.
 - The board shows the top 20 for the night. Anyone can read it. Nobody can write to it from a browser.
-- Upgrades bought with wheat do not count on tonight's job. Everyone runs it with the same kit.
+- Upgrades bought with coins do not count on tonight's job. Everyone runs it with the same kit.
 
 ## Where each part runs
 

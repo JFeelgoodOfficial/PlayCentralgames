@@ -110,7 +110,7 @@ test('every step of the chapter runs and draws without an error', async ({ page 
   expect(errors).toEqual([])
 })
 
-test('wheat buys something for the house and is remembered', async ({ page }) => {
+test('coins buy something for the house and are remembered', async ({ page }) => {
   await open(page)
   await page.evaluate(() => {
     const w = (window as any).__wb
@@ -118,7 +118,18 @@ test('wheat buys something for the house and is remembered', async ({ page }) =>
     w.goHome()
   })
   await page.click('#shop')
+  // the money is coins on screen: wheat is what the job is about, not what Joey is paid in
+  await expect(page.locator('#purse')).toHaveText(
+    'You have 10 coins. Every 50 points on a job earns 1.'
+  )
+  await expect(page.locator('[data-buy=rug]')).toHaveText('3 coins')
+  await expect(page.locator('#score svg')).toHaveAttribute('aria-label', 'Coins')
+  expect(await page.locator('#shop-list, #board, #purse, #score').allInnerTexts()).not.toContain(
+    'wheat'
+  )
   await page.click('[data-buy=rug]')
+  await expect(page.locator('#purse')).toContainText('You have 7 coins.')
+  // a save made before the rename still holds its money under the old name
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
   expect(saved.wheat).toBe(7)
   expect(saved.own).toContain('rug')
@@ -128,14 +139,20 @@ test('conversations show one line at a time, with a speaker, Back and a goal', a
   await open(page)
   await page.click('#go')
   await page.click('#skip')
-  await expect(page.locator('#count')).toHaveText('1 of 13')
+  await expect(page.locator('#count')).toHaveText('1 of 14')
   await expect(page.locator('#back')).toBeDisabled()
   await page.click('#next')
   await expect(page.locator('#who')).toHaveText('Florian')
   await expect(page.locator('#face')).toBeVisible()
   await page.click('#back')
-  await expect(page.locator('#count')).toHaveText('1 of 13')
-  for (let i = 0; i < 12; i++) await page.click('#next')
+  await expect(page.locator('#count')).toHaveText('1 of 14')
+  // one of the lines says what Joey is paid in
+  for (let i = 0; i < 12; i++) {
+    await page.click('#next')
+    if (i === 9)
+      await expect(page.locator('#say')).toHaveText('We pay in coin. A cleaner job pays more.')
+  }
+  await page.click('#next')
   await expect(page.locator('#who')).toHaveText('Your goal')
   await expect(page.locator('#say')).toHaveClass('goal')
   await page.click('#next')
@@ -832,7 +849,7 @@ test('the owl comes for a thief nobody sees, and the lynx for one who dodges and
   )
 })
 
-test("wheat buys upgrades, they change a mission, and tonight's job ignores them", async ({
+test("coins buy upgrades, they change a mission, and tonight's job ignores them", async ({
   page,
 }) => {
   await open(page)

@@ -745,6 +745,7 @@ window.TALKS = {
     ['Florian', 'We need one bundle. It is enough seed for both sides.'],
     ['Joey', 'You could hire a hundred thieves.'],
     ['Maren', 'None of them grew up in her kitchen. You did.'],
+    ['Florian', 'We pay in coin. A cleaner job pays more.'],
     ['Joey', 'Twelve years. The house still looks like it is waiting up for me.'],
     ['Joey', 'One bundle of wheat. In and out.'],
     ['>', 'Cross the field to the kitchen gate. Hide in the black shapes.'],

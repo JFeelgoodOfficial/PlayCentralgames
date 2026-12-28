@@ -308,7 +308,12 @@
   const blocked = (a, b) =>
     walls.some(w => w.up && !w.see && (a - w.x) * (b - w.x) < 0) || roofed(a, b)
   const has = k => k === 'boar' || (home.pals || []).includes(k)
-  // upgrades bought with wheat
+  // The lovers pay Joey in coin. Saves made before the money was renamed call it wheat,
+  // so the saved field keeps that name.
+  const coins = n => `${n} ${n === 1 ? 'coin' : 'coins'}`
+  const COIN =
+    '<svg viewBox="0 0 30 30" role="img" aria-label="Coins"><circle cx="15" cy="15" r="13" fill="#fff" stroke="#000" stroke-width="3"/><circle cx="15" cy="15" r="7.5" fill="none" stroke="#000" stroke-width="2"/></svg>'
+  // upgrades bought with coins
   // They stay at home on tonight's job, so every player runs it on the same terms
   const owns = k => (home.up || []).includes(k)
   const up = k => flow >= 0 && owns(k)
@@ -1282,7 +1287,7 @@
             `<tr><td>${NAME[k]}${tally[k] > 1 ? ' x ' + tally[k] : ''}</td><td>${PTS[k] * tally[k]}</td></tr>`
         )
         .join('') +
-      `<tr><td>Points</td><td>${pts}</td></tr></table><p>${line}${pts} points buys ${pay} wheat. You have ${home.wheat} to spend on your house${can.length ? ', enough for the ' + can.join(' or the ') : ''}.${came}</p>`
+      `<tr><td>Points</td><td>${pts}</td></tr></table><p>${line}${pts} points earns ${coins(pay)}. You have ${home.wheat} to spend on your house${can.length ? ', enough for the ' + can.join(' or the ') : ''}.${came}</p>`
     $('on').hidden = true
     // signed in, the run goes to the server, which plays it again before it believes the score
     if (job && rec && !replaying && window.WBOnline)
@@ -1789,7 +1794,7 @@
     save()
     flow = -1
     goHome()
-    $('tip').textContent = `${home.boar} is home. Spend your wheat in the shop.`
+    $('tip').textContent = `${home.boar} is home. Spend your coins in the shop.`
     shelf()
     $('store').hidden = false
   }
@@ -4360,7 +4365,7 @@
     purse()
   }
   function purse() {
-    $('score').innerHTML = `<img src="${IMGDIR}wheat.png" alt="Wheat">${home.wheat}`
+    $('score').innerHTML = COIN + home.wheat
     $('tip').textContent =
       home.floors < 2
         ? home.done
@@ -4524,8 +4529,8 @@
   function shelf() {
     const n = home.floors,
       row = (id, name, note, cost, state) =>
-        `<div><span><b>${name}</b><small>${note}</small></span><button data-buy="${id}" ${state || home.wheat < cost ? 'disabled' : ''}>${state || cost + ' wheat'}</button></div>`
-    $('purse').textContent = `You have ${home.wheat} wheat. Every 50 points on a job earns 1.`
+        `<div><span><b>${name}</b><small>${note}</small></span><button data-buy="${id}" ${state || home.wheat < cost ? 'disabled' : ''}>${state || coins(cost)}</button></div>`
+    $('purse').textContent = `You have ${coins(home.wheat)}. Every 50 points on a job earns 1.`
     const head = (k, note = '') => `<div><span><b>${k}</b><small>${note}</small></span></div>`
     $('list').innerHTML =
       (n < FLOOR.length
