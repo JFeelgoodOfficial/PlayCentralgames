@@ -2,7 +2,7 @@
 // It touches nothing but War Bunny's own files and the two fonts. Accounts, the board
 // and the rest of the site always go to the network.
 // Change this name to make every device fetch the pictures again
-const CACHE = 'warbunny-v2'
+const CACHE = 'warbunny-v3'
 const SHELL = [
   '/warbunny',
   '/manifest.webmanifest',
@@ -15,7 +15,7 @@ const SHELL = [
 ]
 // every picture the game draws. tests/warbunny.e2e.ts fails if one is missing from this list
 const ART =
-  'armchair bear beari beetle beetlei bl1 bl2 bl3 bl4 boar brl1 brl2 brl3 brl4 cage canopy car carwheel crow crowhead crowi crowwing deer deeri diane dl1 dl2 dl3 dl4 dottop dtop ear1 ear2 falcon falconi fox foxc gatling gears ghead gtorso gun head hob kitchen lady lamp2 lovers lowtable lynx lynxi octopus octopusi owl owli pangolin pangolini petbed ram rami rifle rl1 rl2 rl3 rl4 sofa torso wheat wl1 wl2 wl3 wl4 wolf wolfi'
+  'armchair bear beari beetle beetlei bl1 bl2 bl3 bl4 boar brl1 brl2 brl3 brl4 cage canopy car carwheel chand counter crow crowhead crowi crowwing cupboards deer deeri diane dl1 dl2 dl3 dl4 dottop dtop ear1 ear2 falcon falconi fire fountain fourpost fox foxc gatling gbench gears ghead gram gtorso gun hatbox head hob horse lady lamp2 lovers lowtable lynx lynxi nightstand octopus octopusi owl owli pangolin pangolini pantry petbed ram rami rifle rl1 rl2 rl3 rl4 screen sewing sofa stool torso towels vanity wheat wl1 wl2 wl3 wl4 wolf wolfi'
 for (const n of ART.split(' ')) SHELL.push(`/images/warbunny/${n}.png`)
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com']
 const mine = p =>

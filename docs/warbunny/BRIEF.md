@@ -149,6 +149,10 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## More of the owner's furniture, and a garden (built)
+
+Seventeen more of the owner's pictures are in the shop: fireplace (Hall); dressing table and towel rail (Washroom); four-poster bed and bedside table (Bedroom; the four-poster is drawn in place of the canopy bed when both are owned); gramophone and folding screen (Attic); pantry and bar stools (Kitchen); sewing machine, hat boxes and rocking horse (Workshop); chandelier (Lounge, hung from the ceiling with `pic()`'s `top`); and a garden bench and fountain on the grass left of the house (`GARDEN`). The fitted kitchen is now two pictures, counter and cupboards, and the marble table has the newer picture with glasses. With a garden piece owned, the view on a narrow screen pans left as Joey nears the left wall.
+
 ## First screen (built)
 
 Under the Play button the first screen has Create account, Sign in, Leaderboard, Settings and Install app. Create account and Sign in open the board card on the right form; signed in, they become one My account button. Settings holds music, sound and text size. Install app uses the browser's install prompt where there is one (Chrome, Edge) and otherwise says how to add the game by hand; it is hidden when the game is already running as an app.

@@ -4263,6 +4263,11 @@
     ['drape', 'Curtains', 'At every window', 15],
   ]
   // the garage goes on the side of the house, and the car needs somewhere to live
+  // outside, on the grass to the left of the house: id, name, note, price, x, width
+  const GARDEN = [
+    ['gbench', 'Garden bench', 'Iron, with a red seat', 75, -216, 98],
+    ['fountain', 'Fountain', 'It runs day and night', 180, -112, 92],
+  ]
   const MOTOR = [
     ['garage', 'Garage', 'Built on the side of the house', 250],
     ['car', 'Long black car', 'For a slow drive by the sea', 400],
@@ -4288,12 +4293,25 @@
     // the owner's drawn pieces. They are pictures, and they are allowed red
     ['petbed', 'Velvet pet bed', 'The boar naps here now', 45, 0],
     ['canopy', 'Canopy bed', 'Red curtains, tied back', 120, 2],
-    ['kitchen', 'Fitted kitchen', 'Cupboards, a counter and two stools', 160, 4],
+    ['pantry', 'Pantry', 'Full to the top shelf', 90, 4],
+    ['kitchen', 'Fitted kitchen', 'Cupboards and a counter', 160, 4],
+    ['stool', 'Bar stools', 'Two, with ears', 40, 4],
+    ['sewing', 'Sewing machine', 'Diane works here', 80, 5],
+    ['hatbox', 'Hat boxes', '', 35, 5],
+    ['horse', 'Rocking horse', '', 65, 5],
     ['gatling', 'Gatling gun', 'For show. It is not loaded', 140, 5],
     ['sofa', 'Buttoned sofa', 'Ears at both ends', 110, 6],
     ['armchair', 'Wing armchair', '', 70, 6],
     ['lowtable', 'Marble table', 'With a decanter', 60, 6],
     ['cage', 'Birdcage', 'Empty. The crow will not go near it', 55, 6],
+    ['fire', 'Fireplace', 'Always lit', 150, 0],
+    ['vanity', 'Dressing table', 'Three mirrors and a stool', 95, 1],
+    ['towels', 'Towel rail', '', 40, 1],
+    ['fourpost', 'Four-poster bed', 'It takes the place of the canopy bed', 200, 2],
+    ['nightstand', 'Bedside table', 'A lamp, a clock and two books', 50, 2],
+    ['gram', 'Gramophone', '', 90, 3],
+    ['screen', 'Folding screen', '', 85, 3],
+    ['chand', 'Chandelier', 'Twelve red candles', 130, 6],
   ]
   const fresh = {}
   const nudge = {} // how far the crow has pushed each thing: {id: [now, wanted]}
@@ -4526,7 +4544,8 @@
       shelf()
       return snd('score')
     }
-    const d = DECOR.find(i => i[0] === id) || MOTOR.find(i => i[0] === id)
+    const d =
+      DECOR.find(i => i[0] === id) || MOTOR.find(i => i[0] === id) || GARDEN.find(i => i[0] === id)
     if (d) {
       if (home.own.includes(id) || home.wheat < d[3]) return
       if (id === 'car' && !garage()) return
@@ -4589,6 +4608,10 @@
       DECOR.map(([id, a, b, c]) => row(id, a, b, c, home.own.includes(id) ? 'Owned' : '')).join(
         ''
       ) +
+      head('Garden') +
+      GARDEN.map(([id, a, b, c]) => row(id, a, b, c, home.own.includes(id) ? 'Owned' : '')).join(
+        ''
+      ) +
       head('Garage') +
       MOTOR.map(([id, a, b, c]) =>
         row(
@@ -4623,17 +4646,31 @@
     g.strokeRect(x, y, w, h)
   }
   // A drawn piece, standing on the floor with its left edge at x. It is fetched the first time it is wanted
-  function pic(name, x, w) {
+  function pic(name, x, w, top) {
     const i = IMG[name] || (IMG[name] = Object.assign(new Image(), { src: IMGDIR + name + '.png' }))
     if (!i.complete || !i.naturalWidth) return 0
     const h = (w * i.naturalHeight) / i.naturalWidth
-    g.drawImage(i, x, -h, w, h)
+    // top: the piece hangs from this height instead of standing on the floor
+    g.drawImage(i, x, top === undefined ? -h : top, w, h)
     return h
   }
   const ART = {
     petbed: () => pic('petbed', 46, 96),
-    canopy: () => pic('canopy', 8, 190),
-    kitchen: () => pic('kitchen', 8, 236),
+    canopy: () => home.own.includes('fourpost') || pic('canopy', 8, 190),
+    fourpost: () => pic('fourpost', 6, 196),
+    nightstand: () => pic('nightstand', 204, 50),
+    fire: () => pic('fire', 148, 100),
+    vanity: () => pic('vanity', 14, 104),
+    towels: () => pic('towels', 130, 80),
+    gram: () => pic('gram', 24, 78),
+    screen: () => pic('screen', 112, 124),
+    chand: () => pic('chand', 150, 112, -246),
+    pantry: () => pic('pantry', 8, 70),
+    kitchen: () => pic('counter', 84, 150) && pic('cupboards', 84, 150, -152),
+    stool: () => pic('stool', 196, 22) && pic('stool', 222, 22),
+    sewing: () => pic('sewing', 12, 100),
+    hatbox: () => pic('hatbox', 122, 46),
+    horse: () => pic('horse', 172, 78),
     gatling: () => pic('gatling', 252, 150),
     sofa: () => pic('sofa', 212, 168),
     armchair: () => pic('armchair', 12, 78),
@@ -4665,8 +4702,10 @@
     g.translate(ox, 0)
     g.lineJoin = 'round'
     g.fillStyle = '#000'
-    cypress(-62, 250, 56)
-    cypress(-104, 190, 48)
+    const lawn = garden() ? 200 : 0
+    cypress(-62 - lawn, 250, 56)
+    cypress(-104 - lawn, 190, 48)
+    for (const [id, , , , x, w] of GARDEN) if (home.own.includes(id)) pic(id, x, w)
     cypress(ROOM + 64 + (garage() ? GAR : 0), 280, 60)
     cypress(ROOM + 110 + (garage() ? GAR : 0), 200, 48)
     garageDraw()
@@ -5132,13 +5171,18 @@
   // ---------- the garage, the car, and a drive by the sea ----------
   const GAR = 250 // how far the garage reaches past the house wall
   const garage = () => home.own.includes('garage')
+  const garden = () => GARDEN.some(i => home.own.includes(i[0]))
   let panX = 30
   // where the house's left wall sits on screen. With a garage on a narrow screen, the view follows Joey
   function houseX(vw) {
-    const world = ROOM + (garage() ? GAR : 0)
+    const left = garden() ? 230 : 0,
+      right = garage() ? GAR : 0,
+      world = left + ROOM + right
     const want =
-      vw >= world + 60 ? (vw - world) / 2 : Math.max(vw - world - 30, Math.min(30, vw * 0.38 - P.x))
-    panX = garage() ? panX + (want - panX) * 0.12 : want
+      vw >= world + 60
+        ? (vw - world) / 2 + left
+        : Math.max(vw - ROOM - right - 30, Math.min(30 + left, vw * (left ? 0.52 : 0.38) - P.x))
+    panX = left || right ? panX + (want - panX) * 0.12 : want
     return panX
   }
   // The owner's long black car, nose to the right, with its wheels turning in the arches.

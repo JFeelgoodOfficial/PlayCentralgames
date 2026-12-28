@@ -1508,7 +1508,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v2')
+          const c = await caches.open('warbunny-v3')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -1721,7 +1721,7 @@ test('the drawn furniture and the car are pictures that load, and each is sold i
     const names = [
       'petbed',
       'canopy',
-      'kitchen',
+      'counter',
       'gatling',
       'sofa',
       'armchair',
@@ -1814,5 +1814,43 @@ test('the first screen has account, leaderboard, settings and install buttons', 
   // with no install prompt from the browser, the button says how to do it by hand
   await page.click('#inst')
   await expect(page.locator('#insay')).toContainText('Add to Home')
+  expect(errors).toEqual([])
+})
+
+test('the second set of drawn furniture loads and is sold in its rooms', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  const r = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    w.home.wheat = 5000
+    w.home.floors = 7
+    w.goHome()
+    const ids = ['fire', 'vanity', 'towels', 'fourpost', 'nightstand', 'gram', 'screen', 'chand']
+    const more = ['pantry', 'stool', 'sewing', 'hatbox', 'horse', 'fountain', 'gbench']
+    for (const k of [...ids, ...more]) w.buy(k)
+    const sizes = await Promise.all(
+      [...ids, ...more, 'counter', 'cupboards'].map(
+        n =>
+          new Promise<number>(done => {
+            const i = new Image()
+            i.onload = () => done(i.naturalWidth)
+            i.onerror = () => done(0)
+            i.src = `images/warbunny/${n}.png`
+          })
+      )
+    )
+    for (let f = 0; f < 7; f++) {
+      w.s.P.f = f
+      for (let i = 0; i < 20; i++) {
+        w.step(1 / 60)
+        w.draw()
+      }
+    }
+    return { own: w.home.own, sizes, spent: 5000 - w.home.wheat }
+  })
+  expect(r.own).toHaveLength(15)
+  expect(r.sizes.every((n: number) => n > 100)).toBe(true)
+  expect(r.spent).toBe(150 + 95 + 40 + 200 + 50 + 90 + 85 + 130 + 90 + 40 + 80 + 35 + 65 + 180 + 75)
   expect(errors).toEqual([])
 })
