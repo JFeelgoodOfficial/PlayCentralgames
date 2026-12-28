@@ -122,17 +122,17 @@ test('coins buy something for the house and are remembered', async ({ page }) =>
   await expect(page.locator('#purse')).toHaveText(
     'You have 10 coins. Every 50 points on a job earns 1.'
   )
-  await expect(page.locator('[data-buy=rug]')).toHaveText('3 coins')
+  await expect(page.locator('[data-buy=lamp]')).toHaveText('6 coins')
   await expect(page.locator('#score svg')).toHaveAttribute('aria-label', 'Coins')
   expect(await page.locator('#shop-list, #board, #purse, #score').allInnerTexts()).not.toContain(
     'wheat'
   )
-  await page.click('[data-buy=rug]')
-  await expect(page.locator('#purse')).toContainText('You have 7 coins.')
+  await page.click('[data-buy=lamp]')
+  await expect(page.locator('#purse')).toContainText('You have 4 coins.')
   // a save made before the rename still holds its money under the old name
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
-  expect(saved.wheat).toBe(7)
-  expect(saved.own).toContain('rug')
+  expect(saved.wheat).toBe(4)
+  expect(saved.own).toContain('lamp')
 })
 
 test('conversations show one line at a time, with a speaker, Back and a goal', async ({ page }) => {
@@ -346,8 +346,9 @@ test('a save from before Chapter 2 existed continues at Chapter 2', async ({ pag
   await expect(page.locator('#go')).toHaveText('Start Chapter 2')
   await expect(page.locator('#chs button')).toHaveCount(1)
   const home = await page.evaluate(() => (window as any).__wb.home)
-  expect(home.wheat).toBe(12)
-  expect(home.own).toEqual(['rug'])
+  // the rug was drawn in code and is gone: its 3 coins come back
+  expect(home.wheat).toBe(15)
+  expect(home.own).toEqual([])
 })
 
 test("with the crow at home, tonight's job asks which animal to bring", async ({ page }) => {
@@ -973,8 +974,8 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
     w.buy('floor')
     w.buy('floor')
     w.buy('floor') // there is no eighth room
-    for (const k of ['bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward']) w.buy(k)
-    for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
+    for (const k of ['gatling', 'sofa', 'cage']) w.buy(k)
+    for (const k of ['stripe', 'check', 'drape', 'drape']) w.buy(k)
     document.getElementById('shop')!.click()
     const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
     for (let f = 0; f < 7; f++) {
@@ -995,13 +996,14 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
     }
   })
   // pieces drawn in code before the owner's pictures came are swapped for the pictures
-  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub', 'petbed', 'canopy', 'kitchen'] })
+  expect(r.start).toEqual({ floors: 4, own: ['petbed', 'canopy', 'kitchen'] })
   expect(r.early).toBe(false)
   expect(r.kitchen).toBe(true)
   expect(r.floors).toBe(7)
-  expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
+  expect(r.own).toEqual(expect.arrayContaining(['gatling', 'sofa', 'stripe', 'check', 'drape']))
   expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
-  expect(r.wheat).toBe(2000 - 220 - 300 - 400 - 165 - 60)
+  // the rug and the bathtub were drawn in code: their 19 coins come back
+  expect(r.wheat).toBe(2000 + 19 - 220 - 300 - 400 - 305 - 60)
   for (const k of [
     'Hall',
     'Washroom',
@@ -1777,4 +1779,40 @@ test('the drawn furniture and the car are pictures that load, and each is sold i
     return n
   })
   expect(red).toBeGreaterThan(50)
+})
+
+test('the first screen has account, leaderboard, settings and install buttons', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.addInitScript(fakeKit)
+  await open(page)
+  for (const id of ['mk', 'si', 'lb', 'set', 'inst'])
+    await expect(page.locator('#' + id)).toBeVisible()
+  // Create account opens the card on the age check, Sign in on the sign-in form
+  await page.click('#mk')
+  await expect(page.locator('#bage')).toBeVisible()
+  await page.click('#bx')
+  await page.click('#si')
+  await expect(page.locator('#bgo')).toHaveText('Sign in')
+  await expect(page.locator('#bf')).toBeVisible()
+  await page.click('#bx')
+  // settings: sound, music and text size, kept in step with the game's own switches
+  await page.click('#set')
+  await expect(page.locator('#o-txt')).toHaveText('Text size: small')
+  await page.click('#o-txt')
+  await expect(page.locator('#o-txt')).toHaveText('Text size: medium')
+  expect(await page.evaluate(() => (window as any).__wb.home.text)).toBe(1)
+  await page.click('#o-mus')
+  await expect(page.locator('#o-mus')).toHaveText('Music off')
+  await expect(page.locator('#mus')).toHaveText('Music off')
+  await page.click('#o-snd')
+  await expect(page.locator('#o-snd')).toHaveText('Sound off')
+  await page.click('#o-x')
+  await expect(page.locator('#opts')).toBeHidden()
+  // with no install prompt from the browser, the button says how to do it by hand
+  await page.click('#inst')
+  await expect(page.locator('#insay')).toContainText('Add to Home')
+  expect(errors).toEqual([])
 })

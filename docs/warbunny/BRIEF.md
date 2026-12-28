@@ -149,6 +149,10 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## First screen (built)
+
+Under the Play button the first screen has Create account, Sign in, Leaderboard, Settings and Install app. Create account and Sign in open the board card on the right form; signed in, they become one My account button. Settings holds music, sound and text size. Install app uses the browser's install prompt where there is one (Chrome, Edge) and otherwise says how to add the game by hand; it is hidden when the game is already running as an app.
+
 ## Wardrobe (built)
 
 Nine pieces Joey can wear, in three places: hats, neck and face (`WEAR` in `game.js`). They are bought with coins from the "Wardrobe" button in the house, shown on him in a mirror on the card, and worn in the house, in chapters and on tonight's job. One piece per place. They are saved as `home.wear`: `own`, and `on` by place.
@@ -161,7 +165,7 @@ The shop has a "Garage" shelf (`MOTOR`): the garage for 250 coins, then the car 
 
 With the car, a "Drive" button appears. The drive is its own mode, `drive`: a road along the hills above the sea at sunset. The car rolls by itself; right goes faster, left slower. There is no score, no coins, no guards and no end. "Drive home" goes back to the house. The evening is drawn in black, white and grey; the car carries its red.
 
-The car, its wheel and eight pieces of furniture are the owner's pictures (`pic()` fetches each the first time it is wanted): pet bed, canopy bed, fitted kitchen, Gatling gun, sofa, armchair, marble table, and the standing lamp. A birdcage picture stands in the Lounge. The code-drawn straw bed, four-poster, range, kitchen table, hanging pots and lamp are removed at the owner's request; a save that owned one now owns the picture that took its place (pet bed, canopy bed, fitted kitchen).
+The car, its wheel and eight pieces of furniture are the owner's pictures (`pic()` fetches each the first time it is wanted): pet bed, canopy bed, fitted kitchen, Gatling gun, sofa, armchair, marble table, and the standing lamp. A birdcage picture stands in the Lounge. All other furniture that was drawn in code (rug, bunting, portrait, weathervane, clock, bathtub, bookcase, telescope, coat stand, wash stand, fern, wardrobe, trunk, hammock, mask bench, dress form, wall of masks) is removed at the owner's request until its art arrives. A save that owned one gets its coins back (`GONE` in `game.js`). The Washroom and Attic have nothing to buy yet. The code-drawn straw bed, four-poster, range, kitchen table, hanging pots and lamp are removed at the owner's request; a save that owned one now owns the picture that took its place (pet bed, canopy bed, fitted kitchen).
 
 `docs/warbunny/ART-LIST.md` lists every piece the house can hold, with sizes, for whoever draws them.
 
@@ -207,7 +211,7 @@ The outline's "hide while walking slowly" became the soft-step mask, because the
 
 ## The house (built)
 
-Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge. Building one costs 40, 90, 150, 220, 300, then 400 coins. Each room has its own furniture in the shop, 30 pieces in all, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
+Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge. Building one costs 40, 90, 150, 220, 300, then 400 coins. Each room has its own furniture in the shop, 9 pieces in all, every one the owner's picture, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
 
 ## Known weak spots
 

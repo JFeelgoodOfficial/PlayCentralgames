@@ -41,11 +41,12 @@ async function start() {
     $('lb').disabled = false
     $('lb').textContent = 'Leaderboard'
   }
-  $('lb').onclick = async () => {
+  $('lb').onclick = async e => {
+    const b = e ? e.currentTarget : $('lb')
     $('lb').disabled = true
     $('lb').textContent = 'One moment'
     try {
-      ;(await boot()).open()
+      ;(await boot()).open(b.id)
     } catch {
       ready = null
       $('lb').textContent = 'The board could not load'
@@ -53,7 +54,9 @@ async function start() {
     }
     quiet()
   }
-  show('lb')
+  // Create account and Sign in open the same card, on the form asked for
+  $('mk').onclick = $('si').onclick = $('lb').onclick
+  for (const k of ['lb', 'mk', 'si']) show(k)
   window.WBOnline = {
     async finished(run) {
       if (ready) return (await ready).finished(run)
@@ -93,6 +96,9 @@ async function init(cfg) {
       'auth/weak-password': 'Use a longer password.',
       'auth/invalid-email': 'That is not an email address.',
       'auth/too-many-requests': 'Too many tries. Wait a minute.',
+      'auth/network-request-failed': 'No connection. Try again when you are online.',
+      'auth/configuration-not-found': 'Accounts are not switched on yet.',
+      'auth/operation-not-allowed': 'Accounts are not switched on yet.',
     })[e && e.code] || 'That did not work. Try again.'
 
   // our own server, which checks who is asking by their sign-in token
@@ -173,6 +179,8 @@ async function init(cfg) {
     $('bp').autocomplete = making ? 'new-password' : 'current-password'
     $('bnm').textContent = `Your name on the board will be ${fresh}.`
     $('bname').textContent = user ? `Signed in as ${name || '...'}.` : ''
+    $('mk').hidden = !!user
+    $('si').textContent = user ? 'My account' : 'Sign in'
   }
   K.onAuthStateChanged(auth, async u => {
     user = u
@@ -266,7 +274,8 @@ async function init(cfg) {
     $('bdel').textContent = 'Delete my account'
     list()
   }
-  const open = () => {
+  const open = want => {
+    if (want && !user) making = want === 'mk'
     show('board')
     msg('')
     panel()
