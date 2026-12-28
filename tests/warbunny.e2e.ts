@@ -10,6 +10,8 @@ test('chapter 1 opens with a conversation and reaches the first level', async ({
   await open(page)
   await page.click('#go')
   await expect(page.locator('#talk')).toBeVisible()
+  // the first skip leaves the film, the second leaves the conversation
+  await page.click('#skip')
   await page.click('#skip')
   expect(await page.evaluate(() => (window as any).__wb.s.mode)).toBe('play')
 })
@@ -123,6 +125,7 @@ test('wheat buys something for the house and is remembered', async ({ page }) =>
 test('conversations show one line at a time, with a speaker, Back and a goal', async ({ page }) => {
   await open(page)
   await page.click('#go')
+  await page.click('#skip')
   await expect(page.locator('#count')).toHaveText('1 of 13')
   await expect(page.locator('#back')).toBeDisabled()
   await page.click('#next')
@@ -983,6 +986,76 @@ test('the house grows to six rooms, and furniture waits for its room', async ({ 
     expect(r.rows).toContain(k)
   expect(r.rows.some((k: string) => k.startsWith('Build the'))).toBe(false)
   expect(errors).toEqual([])
+})
+
+test('a film plays before Chapter 1, one picture to a line, and leads into the first talk', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.click('#go')
+  await expect(page.locator('#talk')).toBeVisible()
+  const lines = await page.evaluate(() => (window as any).TALKS.before)
+  expect(lines).toHaveLength(8)
+  for (const [who, text] of lines) {
+    expect(who).toBe('')
+    expect(text.length).toBeLessThan(80)
+    expect(text.split(/[.!?]+\s/).length).toBeLessThanOrEqual(2)
+  }
+  // both houses are named in the first line, and on the ground under them
+  expect(lines[0][1]).toContain('Parlaupar')
+  expect(lines[0][1]).toContain('Venholm')
+  const inked: number[] = []
+  for (let i = 0; i < 8; i++) {
+    await expect(page.locator('#say')).toHaveText(lines[i][1])
+    await expect(page.locator('#count')).toHaveText(`${i + 1} of 8`)
+    // each picture draws at its start, its middle and its end. Count the ink above the text box
+    inked.push(
+      await page.evaluate(() => {
+        const w = (window as any).__wb
+        ;(window as any).__stop = 1
+        for (const v of [0, 0.4, 1.2, 2.5, 6]) {
+          w.filmAt(v)
+          w.step(1 / 60)
+          w.draw()
+        }
+        const c = document.getElementById('c') as HTMLCanvasElement
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, Math.floor(c.height * 0.62)).data
+        let n = 0
+        for (let k = 0; k < d.length; k += 16) if (d[k] < 200) n++
+        ;(window as any).__stop = 0
+        return n
+      })
+    )
+    await page.click('#next')
+  }
+  for (const n of inked) expect(n).toBeGreaterThan(50)
+  // every picture is different from the one before it
+  expect(new Set(inked).size).toBeGreaterThan(5)
+  // then the hill, and the first conversation
+  await expect(page.locator('#say')).toHaveText(/A hill above the estate/)
+  expect(errors).toEqual([])
+})
+
+test('the film can be skipped, and replaying Chapter 1 shows it again', async ({ page }) => {
+  await open(page)
+  await page.click('#go')
+  await expect(page.locator('#say')).toHaveText(/Two great houses/)
+  await page.click('#skip')
+  await expect(page.locator('#say')).toHaveText(/A hill above the estate/)
+  // a save with Chapter 1 finished has a button to replay it
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.chap = 1
+    w.home.done = 1
+    localStorage.setItem('warbunny-home', JSON.stringify(w.home))
+  })
+  await open(page)
+  await page.reload()
+  await page.waitForFunction(() => (window as any).__wb)
+  await page.click('#chs [data-ch="0"]')
+  await expect(page.locator('#say')).toHaveText(/Two great houses/)
 })
 
 // ---------- tonight's job, the recording and the board ----------

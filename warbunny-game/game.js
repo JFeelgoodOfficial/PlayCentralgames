@@ -759,6 +759,7 @@
     shake = Math.max(0, shake - dt * 22)
     if (mode === 'home') return homeStep(dt)
     if (mode === 'ride') return rideStep(dt)
+    if (mode === 'film') FT += dt
     if (mode !== 'play') {
       P.v = 0
       if (TK) {
@@ -1733,6 +1734,11 @@
     $('next').textContent = TK.i === TK.lines.length - 1 ? (goal ? 'Go' : 'Continue') : 'Next'
     face(l[0])
     textSize()
+    if (mode === 'film') {
+      FT = 0
+      const k = { hoard: 'gate', out: 'gate', war: 'shot' }[FILM[TK.i]]
+      if (k) snd(k)
+    }
     if (l[2] && !TK[l[2]]) {
       TK[l[2]] = 1
       if (l[2] === 'free') {
@@ -1762,6 +1768,8 @@
     TK = null
     $('talk').hidden = true
     document.body.classList.remove('talk')
+    // the film runs into the first conversation of Chapter 1
+    if (id === 'before') return go(0)
     if (id === 'home') {
       $('name').hidden = false
       $('pet').focus()
@@ -1785,7 +1793,7 @@
   function story() {
     rerun = false
     const i = next()
-    i < 0 ? job() : go(i)
+    i < 0 ? job() : i ? go(i) : film()
   }
   function nextName() {
     const i = next()
@@ -1873,6 +1881,484 @@
           `<button type="button" class="alt sm" data-ch="${i}">Replay Chapter ${i + 1}</button>`
       )
       .join(' ')
+  }
+
+  // ---------- the film before Chapter 1 ----------
+  // Eight pictures, one for each line of TALKS.before. FILM names the picture for each line.
+  // It uses the conversation box, so the player turns the pages and can skip it.
+  const FILM = ['houses', 'wheat', 'hoard', 'blame', 'out', 'war', 'ball', 'away']
+  let FT = 0 // seconds since this picture came on
+  function film() {
+    clear()
+    size()
+    flow = 0
+    load(LEVELS.field)
+    reset(true)
+    TK = { id: 'before', i: 0, lines: TALKS.before, f: {} }
+    mode = 'film'
+    document.body.classList.add('talk')
+    $('talk').hidden = false
+    say()
+    $('next').focus()
+  }
+  const ramp = u => 1 - (1 - Math.max(0, Math.min(1, u))) ** 3
+  const puppet = (x, h, dir, more) => ({
+    x,
+    h,
+    dir,
+    v: 0,
+    ph: 0,
+    a: 0,
+    aim: 0,
+    ear: 0,
+    kick: 0,
+    on: 0,
+    hurt: 0,
+    ...more,
+  })
+  // a banner on a pole, with the first letter of its house
+  function banner(x, y, dark, big = 1) {
+    const a = dark ? '#000' : '#fff',
+      w = Math.sin(t * 3 + x) * 4 * big
+    g.strokeStyle = '#000'
+    g.lineWidth = 3
+    g.fillStyle = '#000'
+    g.fillRect(x - 1.5, y, 3, 54 * big)
+    g.beginPath()
+    g.moveTo(x, y)
+    g.quadraticCurveTo(x + 19 * big, y - 4 + w, x + 38 * big, y + 2 + w * 0.6)
+    g.lineTo(x + 38 * big, y + 32 * big + w * 0.6)
+    g.quadraticCurveTo(x + 19 * big, y + 25 * big + w, x, y + 29 * big)
+    g.closePath()
+    g.fillStyle = a
+    g.fill()
+    g.stroke()
+    g.fillStyle = dark ? '#fff' : '#000'
+    g.font = `800 ${21 * big}px Cinzel, serif`
+    g.textAlign = 'center'
+    g.fillText(dark ? 'V' : 'P', x + 19 * big, y + 22 * big + w * 0.8)
+  }
+  // Parlaupar is the white house with a dome. Venholm is the black house with two spires.
+  function manor(x, y, sc, dark) {
+    const a = dark ? '#000' : '#fff'
+    g.save()
+    g.translate(x, y)
+    g.scale(sc, sc)
+    g.lineWidth = 3
+    g.strokeStyle = '#000'
+    box(-60, -80, 120, 80, a)
+    if (dark)
+      for (const q of [-60, 36]) {
+        box(q, -120, 24, 120, a)
+        g.fillStyle = '#000'
+        g.beginPath()
+        g.moveTo(q - 5, -120)
+        g.lineTo(q + 12, -165)
+        g.lineTo(q + 29, -120)
+        g.fill()
+      }
+    else {
+      box(-78, -112, 36, 112, a)
+      g.fillStyle = '#000'
+      g.beginPath()
+      g.arc(-60, -112, 22, 3.14, 0)
+      g.fill()
+      g.beginPath()
+      g.moveTo(-46, -80)
+      g.lineTo(8, -106)
+      g.lineTo(66, -80)
+      g.fill()
+    }
+    g.fillStyle = dark ? '#fff' : '#000'
+    for (let i = 0; i < 4; i++) g.fillRect(-36 + i * 24, -58, 10, 18)
+    g.fillRect(-9, -28, 18, 28)
+    banner(dark ? 48 : -60, dark ? -219 : -188, dark)
+    g.restore()
+  }
+  // the name of a house, written on the ground under it
+  function nameplate(x, name, big) {
+    g.fillStyle = '#fff'
+    g.textAlign = 'center'
+    g.font = `700 ${10 * big}px Cinzel, serif`
+    g.fillText('HOUSE OF', x, 16 * big)
+    g.font = `800 ${19 * big}px Cinzel, serif`
+    g.fillText(name, x, 36 * big)
+  }
+  // one stalk of wheat. wilt runs from 0, standing, to 1, bent over and grey
+  function stalk(x, h, wilt) {
+    const sway = Math.sin(t * 1.6 + x * 0.07) * (3 - wilt * 2.5),
+      tx = x + sway + wilt * h * 0.5,
+      ty = -h + wilt * h * 0.55,
+      v = Math.round(wilt * 175)
+    g.strokeStyle = g.fillStyle = `rgb(${v},${v},${v})`
+    g.lineWidth = 2.2
+    g.beginPath()
+    g.moveTo(x, 0)
+    g.quadraticCurveTo(x + sway * 0.3, -h * 0.75, tx, ty)
+    g.stroke()
+    g.save()
+    g.translate(tx, ty)
+    g.rotate(Math.atan2(ty + h * 0.75, tx - x - sway * 0.3) + Math.PI / 2)
+    for (let i = 0; i < 4; i++)
+      for (const d of [-1, 1]) {
+        g.beginPath()
+        g.ellipse(d * 3.2, -4 - i * 6, 2.6, 5, d * 0.5, 0, 7)
+        g.fill()
+      }
+    g.beginPath()
+    g.ellipse(0, -30, 2.2, 5, 0, 0, 7)
+    g.fill()
+    g.restore()
+  }
+  const hill = (x, w, h, c) => {
+    g.fillStyle = c
+    g.beginPath()
+    g.ellipse(x, 2, w, h, 0, 3.14, 6.29)
+    g.fill()
+  }
+  const figure = (k, x, sc, lean = 0) => {
+    const i = IMG[k]
+    g.save()
+    g.translate(x, 0)
+    g.rotate(lean)
+    g.drawImage(i, (-i.width * sc) / 2, -i.height * sc, i.width * sc, i.height * sc)
+    g.restore()
+  }
+  // the countess, with the shadow that is not hers on the wall behind her
+  function countess(x, sc) {
+    g.save()
+    g.globalAlpha = 0.28
+    g.translate(x + 96 * sc * 2.6 + Math.sin(t * 0.9) * 2, -2)
+    g.transform(1, 0, -0.1, 1, 0, 0)
+    g.drawImage(IMG.fox, -100 * sc * 2.6, -240 * sc * 2.6, 200 * sc * 2.6, 240 * sc * 2.6)
+    g.restore()
+    figure('lady', x, sc, Math.sin(t * 0.9) * 0.012)
+  }
+  const SCENES = {
+    houses(T, vw, war) {
+      hill(0, 190, 120, '#efefef')
+      if (war) {
+        // her estate, far off, with the only wheat still standing
+        g.save()
+        g.translate(0, -112)
+        g.strokeStyle = '#000'
+        g.lineWidth = 2
+        box(-34, -34, 68, 34)
+        g.fillStyle = '#000'
+        g.beginPath()
+        g.moveTo(-40, -34)
+        g.lineTo(0, -54)
+        g.lineTo(40, -34)
+        g.fill()
+        for (let i = 0; i < 4; i++) g.fillRect(-24 + i * 14, -24, 5, 10)
+        g.scale(0.36, 0.36)
+        for (let i = 0; i < 9; i++) if (i < 3 || i > 5) stalk(-150 + i * 37, 76, 0)
+        g.restore()
+      }
+      hill(-150, 150, 74, '#dcdcdc')
+      hill(150, 150, 74, '#cfcfcf')
+      const up = ramp(T * 1.1),
+        up2 = ramp(T * 1.1 - 0.5)
+      manor(-150, -64 + (1 - up) * 26, 0.86 * (0.4 + 0.6 * up), false)
+      manor(150, -64 + (1 - up2) * 26, 0.86 * (0.4 + 0.6 * up2), true)
+      for (let i = 0; i < 9; i++)
+        stalk(-56 + i * 14, 44 + rnd(i * 3) * 16, war ? 1 : 1 - ramp(T * 0.9 - 0.8 - i * 0.08))
+      if (war)
+        for (let i = 0; i < 6; i++) {
+          // shots cross the valley, both ways
+          const u = (T * 0.9 + i * 0.37) % 1,
+            d = i % 2 ? 1 : -1,
+            x = d * (110 - u * 220),
+            y = -112 - Math.sin(u * 3.14) * 34 - (i % 3) * 9
+          g.strokeStyle = '#000'
+          g.lineWidth = 3
+          g.beginPath()
+          g.moveTo(x, y)
+          g.lineTo(x + d * 20, y - Math.cos(u * 3.14) * 7)
+          g.stroke()
+          if (u < 0.12) {
+            g.fillStyle = '#000'
+            g.beginPath()
+            for (let k = 0; k < 10; k++) {
+              const a = k * 0.628,
+                r = k % 2 ? 7 : 20
+              g.lineTo(d * 110 + Math.cos(a) * r, y + Math.sin(a) * r)
+            }
+            g.fill()
+          }
+        }
+    },
+    war(T, vw) {
+      SCENES.houses(9, vw, T + 9)
+    },
+    wheat(T, vw) {
+      hill(-170, 150, 64, '#ededed')
+      hill(170, 150, 64, '#e6e6e6')
+      g.globalAlpha = 0.5
+      manor(-170, -56, 0.4, false)
+      manor(170, -56, 0.4, true)
+      g.globalAlpha = 1
+      const n = Math.ceil(vw / 60) + 1
+      for (let i = -n; i <= n; i++) {
+        const h = 150 + rnd(i + 40) * 60,
+          w = ramp((T - 0.7 - (i + n) * 0.2) / 1.2),
+          x = i * 31 + rnd(i + 7) * 12
+        stalk(x, h, w)
+        // the grain drops as the stalk goes over
+        if (w > 0.05 && w < 1)
+          for (let k = 0; k < 4; k++) {
+            g.fillStyle = '#9a9a9a'
+            g.beginPath()
+            g.arc(x + k * 9 + w * h * 0.4, -h * (1 - w) * (0.9 - k * 0.12), 2.2, 0, 7)
+            g.fill()
+          }
+      }
+    },
+    hoard(T, vw) {
+      // her cellar: a stone wall with one arch, and the grain going into it
+      g.fillStyle = '#000'
+      g.fillRect(-vw / 2, -330, vw / 2 + 12, 330)
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.moveTo(-216, 0)
+      g.lineTo(-216, -150)
+      g.arc(-122, -150, 94, 3.14, 0)
+      g.lineTo(-28, 0)
+      g.fill()
+      const at = [
+        [-176, 0],
+        [-122, 0],
+        [-68, 0],
+        [-150, -44],
+        [-95, -44],
+        [-122, -88],
+      ]
+      at.forEach(([x, y], i) => {
+        const u = ramp((T - 0.3 - i * 0.5) / 0.5)
+        if (u > 0) g.drawImage(IMG.wheat, x - 34, y - 96 - (1 - u) * 240, 68, 96)
+      })
+      // then the bars come down, and a lock goes on
+      const d = ramp((T - 3.6) / 0.6)
+      g.fillStyle = '#000'
+      if (d > 0) for (let i = 0; i < 9; i++) g.fillRect(-208 + i * 21, -250, 7, 250 * d)
+      if (T > 4.3) {
+        const k = 1 + 0.4 * Math.max(0, 1 - (T - 4.3) * 4)
+        g.save()
+        g.translate(-122, -96)
+        g.scale(k, k)
+        g.strokeStyle = '#fff'
+        g.lineWidth = 6
+        g.beginPath()
+        g.arc(0, -16, 12, 3.14, 0)
+        g.stroke()
+        g.strokeStyle = '#000'
+        g.lineWidth = 3
+        box(-19, -16, 38, 32)
+        g.fillStyle = '#000'
+        g.fillRect(-3, -6, 6, 13)
+        g.restore()
+      }
+      countess(120, 0.44)
+    },
+    blame(T) {
+      // the kitchen yard. The grain bin is empty, and she points at the boy
+      g.strokeStyle = '#000'
+      g.lineWidth = 3
+      box(-116, -86, 104, 86)
+      g.fillStyle = '#000'
+      g.fillRect(-124, -92, 120, 9)
+      g.font = '800 17px Cinzel, serif'
+      g.textAlign = 'center'
+      g.fillText('GRAIN', -64, -50)
+      g.font = '600 11px Cinzel, serif'
+      g.fillText('EMPTY', -64, -30)
+      figure('hob', 40, 0.31)
+      countess(176, 0.42)
+      g.save()
+      g.translate(-190, 0)
+      g.scale(0.86, 0.86)
+      rabbit(puppet(0, 0, 1, { bare: 1, ear: 0.6 * ramp(T * 0.8) }))
+      g.restore()
+    },
+    out(T, vw) {
+      // the house behind the wall, with one window
+      g.save()
+      g.translate(176, 0)
+      g.scale(0.8, 0.8)
+      house(0)
+      if (T < 3.4) {
+        g.fillStyle = '#000'
+        g.fillRect(-52, -282, 104, 120)
+      }
+      g.restore()
+      g.strokeStyle = '#000'
+      g.lineWidth = 3
+      box(70, -112, vw / 2, 112)
+      box(-30, -128, 18, 128)
+      box(52, -128, 18, 128)
+      g.fillStyle = '#000'
+      for (let x = 76; x < vw / 2; x += 34) g.fillRect(x, -126, 20, 14)
+      countess(20, 0.34)
+      // the bars come down between them
+      const d = ramp((T - 2.2) / 0.45)
+      g.fillStyle = '#000'
+      if (d > 0) {
+        for (let i = 0; i < 4; i++) g.fillRect(-6 + i * 16, -128, 6, 128 * d)
+        g.fillRect(-12, -128, 64, 7)
+      }
+      // his boar, caged
+      g.save()
+      g.translate(168, 0)
+      g.scale(0.6, 0.6)
+      cage(0, false, 'boar')
+      g.restore()
+      guardArt(puppet(-84, 0, -1, { kick: T < 0.5 ? 0.6 : 0 }))
+      // the boy is thrown out, turns over once in the air and lands sitting
+      const u = Math.max(0, Math.min(1, (T - 0.2) / 1.1)),
+        x = -100 - u * 105
+      g.save()
+      g.translate(x, -Math.sin(u * 3.14) * 96 - (1 - u) * 30)
+      if (u < 1) {
+        g.translate(0, -60)
+        g.rotate(-u * 6.283)
+        g.translate(0, 60)
+      }
+      g.scale(0.86, 0.86)
+      rabbit(puppet(0, 0, 1, { bare: 1, ear: 0.6 * ramp((T - 1.3) * 1.2) }))
+      g.restore()
+    },
+    ball(T, vw) {
+      // the ballroom, with a banner of each house and every guest in a mask
+      for (let x = -150 * Math.ceil(vw / 300); x < vw / 2; x += 150) {
+        g.fillStyle = '#e2e2e2'
+        g.beginPath()
+        g.moveTo(x - 34, -70)
+        g.lineTo(x - 34, -220)
+        g.arc(x, -220, 34, 3.14, 0)
+        g.lineTo(x + 34, -70)
+        g.fill()
+      }
+      banner(-232, -300, false, 1.25)
+      banner(186, -300, true, 1.25)
+      g.fillStyle = '#000'
+      g.fillRect(-1.5, -330, 3, 52)
+      for (let i = -2; i <= 2; i++) {
+        g.fillRect(i * 17 - 2, -278 + Math.abs(i) * 5, 4, 12)
+        g.beginPath()
+        g.arc(i * 17, -282 + Math.abs(i) * 5, 5 + Math.sin(t * 5 + i) * 0.8, 0, 7)
+        g.fillStyle = '#bdbdbd'
+        g.fill()
+        g.fillStyle = '#000'
+      }
+      g.fillRect(-40, -280, 80, 4)
+      for (const [x, s] of [
+        [-205, 0.86],
+        [-128, 0.78],
+        [128, 0.78],
+        [205, 0.86],
+        // more guests where the screen is wide enough to show them
+        [-300, 0.8],
+        [300, 0.8],
+        [-385, 0.86],
+        [385, 0.86],
+      ]) {
+        if (Math.abs(x) > vw / 2 - 30) continue
+        g.save()
+        g.translate(x, 0)
+        g.scale(x < 0 ? s : -s, s)
+        g.fillStyle = g.strokeStyle = '#000'
+        guestShape(0, false)
+        g.fillStyle = '#fff'
+        g.fillRect(-13, -176, 26, 8)
+        g.restore()
+      }
+      const sway = Math.sin(t * 1.5)
+      figure('lovers', sway * 22, 0.33, sway * 0.05)
+      // two hearts, after the drawing of the couple
+      for (let i = 0; i < 2; i++) {
+        const u = (T * 0.35 + i * 0.5) % 1
+        g.save()
+        g.translate(sway * 22 + (i ? 34 : -22) + Math.sin(u * 6) * 6, -250 - u * 60)
+        g.scale(0.5 + u * 0.4, 0.5 + u * 0.4)
+        g.globalAlpha = Math.min(1, (1 - u) * 3)
+        g.beginPath()
+        g.moveTo(0, 12)
+        g.bezierCurveTo(-26, -8, -10, -24, 0, -8)
+        g.bezierCurveTo(10, -24, 26, -8, 0, 12)
+        g.fillStyle = '#fff'
+        g.fill()
+        g.strokeStyle = '#000'
+        g.lineWidth = 4
+        g.stroke()
+        g.restore()
+      }
+    },
+    away(T, vw) {
+      // outside, later. The ball goes on behind them, and someone is waiting under the tree
+      g.fillStyle = '#ededed'
+      g.beginPath()
+      g.arc(-40, -262, 34, 0, 7)
+      g.fill()
+      hill(-120, 260, 84, '#e6e6e6')
+      g.fillStyle = '#000'
+      g.fillRect(124, -236, vw / 2, 236)
+      g.beginPath()
+      g.moveTo(112, -236)
+      g.lineTo(124 + vw / 4, -276)
+      g.lineTo(124 + vw / 2 + 20, -236)
+      g.fill()
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = '#fff'
+        g.fillRect(146 + i * 62, -196, 40, 110)
+        g.fillStyle = '#000'
+        g.save()
+        g.translate(166 + i * 62 + Math.sin(t * 1.3 + i * 2) * 7, -86)
+        g.scale(0.42, 0.42)
+        guestShape(0, false)
+        g.restore()
+      }
+      cypress(-208, 268, 70)
+      rabbit(puppet(-128, 0, 1))
+      const u = ramp((T - 0.4) / 4.2)
+      g.save()
+      g.translate(0, -Math.abs(Math.sin(T * 5)) * 3 * (u < 1 ? 1 : 0))
+      figure('lovers', 80 - u * 110, 0.3)
+      g.restore()
+    },
+  }
+  function filmDraw() {
+    const low = H < 480,
+      boxH = $('talk').firstElementChild.offsetHeight + 28,
+      room = H - boxH - 6,
+      // on a short screen the picture is small, so the names under the houses are drawn larger
+      big = Math.max(1, (15 * 372) / (19 * room)),
+      GH = 46 * big,
+      s = Math.max(0.25, Math.min(W / 500, room / (326 + GH))),
+      gy = (low ? H : H - boxH) - GH * s,
+      vw = W / s,
+      T = calm ? 9 : FT
+    g.setTransform(DPR * s, 0, 0, DPR * s, (DPR * W) / 2, DPR * gy)
+    g.fillStyle = '#fff'
+    g.fillRect(-vw / 2, -gy / s, vw, H / s)
+    g.lineJoin = g.lineCap = 'round'
+    const k = FILM[TK ? TK.i : 0]
+    g.save()
+    SCENES[k](T, vw)
+    g.restore()
+    g.globalAlpha = 1
+    g.fillStyle = '#000'
+    g.fillRect(-vw / 2, 0, vw, (H - gy) / s + 2)
+    if (k === 'houses' || k === 'war') {
+      nameplate(-150, 'PARLAUPAR', big)
+      nameplate(150, 'VENHOLM', big)
+    }
+    // each picture fades in from white
+    if (T < 0.35) {
+      g.globalAlpha = 1 - T / 0.35
+      g.fillStyle = '#fff'
+      g.fillRect(-vw / 2, -gy / s, vw, gy / s)
+      g.globalAlpha = 1
+    }
   }
 
   // ---------- puppets ----------
@@ -2005,6 +2491,8 @@
         g.beginPath()
         g.arc(hx, hy, 20, 0, 7)
         g.fill()
+        // as a boy he carries nothing
+        if (o.bare) return
         g.save()
         g.translate(hx, hy)
         g.rotate((1 - aim) * (1.25 - b))
@@ -3382,6 +3870,7 @@
   }
   function draw() {
     if (mode === 'home') return homeDraw()
+    if (mode === 'film') return filmDraw()
     // during a conversation the ground rises to sit just above the text box, so nobody is covered
     const box = TK && H >= 480 ? $('talk').firstElementChild.offsetHeight + 30 : 0,
       base = H - Math.max(box, H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
@@ -4843,7 +5332,8 @@
     if (!b) return
     wake()
     rerun = true
-    go(CHAPTERS[+b.dataset.ch].at)
+    const i = CHAPTERS[+b.dataset.ch].at
+    i ? go(i) : film()
   }
   $('night').onclick = () => job()
   $('pa').onclick = e => {
@@ -4955,6 +5445,8 @@
           named,
           story,
           unveil: () => (iris = 0),
+          film,
+          filmAt: v => (FT = v),
           nextLine,
           prevLine,
           endTalk,
