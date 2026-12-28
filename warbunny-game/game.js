@@ -56,11 +56,12 @@
     lynx: [5, 5, 3],
     foxc: [6, 6, 3],
   }
+  // the canvas being drawn on: the game's, or for a moment the wardrobe's mirror
+  let g = document.getElementById('c').getContext('2d')
   const IMGDIR = 'images/warbunny/'
   const IMG = {}
   const $ = i => document.getElementById(i)
   const cv = $('c'),
-    g = cv.getContext('2d'),
     calm = matchMedia('(prefers-reduced-motion:reduce)').matches
   const put = k => {
     const i = IMG[k],
@@ -339,7 +340,7 @@
             : 'sneak'
         : mode === 'ride'
           ? 'ride'
-          : mode === 'home'
+          : mode === 'home' || mode === 'drive'
             ? 'home'
             : mode === 'film' || mode === 'start'
               ? 'theme'
@@ -768,6 +769,7 @@
     flash = Math.max(0, flash - dt)
     shake = Math.max(0, shake - dt * 22)
     if (mode === 'home') return homeStep(dt)
+    if (mode === 'drive') return driveStep(dt)
     if (mode === 'ride') return rideStep(dt)
     if (mode === 'film') FT += dt
     if (mode !== 'play') {
@@ -2474,14 +2476,20 @@
         lean = o.sit ? 0.2 : go * 0.07,
         sw = Math.sin(o.ph) * 0.6 * go
       spin(160, 560, lean, () => {
+        wearBack(o, go)
+        g.fillStyle = g.strokeStyle = '#000'
         limb(192, 308, -sw + 0.05, -sw + 0.35, 112, 100, 46, 36)
         put('torso')
+        wearNeck(o, go)
+        g.fillStyle = g.strokeStyle = '#000'
         g.save()
         g.translate(0, br)
         spin(142, 268, -lean * 0.7 + (o.hurt > 0 ? -0.25 : 0), () => {
           spin(182, 188, o.ear * 1.3 + Math.sin(t * 1.7) * 0.025, () => put('ear2'))
           spin(155, 184, o.ear + Math.sin(t * 1.7 + 1) * 0.02, () => put('ear1'))
           put('head')
+          wearHead(o)
+          g.fillStyle = g.strokeStyle = '#000'
           if (!o.dead && mode === 'play' && hidden()) {
             g.fillStyle = '#fff'
             g.beginPath()
@@ -3880,6 +3888,7 @@
   }
   function draw() {
     if (mode === 'home') return homeDraw()
+    if (mode === 'drive') return driveDraw()
     if (mode === 'film') return filmDraw()
     // during a conversation the ground rises to sit just above the text box, so nobody is covered
     const box = TK && H >= 480 ? $('talk').firstElementChild.offsetHeight + 30 : 0,
@@ -4245,13 +4254,18 @@
     S0 = 230,
     S1 = 392 // room width, floor height, stairs run from S0 up to S1
   // what each floor costs, and the room it holds. New rooms stack on top
-  const FLOOR = [0, 40, 90, 150, 220, 300]
-  const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop']
+  const FLOOR = [0, 40, 90, 150, 220, 300, 400]
+  const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Lounge']
   // decor covers every room: id, name, note, price
   const DECOR = [
     ['stripe', 'Striped wallpaper', 'On every wall of the house', 20],
     ['check', 'Checkered floors', 'In every room', 25],
     ['drape', 'Curtains', 'At every window', 15],
+  ]
+  // the garage goes on the side of the house, and the car needs somewhere to live
+  const MOTOR = [
+    ['garage', 'Garage', 'Built on the side of the house', 250],
+    ['car', 'Long black car', 'For a slow drive by the sea', 400],
   ]
   // upgrades: id, name, what it does, price
   const UP = [
@@ -4272,14 +4286,12 @@
     // id, name, note, price, floor it stands on
     ['rug', 'Rag rug', '', 3, 0],
     ['bunt', 'Bunting', 'Hangs from the ceiling', 4, 0],
-    ['bed', 'Straw bed', 'The boar naps here', 5, 0],
     ['lamp', 'Standing lamp', '', 6, 0],
     ['paint', 'Portrait of the countess', 'Look at it closely', 10, 0],
     ['vane', 'Weathervane', 'For the roof. It turns with the wind', 8, 0],
     ['clock', 'Tall clock', 'It keeps time', 12, 0],
     ['tub', 'Bathtub', 'Saved for the octopus', 16, 1],
     ['books', 'Bookcase', '', 18, 1],
-    ['four', 'Four-poster bed', '', 22, 2],
     ['scope', 'Telescope', 'For watching the estate', 24, 2],
     ['coat', 'Coat stand', 'His scarf hangs here', 7, 0],
     ['mirror', 'Wash stand', 'A mirror and a basin', 14, 1],
@@ -4287,12 +4299,18 @@
     ['ward', 'Wardrobe', 'Full of black coats', 20, 2],
     ['trunk', 'Old trunk', 'Nobody has the key', 15, 3],
     ['hammock', 'Hammock', 'Strung between the beams', 18, 3],
-    ['range', 'Cooking range', 'The kettle is always on', 30, 4],
-    ['ktable', 'Kitchen table', 'Bread and a jug', 24, 4],
-    ['pots', 'Hanging pots', 'They hang from the ceiling', 16, 4],
     ['bench', 'Mask bench', 'Diane works here', 32, 5],
     ['form', 'Dress form', '', 22, 5],
     ['masks', 'Wall of masks', 'Every face at the ball', 28, 5],
+    // the owner's drawn pieces. They are pictures, and they are allowed red
+    ['petbed', 'Velvet pet bed', 'The boar naps here now', 45, 0],
+    ['canopy', 'Canopy bed', 'Red curtains, tied back', 120, 2],
+    ['kitchen', 'Fitted kitchen', 'Cupboards, a counter and two stools', 160, 4],
+    ['gatling', 'Gatling gun', 'For show. It is not loaded', 140, 5],
+    ['sofa', 'Buttoned sofa', 'Ears at both ends', 110, 6],
+    ['armchair', 'Wing armchair', '', 70, 6],
+    ['lowtable', 'Marble table', 'With a decanter', 60, 6],
+    ['cage', 'Birdcage', 'Empty. The crow will not go near it', 55, 6],
   ]
   const fresh = {}
   const nudge = {} // how far the crow has pushed each thing: {id: [now, wanted]}
@@ -4303,7 +4321,7 @@
     ['lamp', 31, -162],
     ['clock', 186, -180],
     ['paint', 99, -207],
-    ['bed', 150, -22],
+    ['petbed', 94, -92],
   ]
   let home = { wheat: 0, floors: 1, own: [] },
     bird = null,
@@ -4314,6 +4332,15 @@
     const h = JSON.parse(localStorage.getItem('warbunny-home'))
     if (h && h.own) {
       home = h
+      // pieces that were drawn in code before the owner's pictures replaced them
+      const NOW = {
+        bed: 'petbed',
+        four: 'canopy',
+        range: 'kitchen',
+        ktable: 'kitchen',
+        pots: 'kitchen',
+      }
+      home.own = [...new Set(home.own.map(k => NOW[k] || k))]
       if (home.done && !home.chap) {
         home.chap = 1
         home.ch = CHAPTERS[1] ? CHAPTERS[1].at : FLOW.length
@@ -4366,6 +4393,7 @@
   }
   function purse() {
     $('score').innerHTML = COIN + home.wheat
+    $('drive').hidden = !home.own.includes('car')
     $('tip').textContent =
       home.floors < 2
         ? home.done
@@ -4449,7 +4477,7 @@
       } else if ((b.t -= dt) <= 0) {
         b.st = 'walk'
         const c = rand()
-        if (b.f === 0 && home.own.includes('bed') && c < 0.35) b.plan = [{ x: 92, nap: 1 }]
+        if (b.f === 0 && home.own.includes('petbed') && c < 0.35) b.plan = [{ x: 92, nap: 1 }]
         else if (b.f < home.floors - 1 && c < 0.6)
           b.plan = [{ x: S0 }, { s: 1 }, { x: 120 + rand() * 180 }]
         else if (b.f > 0 && c < 0.85) b.plan = [{ x: S1 }, { s: -1 }, { x: 110 + rand() * 200 }]
@@ -4495,9 +4523,10 @@
       shelf()
       return snd('score')
     }
-    const d = DECOR.find(i => i[0] === id)
+    const d = DECOR.find(i => i[0] === id) || MOTOR.find(i => i[0] === id)
     if (d) {
       if (home.own.includes(id) || home.wheat < d[3]) return
+      if (id === 'car' && !garage()) return
       home.wheat -= d[3]
       home.own.push(id)
       save()
@@ -4556,6 +4585,16 @@
       DECOR.map(([id, a, b, c]) => row(id, a, b, c, home.own.includes(id) ? 'Owned' : '')).join(
         ''
       ) +
+      head('Garage') +
+      MOTOR.map(([id, a, b, c]) =>
+        row(
+          id,
+          a,
+          id === 'car' && !garage() ? 'Needs the garage' : b,
+          c,
+          home.own.includes(id) ? 'Owned' : id === 'car' && !garage() ? 'Locked' : ''
+        )
+      ).join('') +
       ['Animals', 'Weapons', 'Masks']
         .map(
           (k, i) =>
@@ -4579,7 +4618,24 @@
     g.fillRect(x, y, w, h)
     g.strokeRect(x, y, w, h)
   }
+  // A drawn piece, standing on the floor with its left edge at x. It is fetched the first time it is wanted
+  function pic(name, x, w) {
+    const i = IMG[name] || (IMG[name] = Object.assign(new Image(), { src: IMGDIR + name + '.png' }))
+    if (!i.complete || !i.naturalWidth) return 0
+    const h = (w * i.naturalHeight) / i.naturalWidth
+    g.drawImage(i, x, -h, w, h)
+    return h
+  }
   const ART = {
+    petbed: () => pic('petbed', 46, 96),
+    canopy: () => pic('canopy', 8, 190),
+    kitchen: () => pic('kitchen', 8, 236),
+    gatling: () => pic('gatling', 252, 150),
+    sofa: () => pic('sofa', 212, 168),
+    armchair: () => pic('armchair', 12, 78),
+    lowtable: () => pic('lowtable', 98, 106),
+    cage: () => pic('cage', 388, 46),
+    lamp: () => pic('lamp2', 6, 46),
     rug() {
       g.lineWidth = 2.5
       g.fillStyle = '#fff'
@@ -4614,34 +4670,6 @@
       }
     },
     vane() {},
-    bed() {
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(92, -9, 84, 13, 0, 0, 7)
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      for (let i = 0; i < 26; i++) {
-        const x = 16 + i * 6
-        g.moveTo(x, -8 + rnd(i) * 8)
-        g.lineTo(x + rnd(i + 9) * 22 - 11, -20 - rnd(i + 4) * 9)
-      }
-      g.stroke()
-    },
-    lamp() {
-      g.fillStyle = '#000'
-      g.fillRect(29, -128, 4, 126)
-      g.fillRect(17, -5, 28, 5)
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.moveTo(20, -160)
-      g.lineTo(42, -160)
-      g.lineTo(54, -126)
-      g.lineTo(8, -126)
-      g.closePath()
-      g.fill()
-      g.stroke()
-    },
     paint() {
       box(66, -205, 66, 80)
       g.lineWidth = 2
@@ -4726,24 +4754,6 @@
         }
       }
     },
-    four() {
-      box(20, -46, 150, 34)
-      g.fillStyle = '#000'
-      for (const x of [16, 166]) g.fillRect(x, -172, 8, 172)
-      g.fillRect(12, -176, 166, 8)
-      g.fillRect(24, -46, 142, 12)
-      g.beginPath()
-      g.moveTo(24, -168)
-      g.lineTo(166, -168)
-      for (let i = 5; i >= 0; i--) g.quadraticCurveTo(24 + i * 23.7 + 12, -140, 24 + i * 23.7, -160)
-      g.fill()
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(48, -52, 21, 9, 0, 0, 7)
-      g.fill()
-      g.stroke()
-    },
     coat() {
       g.lineWidth = 4
       g.beginPath()
@@ -4827,61 +4837,6 @@
       g.lineWidth = 1.5
       g.stroke()
     },
-    range() {
-      box(18, -70, 92, 70, '#000')
-      box(28, -56, 34, 30)
-      box(70, -56, 30, 44)
-      g.fillStyle = '#000'
-      g.fillRect(88, -TALL + 4, 12, TALL - 74)
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(44, -82, 15, 12, 0, 0, 7)
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      g.moveTo(58, -84)
-      g.lineTo(70, -94)
-      g.moveTo(36, -94)
-      g.quadraticCurveTo(44, -106, 52, -94)
-      g.stroke()
-    },
-    ktable() {
-      g.fillStyle = '#000'
-      g.fillRect(122, -56, 96, 7)
-      g.fillRect(128, -50, 6, 50)
-      g.fillRect(206, -50, 6, 50)
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(150, -64, 18, 9, 0, 3.14, 6.283)
-      g.closePath()
-      g.fill()
-      g.stroke()
-      box(184, -82, 14, 26)
-      g.beginPath()
-      g.arc(200, -70, 6, -1.4, 1.4)
-      g.stroke()
-    },
-    pots() {
-      g.fillStyle = '#000'
-      g.fillRect(120, -228, 100, 5)
-      g.lineWidth = 2
-      for (let i = 0; i < 4; i++) {
-        const x = 132 + i * 25,
-          d = 14 + (i % 2) * 8
-        g.beginPath()
-        g.moveTo(x, -223)
-        g.lineTo(x, -223 + d)
-        g.stroke()
-        g.beginPath()
-        g.arc(x, -223 + d + 9, 9, 0, 3.14)
-        g.closePath()
-        g.fillStyle = i % 2 ? '#fff' : '#000'
-        g.fill()
-        g.stroke()
-      }
-    },
     bench() {
       g.fillStyle = '#000'
       g.fillRect(150, -60, 76, 7)
@@ -4963,7 +4918,7 @@
     )
     const vw = W / S,
       gy = base / S,
-      ox = (vw - ROOM) / 2,
+      ox = houseX(vw),
       n = home.floors,
       ease = 1 - (1 - rise) ** 3
     // a tall house scrolls. At the top it stops with the roof clear of the buttons
@@ -4980,8 +4935,10 @@
     g.fillStyle = '#000'
     cypress(-62, 250, 56)
     cypress(-104, 190, 48)
-    cypress(ROOM + 64, 280, 60)
-    cypress(ROOM + 110, 200, 48)
+    cypress(ROOM + 64 + (garage() ? GAR : 0), 280, 60)
+    cypress(ROOM + 110 + (garage() ? GAR : 0), 200, 48)
+    garageDraw()
+    g.fillStyle = '#000'
     for (let f = 0; f < n; f++) {
       const top = f === n - 1 && f > 0,
         dy = top ? -(1 - ease) * 340 : 0
@@ -5233,11 +5190,465 @@
     g.fillRect(-ox - 20, -3, vw + 40, H / S + camY + 20)
     veil(base)
   }
+  // ---------- the wardrobe: things Joey wears. They change how he looks and nothing else ----------
+  // [id, name, note, price, where it is worn]
+  const WEAR = [
+    ['cap', 'Flat cap', 'Pulled low', 15, 'hat'],
+    ['top', 'Top hat', 'His ears go through it', 30, 'hat'],
+    ['crown', 'Paper crown', 'From a party he was not asked to', 60, 'hat'],
+    ['bow', 'Red bow tie', 'Tied by the boar, badly', 12, 'neck'],
+    ['scarf', 'Long red scarf', 'It flies out when he runs', 20, 'neck'],
+    ['ruff', 'Lace ruff', 'Stolen from a portrait', 40, 'neck'],
+    ['cape', 'Opera cape', 'Black, with a red lining', 80, 'neck'],
+    ['mono', 'Monocle', 'He cannot see through it', 25, 'face'],
+    ['wings', 'Butterfly mask', 'Like the one the countess wears', 45, 'face'],
+  ]
+  const SLOTS = { hat: 'Hats', neck: 'Neck', face: 'Face' }
+  const closet = () => home.wear || (home.wear = { own: [], on: {} })
+  const worn = (o, slot) => (o === P || o.me) && (home.wear ? home.wear.on[slot] : '')
+  // white with a black edge, so a piece reads against a white wall and against a black shape
+  const ink = (w = 7) => {
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = w
+    g.lineJoin = g.lineCap = 'round'
+  }
+  const both = () => {
+    g.fill()
+    g.stroke()
+  }
+  // Red is allowed at home. On a job color still belongs to the animals, so red cloth goes white there
+  const RED = '#c8102d'
+  const cloth = () => (g.fillStyle = mode === 'home' || mode === 'drive' ? RED : '#fff')
+  // behind his body
+  function wearBack(o, go) {
+    if (worn(o, 'neck') !== 'cape') return
+    const f = Math.sin(t * 3 + o.ph) * 10 * (0.3 + go)
+    g.save()
+    g.strokeStyle = '#000'
+    g.lineWidth = 7
+    g.lineJoin = 'round'
+    cloth()
+    g.beginPath()
+    g.moveTo(150, 268)
+    g.quadraticCurveTo(40 - go * 60, 330, 10 - go * 90 + f, 520)
+    g.lineTo(96 - go * 40 + f * 0.5, 548)
+    g.quadraticCurveTo(110, 400, 170, 300)
+    g.closePath()
+    both()
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.moveTo(150, 268)
+    g.quadraticCurveTo(40 - go * 60, 330, 10 - go * 90 + f, 520)
+    g.lineTo(52 - go * 62 + f * 0.8, 534)
+    g.quadraticCurveTo(80, 380, 160, 284)
+    g.fill()
+    g.restore()
+  }
+  // around his neck, over the coat
+  function wearNeck(o, go) {
+    const k = worn(o, 'neck')
+    if (!k) return
+    g.save()
+    ink()
+    if (k === 'bow') {
+      cloth()
+      for (const s of [-1, 1]) {
+        g.beginPath()
+        g.moveTo(166, 290)
+        g.lineTo(166 + s * 34, 272)
+        g.lineTo(166 + s * 34, 310)
+        g.closePath()
+        both()
+      }
+      g.beginPath()
+      g.arc(166, 290, 8, 0, 7)
+      both()
+    } else if (k === 'scarf') {
+      cloth()
+      const f = Math.sin(t * 5 + o.ph) * 12 * (0.25 + go)
+      g.beginPath()
+      g.moveTo(118, 282)
+      g.quadraticCurveTo(40 - go * 70, 286 - go * 30, -6 - go * 110, 330 - go * 50 + f)
+      g.lineTo(6 - go * 104, 362 - go * 50 + f)
+      g.quadraticCurveTo(60 - go * 60, 318 - go * 24, 124, 306)
+      g.closePath()
+      both()
+      g.beginPath()
+      g.moveTo(108, 262)
+      g.quadraticCurveTo(140, 284, 178, 276)
+      g.lineTo(176, 302)
+      g.quadraticCurveTo(138, 310, 104, 288)
+      g.closePath()
+      both()
+    } else if (k === 'ruff') {
+      for (let i = 0; i < 6; i++) {
+        g.beginPath()
+        g.ellipse(106 + i * 15, 276 + Math.sin(i * 1.3) * 3 + i * 1.5, 12, 20, 0.2, 0, 7)
+        both()
+      }
+    } else if (k === 'cape') {
+      // the clasp and collar of the cape
+      g.beginPath()
+      g.moveTo(112, 258)
+      g.lineTo(176, 282)
+      g.lineTo(168, 300)
+      g.lineTo(104, 284)
+      g.closePath()
+      both()
+      g.fillStyle = '#000'
+      g.beginPath()
+      g.arc(170, 290, 6, 0, 7)
+      g.fill()
+    }
+    g.restore()
+  }
+  // on his head and over his eyes. Drawn with the head, so it tips and bobs with it
+  function wearHead(o) {
+    const hat = worn(o, 'hat'),
+      face = worn(o, 'face')
+    g.save()
+    if (face === 'wings') {
+      ink(5)
+      for (const [x, y, rx, ry, a] of [
+        [150, 222, 26, 16, -0.5],
+        [192, 220, 20, 13, 0.5],
+        [150, 244, 17, 10, 0.4],
+        [190, 242, 13, 8, -0.4],
+      ]) {
+        g.beginPath()
+        g.ellipse(x, y, rx, ry, a, 0, 7)
+        both()
+      }
+      g.fillStyle = '#000'
+      g.beginPath()
+      g.ellipse(170, 230, 10, 6, 0.25, 0, 7)
+      g.fill()
+    } else if (face === 'mono') {
+      g.strokeStyle = '#fff'
+      g.lineWidth = 6
+      g.beginPath()
+      g.arc(173, 229, 19, 0, 7)
+      g.stroke()
+      g.lineWidth = 3
+      g.beginPath()
+      g.moveTo(166, 247)
+      g.quadraticCurveTo(150, 290, 168, 322)
+      g.stroke()
+    }
+    if (hat) ink()
+    if (hat === 'top') {
+      g.beginPath()
+      g.rect(112, 96, 78, 92)
+      both()
+      g.fillStyle = '#000'
+      g.fillRect(112, 162, 78, 20)
+      ink()
+      g.beginPath()
+      g.rect(88, 184, 124, 14)
+      both()
+    } else if (hat === 'cap') {
+      g.beginPath()
+      g.moveTo(100, 196)
+      g.quadraticCurveTo(104, 156, 150, 158)
+      g.quadraticCurveTo(190, 160, 196, 190)
+      g.lineTo(226, 200)
+      g.lineTo(196, 204)
+      g.closePath()
+      both()
+    } else if (hat === 'crown') {
+      g.beginPath()
+      g.moveTo(108, 194)
+      g.lineTo(104, 136)
+      g.lineTo(126, 164)
+      g.lineTo(148, 128)
+      g.lineTo(170, 164)
+      g.lineTo(192, 136)
+      g.lineTo(190, 194)
+      g.closePath()
+      both()
+    }
+    g.restore()
+  }
+  // buy it and put it on, or put on and take off what he already has
+  function dress(id) {
+    const it = WEAR.find(i => i[0] === id),
+      w = closet()
+    if (!it) return
+    if (!w.own.includes(id)) {
+      if (home.wheat < it[3]) return
+      home.wheat -= it[3]
+      w.own.push(id)
+      w.on[it[4]] = id
+      snd('score')
+    } else w.on[it[4]] = w.on[it[4]] === id ? '' : id
+    save()
+    purse()
+    rail()
+  }
+  function rail() {
+    const w = closet()
+    $('wpurse').textContent =
+      `You have ${coins(home.wheat)}. Clothes change how Joey looks, nothing else.`
+    $('wlist').innerHTML = Object.keys(SLOTS)
+      .map(
+        s =>
+          `<div><span><b>${SLOTS[s]}</b><small></small></span></div>` +
+          WEAR.filter(i => i[4] === s)
+            .map(([id, name, note, cost]) => {
+              const has = w.own.includes(id),
+                on = w.on[s] === id
+              return `<div><span><b>${name}</b><small>${note}</small></span><button data-wear="${id}" aria-pressed="${on}" ${!has && home.wheat < cost ? 'disabled' : ''}>${on ? 'Take off' : has ? 'Wear' : coins(cost)}</button></div>`
+            })
+            .join('')
+      )
+      .join('')
+  }
+  // Joey in the mirror, on the wardrobe card
+  const mirror = puppet(0, 0, 1, { me: 1 })
+  function mirrorDraw() {
+    const c = $('wsee'),
+      keep = g
+    if ($('closet').hidden || !c.getContext) return
+    g = c.getContext('2d')
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, c.width, c.height)
+    // from his ears to his waist
+    g.setTransform(2.4, 0, 0, 2.4, c.width / 2 + 6, c.height + 150)
+    rabbit(mirror)
+    g = keep
+  }
+
+  // ---------- the garage, the car, and a drive by the sea ----------
+  const GAR = 250 // how far the garage reaches past the house wall
+  const garage = () => home.own.includes('garage')
+  let panX = 30
+  // where the house's left wall sits on screen. With a garage on a narrow screen, the view follows Joey
+  function houseX(vw) {
+    const world = ROOM + (garage() ? GAR : 0)
+    const want =
+      vw >= world + 60 ? (vw - world) / 2 : Math.max(vw - world - 30, Math.min(30, vw * 0.38 - P.x))
+    panX = garage() ? panX + (want - panX) * 0.12 : want
+    return panX
+  }
+  // The owner's long black car, nose to the right, with its wheels turning in the arches.
+  // x, y: the ground under its middle. The picture is 330 wide.
+  function car(x, y, tilt, roll, k = 1) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(tilt)
+    g.scale(k, k)
+    const h = pic('car', -165, 330),
+      w =
+        IMG.carwheel ||
+        (IMG.carwheel = Object.assign(new Image(), { src: IMGDIR + 'carwheel.png' }))
+    if (h && w.complete && w.naturalWidth)
+      for (const [wx, wy] of [
+        [-116, -18.5],
+        [76.5, -17],
+      ]) {
+        g.save()
+        g.translate(wx, wy)
+        g.rotate(roll)
+        g.drawImage(w, -18.5, -18.5, 37, 37)
+        g.restore()
+      }
+    g.restore()
+  }
+  // the garage against the house's right wall, door open
+  function garageDraw() {
+    if (!garage()) return
+    const x = ROOM,
+      h = 168
+    g.save()
+    g.lineJoin = 'round'
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = 6
+    g.fillRect(x, -h, GAR - 8, h)
+    g.strokeRect(x, -h, GAR - 8, h)
+    // the roof, and the dark inside
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.moveTo(x - 6, -h)
+    g.lineTo(x + GAR + 4, -h)
+    g.lineTo(x + GAR - 20, -h - 34)
+    g.lineTo(x + 14, -h - 34)
+    g.closePath()
+    g.fill()
+    g.fillStyle = '#e9e9e9'
+    g.fillRect(x + 14, -h + 26, GAR - 36, h - 26)
+    g.strokeRect(x + 14, -h + 26, GAR - 36, h - 26)
+    // the rolled-up door
+    g.fillStyle = '#000'
+    for (let i = 0; i < 3; i++) g.fillRect(x + 14, -h + 26 + i * 7, GAR - 36, 3)
+    if (home.own.includes('car')) car(x + GAR / 2 - 6, -3, 0, 0, 0.62)
+    g.restore()
+  }
+  // The drive. Nothing to win, nothing to lose, nobody to hide from.
+  let DR = null
+  const road = x => Math.sin(x / 310) * 30 + Math.sin(x / 113 + 1.3) * 12
+  function drive() {
+    if (!home.own.includes('car')) return
+    clear()
+    size()
+    mode = 'drive'
+    document.body.classList.remove('home')
+    document.body.classList.add('drive')
+    DR = { x: 0, v: 60, roll: 0, t: 0 }
+    key.left = key.right = 0
+    $('tip').textContent =
+      'Hold right to go faster, left to slow down. There is nothing to win here.'
+    tune()
+  }
+  function park() {
+    document.body.classList.remove('drive')
+    DR = null
+    goHome()
+    tune()
+  }
+  function driveStep(dt) {
+    const want = key.right ? 250 : key.left ? 24 : 80
+    DR.v += (want - DR.v) * Math.min(1, dt * 0.9)
+    DR.x += DR.v * dt
+    DR.roll += (DR.v * dt) / 16
+    DR.t += dt
+    if (DR.t > 9) $('tip').textContent = ''
+  }
+  function driveDraw() {
+    const vw = W / S,
+      vh = H / S,
+      hz = vh * 0.5, // the horizon
+      base = vh * (H < 480 ? 0.74 : 0.7),
+      x0 = DR.x,
+      sx = vw * 0.66,
+      at = vw * 0.36 // where the car sits on screen
+    g.setTransform(DPR * S, 0, 0, DPR * S, 0, 0)
+    // the evening sky, darker overhead
+    const sky = g.createLinearGradient(0, 0, 0, hz)
+    sky.addColorStop(0, '#8d8d8d')
+    sky.addColorStop(0.7, '#c9c9c9')
+    sky.addColorStop(1, '#e4e4e4')
+    g.fillStyle = sky
+    g.fillRect(0, 0, vw, hz)
+    // long thin clouds
+    g.fillStyle = '#efefef'
+    for (let i = 0; i < 5; i++) {
+      const w = 150 + rnd(i * 7) * 170,
+        x = ((i * 260 - x0 * 0.012 * (1 + i * 0.2)) % (vw + 400)) - 200,
+        cx = x < -200 ? x + vw + 400 : x
+      g.beginPath()
+      g.ellipse(cx, hz * (0.2 + rnd(i * 3) * 0.45), w / 2, 5 + rnd(i) * 4, 0, 0, 7)
+      g.fill()
+    }
+    // the sun, low and wide, cut by bands of sky where it meets the sea
+    const r = Math.min(110, vw * 0.2),
+      sy = hz - r * 0.35
+    g.fillStyle = '#fff'
+    g.beginPath()
+    g.arc(sx, sy, r, 0, 7)
+    g.fill()
+    g.fillStyle = '#d6d6d6'
+    for (let i = 0; i < 4; i++) g.fillRect(sx - r, hz - 8 - i * 15, r * 2, 2 + i * 1.2)
+    // the sea
+    const sea = g.createLinearGradient(0, hz, 0, vh)
+    sea.addColorStop(0, '#9c9c9c')
+    sea.addColorStop(1, '#5a5a5a')
+    g.fillStyle = sea
+    g.fillRect(0, hz, vw, vh - hz)
+    // the sun's path on the water, and glints either side of it
+    g.fillStyle = '#fff'
+    for (let i = 0; i < 16; i++) {
+      const y = hz + 5 + i * i * 0.9 + i * 5,
+        w = r * (1.5 - i * 0.07) * (0.7 + 0.3 * Math.sin(t * 1.6 + i * 1.9))
+      g.fillRect(sx - w / 2 + Math.sin(t * 0.9 + i) * 6, y, w, 2 + i * 0.22)
+    }
+    g.fillStyle = '#e2e2e2'
+    for (let i = 0; i < 26; i++) {
+      const y = hz + 8 + rnd(i * 5 + 1) * (base - hz - 30),
+        px = (rnd(i * 9 + 2) * (vw + 80) - x0 * 0.03 * (1 + (y - hz) * 0.012)) % (vw + 80),
+        gx = px < 0 ? px + vw + 80 : px
+      if (Math.sin(t * 1.4 + i * 2.4) > 0.1) g.fillRect(gx - 40, y, 10 + rnd(i) * 22, 1.6)
+    }
+    // a far headland with a lighthouse
+    const far = x => hz + 4 - Math.max(0, 46 - Math.abs(x - (vw * 0.2 - x0 * 0.004)) * 0.16)
+    g.fillStyle = '#b4b4b4'
+    g.beginPath()
+    g.moveTo(0, hz + 5)
+    for (let x = 0; x <= vw * 0.6; x += 12) g.lineTo(x, far(x))
+    g.lineTo(vw * 0.6, hz + 5)
+    g.fill()
+    const lx = vw * 0.2 - x0 * 0.004
+    g.fillRect(lx - 4, hz - 72, 8, 32)
+    g.fillRect(lx - 7, hz - 78, 14, 7)
+    // gulls
+    g.strokeStyle = '#000'
+    g.lineWidth = 2
+    for (let i = 0; i < 4; i++) {
+      const gx =
+          ((((i * 331 + t * (9 + i * 3) - x0 * 0.02) % (vw + 100)) + vw + 100) % (vw + 100)) - 50,
+        gy = hz * (0.3 + i * 0.12) + Math.sin(t * 0.7 + i) * 8,
+        f = Math.sin(t * 5 + i * 2) * 4
+      g.beginPath()
+      g.moveTo(gx - 9, gy - f)
+      g.quadraticCurveTo(gx - 4, gy - 5, gx, gy)
+      g.quadraticCurveTo(gx + 4, gy - 5, gx + 9, gy - f)
+      g.stroke()
+    }
+    // hills behind the road
+    for (const [p, c, h, l, up] of [
+      [0.18, '#7b7b7b', 60, 520, 46],
+      [0.42, '#4a4a4a', 40, 330, 18],
+    ]) {
+      g.fillStyle = c
+      g.beginPath()
+      g.moveTo(0, vh)
+      for (let x = 0; x <= vw + 16; x += 16)
+        g.lineTo(x, base - up - h * (0.5 + 0.5 * Math.sin((x + x0 * p) / l + p * 9)))
+      g.lineTo(vw + 16, vh)
+      g.fill()
+    }
+    // the road, along the top of the nearest hill
+    const top = x => base + road(x + x0 - at)
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.moveTo(0, vh)
+    for (let x = 0; x <= vw + 10; x += 10) g.lineTo(x, top(x))
+    g.lineTo(vw + 10, vh)
+    g.fill()
+    // its far edge as a thin white line, and white posts along it
+    g.strokeStyle = '#fff'
+    g.lineWidth = 2
+    g.beginPath()
+    for (let x = 0; x <= vw + 10; x += 10) g.lineTo(x, top(x) + 16)
+    g.stroke()
+    g.setLineDash([26, 30])
+    g.lineDashOffset = x0
+    g.lineWidth = 3
+    g.beginPath()
+    for (let x = 0; x <= vw + 10; x += 10) g.lineTo(x, top(x) + 34)
+    g.stroke()
+    g.setLineDash([])
+    g.fillStyle = '#000'
+    for (let i = Math.floor((x0 - at) / 150) - 1; i * 150 - x0 + at < vw + 60; i++) {
+      const x = i * 150 - x0 + at
+      if (rnd(i * 13 + 5) < 0.3) {
+        g.save()
+        g.translate(x, top(x) + 4)
+        cypress(0, 90 + rnd(i) * 70, 20)
+        g.restore()
+      } else g.fillRect(x - 2, top(x) - 20, 4, 24)
+    }
+    const slope = (road(x0 + 8) - road(x0 - 8)) / 16
+    car(at, top(at) + 2 + Math.sin(DR.roll * 0.7) * 0.6, Math.atan(slope), DR.roll)
+    veil(H)
+  }
+
   cv.addEventListener('pointerdown', e => {
     if (mode !== 'home' || !pet) return
-    const vw = W / S,
-      base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
-      x = e.clientX / S - (vw - ROOM) / 2,
+    const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
+      x = e.clientX / S - panX,
       y = e.clientY / S - base / S - camY + lift(pet)
     if (Math.abs(x - pet.x) < 95 && y < 12 && y > -125) {
       pet.hop = 0.4
@@ -5384,6 +5795,22 @@
     $('store').hidden = false
     $('shut').focus()
   }
+  $('wear').onclick = () => {
+    key.left = key.right = 0
+    rail()
+    $('closet').hidden = false
+    $('wshut').focus()
+  }
+  $('wshut').onclick = () => {
+    $('closet').hidden = true
+    $('wshut').blur()
+  }
+  $('wlist').onclick = e => {
+    const b = e.target.closest('[data-wear]')
+    if (b) dress(b.dataset.wear)
+  }
+  $('drive').onclick = drive
+  $('park').onclick = park
   $('shut').onclick = () => {
     $('store').hidden = true
     $('shut').blur()
@@ -5448,6 +5875,7 @@
           }
           tune()
           draw()
+          mirrorDraw()
         } else acc = 0
         requestAnimationFrame(loop)
       }
@@ -5455,6 +5883,12 @@
       if (location.hash === '#test' || window.WB_HEADLESS)
         window.__wb = {
           replay,
+          dress,
+          drive,
+          park,
+          get dr() {
+            return DR
+          },
           get rec() {
             return rec && { v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }
           },

@@ -5,7 +5,7 @@ Chapter 1 is finished and playable. This file explains how it works, which rules
 ## Rules of the game that must hold
 
 1. Black hides, white exposes. Joey is hidden only when he stands still against a black shape that has no fresh paint on it.
-2. The animals are the only color on screen. No red alerts, colored buttons or colored furniture. Paint and the boar button count as the animal's color.
+2. On a job, the animals are the only color on screen. No red alerts or colored buttons. Paint and the boar button count as the animal's color. The owner allows one more color, red, at home: in the house, the wardrobe, the garage and on the drive. Red never appears in a chapter or on tonight's job, so clothes that are red at home are drawn white there.
 3. An animal's power always costs cover: it leaves paint that nobody can hide against until it fades.
 4. A perfect unseen run and a perfect daring run must tie in every level that has a score.
 5. Nothing bought with real money may affect a mission. No energy timers, paid random boxes or player marketplace.
@@ -149,6 +149,22 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## Wardrobe (built)
+
+Nine pieces Joey can wear, in three places: hats, neck and face (`WEAR` in `game.js`). They are bought with coins from the "Wardrobe" button in the house, shown on him in a mirror on the card, and worn in the house, in chapters and on tonight's job. One piece per place. They are saved as `home.wear`: `own`, and `on` by place.
+
+Clothes are drawn only. No rule reads them, so cover, sight, score and the server's replay are the same dressed or not, and a test checks that. The scarf, the bow tie and the cape's lining are red at home and white on a job (`cloth()`), because on a job color belongs to the animals. They cost coins only. Selling them for real money is not built: it needs the owner's choice of a payment service and the lawyer's review first.
+
+## Garage, car and the drive (built)
+
+The shop has a "Garage" shelf (`MOTOR`): the garage for 250 coins, then the car for 400. The garage is built on the right side of the house. On a narrow screen the view follows Joey so it comes into sight when he walks right.
+
+With the car, a "Drive" button appears. The drive is its own mode, `drive`: a road along the hills above the sea at sunset. The car rolls by itself; right goes faster, left slower. There is no score, no coins, no guards and no end. "Drive home" goes back to the house. The evening is drawn in black, white and grey; the car carries its red.
+
+The car, its wheel and eight pieces of furniture are the owner's pictures (`pic()` fetches each the first time it is wanted): pet bed, canopy bed, fitted kitchen, Gatling gun, sofa, armchair, marble table, and the standing lamp. A birdcage picture stands in the Lounge. The code-drawn straw bed, four-poster, range, kitchen table, hanging pots and lamp are removed at the owner's request; a save that owned one now owns the picture that took its place (pet bed, canopy bed, fitted kitchen).
+
+`docs/warbunny/ART-LIST.md` lists every piece the house can hold, with sizes, for whoever draws them.
+
 ## Leaderboard (built)
 
 The board card has two boards. "Tonight" is the nightly job, as before. "All time" is each player's best score from every night, added up, with the number of nights beside it. The server keeps the total when it writes a night's score (`api/_lib/submit.js`), so a browser cannot write it. Playing more nights raises a total; replaying one night only counts its best run.
@@ -191,7 +207,7 @@ The outline's "hide while walking slowly" became the soft-step mask, because the
 
 ## The house (built)
 
-Six rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop. Building one costs 40, 90, 150, 220, then 300 coins. Each room has its own furniture in the shop, 23 pieces in all, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
+Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge. Building one costs 40, 90, 150, 220, 300, then 400 coins. Each room has its own furniture in the shop, 30 pieces in all, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
 
 ## Known weak spots
 

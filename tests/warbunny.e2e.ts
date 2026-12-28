@@ -941,7 +941,7 @@ test('the long stay, the small flash and the soft-step mask each change a chapte
   expect(r.stay).toBeCloseTo(11.7, 5)
 })
 
-test('the house grows to six rooms, and furniture waits for its room', async ({ page }) => {
+test('the house grows to seven rooms, and furniture waits for its room', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(String(e)))
   // a save from before the kitchen and the workshop still loads
@@ -951,7 +951,7 @@ test('the house grows to six rooms, and furniture waits for its room', async ({ 
       JSON.stringify({
         wheat: 2000,
         floors: 4,
-        own: ['rug', 'tub'],
+        own: ['rug', 'tub', 'bed', 'four', 'range', 'pots'],
         ch: 0,
         done: 1,
         boar: 'Biscuit',
@@ -964,20 +964,20 @@ test('the house grows to six rooms, and furniture waits for its room', async ({ 
     ;(window as any).__stop = 1
     w.goHome()
     const start = { floors: w.home.floors, own: [...w.home.own] }
-    // the range belongs in the kitchen, which is not built yet
-    w.buy('range')
-    const early = w.home.own.includes('range')
+    // the Gatling gun belongs in the workshop, which is not built yet
+    w.buy('gatling')
+    const early = w.home.own.includes('gatling')
     w.buy('floor')
-    w.buy('range')
-    const kitchen = w.home.floors === 5 && w.home.own.includes('range')
+    w.buy('kitchen')
+    const kitchen = w.home.floors === 5 && w.home.own.includes('kitchen')
     w.buy('floor')
-    w.buy('floor') // there is no seventh room
-    for (const k of ['ktable', 'pots', 'bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward'])
-      w.buy(k)
+    w.buy('floor')
+    w.buy('floor') // there is no eighth room
+    for (const k of ['bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward']) w.buy(k)
     for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
     document.getElementById('shop')!.click()
     const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
-    for (let f = 0; f < 6; f++) {
+    for (let f = 0; f < 7; f++) {
       w.s.P.f = f
       for (let i = 0; i < 30; i++) {
         w.step(1 / 60)
@@ -994,14 +994,24 @@ test('the house grows to six rooms, and furniture waits for its room', async ({ 
       rows,
     }
   })
-  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub'] })
+  // pieces drawn in code before the owner's pictures came are swapped for the pictures
+  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub', 'petbed', 'canopy', 'kitchen'] })
   expect(r.early).toBe(false)
   expect(r.kitchen).toBe(true)
-  expect(r.floors).toBe(6)
+  expect(r.floors).toBe(7)
   expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
   expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
-  expect(r.wheat).toBe(2000 - 220 - 300 - 235 - 60)
-  for (const k of ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Decor'])
+  expect(r.wheat).toBe(2000 - 220 - 300 - 400 - 165 - 60)
+  for (const k of [
+    'Hall',
+    'Washroom',
+    'Bedroom',
+    'Attic',
+    'Kitchen',
+    'Workshop',
+    'Lounge',
+    'Decor',
+  ])
     expect(r.rows).toContain(k)
   expect(r.rows.some((k: string) => k.startsWith('Build the'))).toBe(false)
   expect(errors).toEqual([])
@@ -1496,7 +1506,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v1')
+          const c = await caches.open('warbunny-v2')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -1536,4 +1546,235 @@ test('after one visit the game opens and plays with no connection', async ({
   await page.waitForTimeout(800)
   expect(errors).toEqual([])
   await context.setOffline(false)
+})
+
+test('the wardrobe sells clothes that change how Joey looks and nothing else', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.wheat = 100
+    w.goHome()
+  })
+  await page.click('#wear')
+  await expect(page.locator('#closet')).toBeVisible()
+  // nine pieces in three places, priced in coins
+  await expect(page.locator('#wlist [data-wear]')).toHaveCount(9)
+  await expect(page.locator('[data-wear=top]')).toHaveText('30 coins')
+  const ink = () =>
+    page.locator('#wsee').evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let dark = 0,
+        color = 0
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 60) dark++
+        if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) color++
+      }
+      return { dark, color }
+    })
+  await page.waitForTimeout(200)
+  const bare = await ink()
+  expect(bare.dark).toBeGreaterThan(2000)
+  // buying puts it on
+  await page.click('[data-wear=top]')
+  await expect(page.locator('[data-wear=top]')).toHaveText('Take off')
+  await expect(page.locator('#wpurse')).toContainText('You have 70 coins.')
+  // too dear for now
+  await expect(page.locator('[data-wear=cape]')).toBeDisabled()
+  await page.evaluate(() => (window as any).__wb.dress('scarf'))
+  await page.waitForTimeout(200)
+  const dressed = await ink()
+  expect(dressed.dark).not.toBe(bare.dark)
+  // red is allowed at home: the scarf is red in the mirror
+  expect(dressed.color).toBeGreaterThan(200)
+  // one piece in each place: a second hat replaces the first, and both stay owned
+  await page.click('[data-wear=cap]')
+  await expect(page.locator('[data-wear=cap]')).toHaveText('Take off')
+  await expect(page.locator('[data-wear=top]')).toHaveText('Wear')
+  await page.click('[data-wear=cap]')
+  await expect(page.locator('[data-wear=cap]')).toHaveText('Wear')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
+  expect(saved.wheat).toBe(100 - 30 - 20 - 15)
+  expect(saved.wear.own.sort()).toEqual(['cap', 'scarf', 'top'])
+  expect(saved.wear.on).toEqual({ hat: '', neck: 'scarf' })
+  await page.click('#wshut')
+  // dressed, he hides, is seen and scores exactly as before
+  const same = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const run = () => {
+      w.go(0)
+      w.endTalk()
+      const out = []
+      for (let i = 0; i < 600; i++) {
+        w.key.right = i > 30 ? 1 : 0
+        w.step(1 / 60)
+        if (i % 60 === 0) out.push([Math.round(w.s.P.x), w.hidden() ? 1 : 0, w.s.P.hp])
+      }
+      w.key.right = 0
+      w.draw()
+      // on a job color still belongs to the animals: red cloth is drawn white there
+      const c = document.getElementById('c') as HTMLCanvasElement,
+        d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let color = 0
+      for (let i = 0; i < d.length; i += 4)
+        if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) color++
+      out.push(['color', color])
+      return JSON.stringify(out)
+    }
+    w.dress('top')
+    w.dress('cape')
+    const a = run()
+    w.home.wear = { own: [], on: {} }
+    return { same: a === run(), color: JSON.parse(a).pop()[1] }
+  })
+  expect(same.same).toBe(true)
+  expect(same.color).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('a garage and a car can be bought, and the car goes for a drive by the sea', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.home.wheat = 700
+    w.goHome()
+  })
+  await expect(page.locator('#drive')).toBeHidden()
+  await page.click('#shop')
+  // the car needs somewhere to live
+  await expect(page.locator('[data-buy=car]')).toBeDisabled()
+  await expect(page.locator('[data-buy=car]')).toHaveText('Locked')
+  await page.click('[data-buy=garage]')
+  await expect(page.locator('[data-buy=car]')).toHaveText('400 coins')
+  await page.click('[data-buy=car]')
+  await expect(page.locator('#purse')).toContainText('You have 50 coins.')
+  await page.click('#shut')
+  await page.waitForTimeout(300)
+  await expect(page.locator('#drive')).toBeVisible()
+  await page.click('#drive')
+  const w = () =>
+    page.evaluate(() => {
+      const b = (window as any).__wb
+      return { mode: b.s.mode, x: b.dr && b.dr.x, v: b.dr && b.dr.v }
+    })
+  expect((await w()).mode).toBe('drive')
+  await expect(page.locator('#park')).toBeVisible()
+  await expect(page.locator('#bar')).toBeHidden()
+  await expect(page.locator('#jump')).toBeHidden()
+  // it rolls along by itself, and faster when asked
+  await page.waitForTimeout(700)
+  const slow = await w()
+  expect(slow.x).toBeGreaterThan(10)
+  await page.keyboard.down('ArrowRight')
+  await page.waitForTimeout(2500)
+  const fast = await w()
+  await page.keyboard.up('ArrowRight')
+  expect(fast.v).toBeGreaterThan(slow.v + 40)
+  // the evening itself is black, white and grey. Only the car has red in it
+  const color = await page.locator('#c').evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, Math.floor(c.height * 0.45)).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 40)
+      if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) n++
+    return n
+  })
+  expect(color).toBe(0)
+  // nothing is won or lost on a drive
+  await page.click('#park')
+  expect((await w()).mode).toBe('home')
+  await expect(page.locator('#park')).toBeHidden()
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
+  expect(saved.wheat).toBe(50)
+  expect(saved.own).toEqual(expect.arrayContaining(['garage', 'car']))
+  expect(errors).toEqual([])
+})
+
+test('the drawn furniture and the car are pictures that load, and each is sold in its room', async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    w.home.wheat = 5000
+    w.home.floors = 7
+    w.goHome()
+    const ids = [
+      'petbed',
+      'canopy',
+      'kitchen',
+      'gatling',
+      'sofa',
+      'armchair',
+      'lowtable',
+      'cage',
+      'garage',
+      'car',
+    ]
+    for (const k of ids) w.buy(k)
+    const names = [
+      'petbed',
+      'canopy',
+      'kitchen',
+      'gatling',
+      'sofa',
+      'armchair',
+      'lowtable',
+      'cage',
+      'lamp2',
+      'car',
+      'carwheel',
+    ]
+    const sizes = await Promise.all(
+      names.map(
+        n =>
+          new Promise<number>(done => {
+            const i = new Image()
+            i.onload = () => done(i.naturalWidth)
+            i.onerror = () => done(0)
+            i.src = `images/warbunny/${n}.png`
+          })
+      )
+    )
+    // every room is drawn with its pictures in place
+    for (let f = 0; f < 7; f++) {
+      w.s.P.f = f
+      for (let i = 0; i < 20; i++) {
+        w.step(1 / 60)
+        w.draw()
+      }
+    }
+    return { own: w.home.own, sizes, spent: 5000 - w.home.wheat }
+  })
+  expect(r.own).toEqual(
+    expect.arrayContaining([
+      'petbed',
+      'canopy',
+      'kitchen',
+      'gatling',
+      'sofa',
+      'armchair',
+      'lowtable',
+      'car',
+    ])
+  )
+  expect(r.sizes.every((n: number) => n > 100)).toBe(true)
+  expect(r.spent).toBe(45 + 120 + 160 + 140 + 110 + 70 + 60 + 55 + 250 + 400)
+  // the drawn stand-ins are gone from the shop
+  await page.click('#shop')
+  for (const k of ['bed', 'four', 'range', 'ktable', 'pots'])
+    await expect(page.locator(`[data-buy=${k}]`)).toHaveCount(0)
+  // red is allowed in the house: the sofa and the car show it
+  await page.waitForTimeout(500)
+  const red = await page.locator('#c').evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] < 70 && d[i + 2] < 90) n++
+    return n
+  })
+  expect(red).toBeGreaterThan(50)
 })
