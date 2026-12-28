@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import fs from 'fs'
+import path from 'path'
 
 // The game exposes window.__wb only when the address ends in #test.
 const open = async (page: any) => {
@@ -1263,7 +1265,7 @@ test('with settings the board button shows, and Firebase is not contacted until 
 // A stand-in for Firebase, so sign-in and the board can be tested without a network.
 const fakeKit = () => {
   const w = window as any
-  const S: any = (w.__fake = { user: null, docs: {}, sent: [], made: [], heard: [] })
+  const S: any = (w.__fake = { user: null, docs: {}, sent: [], made: [], heard: [], asked: [] })
   w.WB_TEST_ONLINE = {
     kit: {
       initializeApp: () => ({}),
@@ -1288,12 +1290,21 @@ const fakeKit = () => {
       query: (c: string) => c,
       orderBy: () => 0,
       limit: () => 0,
-      getDocs: async () => ({
-        docs: [
-          { data: () => ({ uid: 'u9', name: 'Bold Wren 31<b>', score: 2850 }) },
-          { data: () => ({ uid: 'u1', name: 'Me', score: 2300 }) },
-        ],
-      }),
+      getDocs: async (q: string) => (
+        S.asked.push(q),
+        {
+          docs:
+            q === 'nights/all/scores'
+              ? [
+                  { data: () => ({ uid: 'u1', name: 'Me', score: 9100, nights: 4 }) },
+                  { data: () => ({ uid: 'u7', name: 'Calm Otter 12', score: 2400, nights: 1 }) },
+                ]
+              : [
+                  { data: () => ({ uid: 'u9', name: 'Bold Wren 31<b>', score: 2850 }) },
+                  { data: () => ({ uid: 'u1', name: 'Me', score: 2300 }) },
+                ],
+        }
+      ),
     },
   }
 }
@@ -1371,4 +1382,141 @@ test('13 and up can make an account, gets a made-up name, and a finished job is 
   })
   await page.waitForTimeout(300)
   expect(sent.length).toBe(1)
+})
+
+test('the leaderboard has a board for tonight and one for all time', async ({ page }) => {
+  await page.addInitScript(fakeKit)
+  await page.goto('/warbunny.html#test')
+  await expect(page.locator('#lb')).toHaveText('Leaderboard')
+  await page.click('#lb')
+  await expect(page.locator('#board h2')).toHaveText('Leaderboard')
+  // tonight first
+  await expect(page.locator('#bt-now')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#bl li').first()).toHaveText('Bold Wren 31<b> 2850')
+  // then every night added up, with how many nights that is
+  await page.click('#bt-all')
+  await expect(page.locator('#bt-all')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#bt-now')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#bl li')).toHaveText([
+    'Me 9100 4 nights',
+    'Calm Otter 12 2400 1 night',
+  ])
+  await expect(page.locator('#bd')).toContainText('added up')
+  expect(await page.evaluate(() => (window as any).__fake.asked.at(-1))).toBe('nights/all/scores')
+  // and back
+  await page.click('#bt-now')
+  await expect(page.locator('#bl li')).toHaveCount(2)
+  await expect(page.locator('#bl li').first()).toHaveText('Bold Wren 31<b> 2850')
+  await expect(page.locator('#bd')).toContainText('midnight at Greenwich')
+  // both buttons and the list fit on a phone
+  const box = await page.locator('#board > div').boundingBox()
+  const vp = page.viewportSize()!
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width)
+})
+
+test('the game can be put on a home screen with its own name and icon', async ({ page }) => {
+  await page.goto('/warbunny.html#test')
+  const href = await page.locator('link[rel=manifest]').getAttribute('href')
+  const m = await page.evaluate(h => fetch(h!).then(r => r.json()), href)
+  expect(m.name).toBe('War Bunny')
+  expect(m.start_url).toBe('/warbunny')
+  // no browser bars once it is installed
+  expect(m.display).toBe('fullscreen')
+  expect(m.icons.map((i: any) => i.sizes)).toEqual(['192x192', '512x512', '512x512'])
+  expect(m.icons.some((i: any) => i.purpose === 'maskable')).toBe(true)
+  // every icon is there and is the size it says
+  const touch = await page.locator('link[rel=apple-touch-icon]').getAttribute('href')
+  const icons = [...m.icons.map((i: any) => [i.src, i.sizes]), [touch, '180x180']]
+  for (const [src, sizes] of icons) {
+    const got = await page.evaluate(
+      s =>
+        new Promise<string>(done => {
+          const im = new Image()
+          im.onload = () => done(`${im.naturalWidth}x${im.naturalHeight}`)
+          im.onerror = () => done('missing')
+          im.src = s
+        }),
+      src
+    )
+    expect(got, src).toBe(sizes)
+  }
+  await expect(page.locator('meta[name=apple-mobile-web-app-capable]')).toHaveAttribute(
+    'content',
+    'yes'
+  )
+})
+
+test('the offline copy lists every picture the game has', async () => {
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8')
+  const listed = sw
+    .match(/const ART =\s*'([^']+)'/)![1]
+    .split(' ')
+    .sort()
+  const have = fs
+    .readdirSync(path.join(__dirname, '..', 'images', 'warbunny'))
+    .filter(f => f.endsWith('.png') && !f.startsWith('icon-'))
+    .map(f => f.slice(0, -4))
+    .sort()
+  expect(listed).toEqual(have)
+})
+
+test('after one visit the game opens and plays with no connection', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Only Chromium can cut the connection under a service worker here'
+  )
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/warbunny')
+  // the worker has taken over and stored the game
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const c = await caches.open('warbunny-v1')
+          return (await c.keys()).length
+        }),
+      { timeout: 20000 }
+    )
+    .toBeGreaterThan(60)
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10000 })
+    .toBe(true)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('#go')).not.toHaveText(/Loading|did not load/, { timeout: 15000 })
+  await expect(page.locator('#go')).toBeEnabled()
+  // every picture came from the stored copy
+  const broken = await page.evaluate(async () => {
+    const names = ['head', 'boar', 'lady', 'owl', 'wl4']
+    const res = await Promise.all(
+      names.map(n =>
+        fetch(`images/warbunny/${n}.png`).then(
+          r => r.ok,
+          () => false
+        )
+      )
+    )
+    return names.filter((_, i) => !res[i])
+  })
+  expect(broken).toEqual([])
+  // accounts and the board are not stored: they need the connection
+  expect(
+    await page.evaluate(() =>
+      fetch('/api/submit-run').then(
+        () => 'reached',
+        () => 'no'
+      )
+    )
+  ).toBe('no')
+  await page.click('#go')
+  await page.waitForTimeout(800)
+  expect(errors).toEqual([])
+  await context.setOffline(false)
 })

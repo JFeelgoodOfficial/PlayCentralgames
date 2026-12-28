@@ -116,6 +116,9 @@ test('the server refuses a run that does not arrive, then writes the score it wo
   const kept = (await fire.getDoc(fire.doc(db, 'nights', tonight, 'scores', uid))).data()
   assert.strictEqual(kept.score, score)
   assert.strictEqual(kept.name, 'Quiet Heron 42')
+  const total = (await fire.getDoc(fire.doc(db, 'nights', 'all', 'scores', uid))).data()
+  assert.strictEqual(total.score, score)
+  assert.strictEqual(total.nights, 1)
   assert.strictEqual((await post(submitRun, { run }, token)).error, 'resource-exhausted')
 })
 
@@ -125,6 +128,10 @@ test('deleting the account removes the name, the score and the sign-in', async (
   assert.strictEqual(out.gone, 1)
   assert.strictEqual(
     (await fire.getDoc(fire.doc(db, 'nights', tonight, 'scores', uid))).exists(),
+    false
+  )
+  assert.strictEqual(
+    (await fire.getDoc(fire.doc(db, 'nights', 'all', 'scores', uid))).exists(),
     false
   )
   await auth.signOut()

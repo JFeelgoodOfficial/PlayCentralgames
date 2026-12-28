@@ -23,6 +23,7 @@ The game contacts Firebase only when a player opens the board, or when that brow
 - An email and password, held by Firebase Authentication.
 - A made-up name: two words and a number, picked by the game. Players cannot type a name, so a name cannot carry personal details or abuse.
 - One best score per night, and a list of the nights the player has a score on, so deleting an account can find them.
+- A total for the all-time board: those best scores added up, and how many nights they cover. It is stored beside the nights at `nights/all/scores/{uid}` and only the server writes it, in the same step as the night's score.
 
 No birth date is kept or sent. The age check asks for a month and year, works out the answer in the browser, and keeps only "under 13" in that browser so the question is not asked twice. A player can delete the account, name and every score from the board panel.
 
@@ -91,7 +92,7 @@ This key is a password. Never put it in the repository, in a chat or in an email
    }
    ```
 
-2. Open a pull request with that change. On its preview, press "Tonight's board" on the first screen, make an account, run tonight's job, and check your score appears.
+2. Open a pull request with that change. On its preview, press "Leaderboard" on the first screen, make an account, run tonight's job, and check your score appears.
 3. If sign-in on the preview fails with "unauthorized domain", add the preview's address under Authorized domains as in part B.
 4. Press "Delete my account" twice and check the score is gone.
 5. Merge. To switch it off again, put `null` back.

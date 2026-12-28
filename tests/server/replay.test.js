@@ -102,10 +102,52 @@ test('a lower score does not replace a higher one', async () => {
   assert.strictEqual(db.m.get(`nights/${run.rec.date}/scores/u1`).score, 99999)
 })
 
+test('the all-time board adds up one best score per night', async () => {
+  const db = named(),
+    all = 'nights/all/scores/u1'
+  // a first night
+  await submit({ db, uid: 'u1', run: run.rec, now, stamp: 1 })
+  assert.deepStrictEqual(
+    { score: db.m.get(all).score, nights: db.m.get(all).nights, name: db.m.get(all).name },
+    { score: run.score, nights: 1, name: 'Quiet Heron 42' }
+  )
+  // the same run again later that night adds nothing
+  db.m.delete('limits/u1')
+  await submit({ db, uid: 'u1', run: run.rec, now, stamp: 2 })
+  assert.strictEqual(db.m.get(all).score, run.score)
+  assert.strictEqual(db.m.get(all).nights, 1)
+})
+
+test('a better run on a night that is already counted adds only the difference', async () => {
+  const db = named()
+  db.m.set(`nights/${run.rec.date}/scores/u1`, { uid: 'u1', score: 1000 })
+  db.m.set('nights/all/scores/u1', { uid: 'u1', score: 1500, nights: 2 })
+  await submit({ db, uid: 'u1', run: run.rec, now, stamp: 1 })
+  assert.strictEqual(db.m.get('nights/all/scores/u1').score, 500 + run.score)
+  assert.strictEqual(db.m.get('nights/all/scores/u1').nights, 2)
+})
+
+test('a first run on a new night adds to the total from earlier nights', async () => {
+  const db = named()
+  db.m.set('nights/all/scores/u1', { uid: 'u1', score: 700, nights: 3 })
+  await submit({ db, uid: 'u1', run: run.rec, now, stamp: 1 })
+  assert.strictEqual(db.m.get('nights/all/scores/u1').score, 700 + run.score)
+  assert.strictEqual(db.m.get('nights/all/scores/u1').nights, 4)
+})
+
+test('a worse run changes neither board', async () => {
+  const db = named()
+  db.m.set(`nights/${run.rec.date}/scores/u1`, { uid: 'u1', score: 99999 })
+  db.m.set('nights/all/scores/u1', { uid: 'u1', score: 99999, nights: 1 })
+  await submit({ db, uid: 'u1', run: run.rec, now, stamp: 1 })
+  assert.deepStrictEqual(db.m.get('nights/all/scores/u1'), { uid: 'u1', score: 99999, nights: 1 })
+})
+
 test('deleting an account removes the name and every score', async () => {
   const db = named()
   await submit({ db, uid: 'u1', run: run.rec, now, stamp: 1 })
   db.m.set('nights/2027-01-01/scores/u2', { uid: 'u2', score: 5 })
+  assert.ok(db.m.has('nights/all/scores/u1'))
   const out = await forget({ db, uid: 'u1' })
   assert.strictEqual(out.gone, 1)
   assert.deepStrictEqual([...db.m.keys()], ['nights/2027-01-01/scores/u2'])

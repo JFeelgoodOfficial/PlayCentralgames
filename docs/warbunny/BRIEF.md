@@ -149,6 +149,16 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## Leaderboard (built)
+
+The board card has two boards. "Tonight" is the nightly job, as before. "All time" is each player's best score from every night, added up, with the number of nights beside it. The server keeps the total when it writes a night's score (`api/_lib/submit.js`), so a browser cannot write it. Playing more nights raises a total; replaying one night only counts its best run.
+
+## Home screen and offline (built)
+
+`manifest.webmanifest` and the icons in `images/warbunny/icon-*.png` let a phone install War Bunny with its own name and icon, full screen. `sw.js` keeps a copy of the page, the game's code, its pictures and the two fonts, so the chapters, the house and the nightly job open with no connection. It handles nothing outside War Bunny: accounts, both boards and the rest of the site always use the network. A run finished offline is not sent later.
+
+When a picture is added to `images/warbunny/`, add its name to `ART` in `sw.js` (a test fails otherwise) and change `CACHE` to a new name when a picture is replaced.
+
 ## The film before Chapter 1 (built)
 
 Eight pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, Wrena locking the grain away, Wrena blaming Joey, Joey thrown out and his boar caged, the war, the lovers at the ball, the lovers slipping away to hire him. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.

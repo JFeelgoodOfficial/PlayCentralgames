@@ -39,7 +39,7 @@ async function start() {
   const boot = () => (ready = ready || init(cfg))
   const quiet = () => {
     $('lb').disabled = false
-    $('lb').textContent = 'Tonight\'s board'
+    $('lb').textContent = 'Leaderboard'
   }
   $('lb').onclick = async () => {
     $('lb').disabled = true
@@ -109,15 +109,26 @@ async function init(cfg) {
     if (!r.ok) throw Object.assign(new Error(out.message || 'failed'), { code: out.error })
     return out
   }
+  // two boards: tonight's job, and every night's best added up
+  let which = 'now'
   async function list() {
-    $('bd').textContent = `The same job for everyone, until midnight at Greenwich. ${night()}`
+    const all = which === 'all'
+    $('bt-now').setAttribute('aria-pressed', !all)
+    $('bt-all').setAttribute('aria-pressed', all)
+    $('bd').textContent = all
+      ? 'Each player\'s best score from every night, added up.'
+      : `The same job for everyone, until midnight at Greenwich. ${night()}`
+    $('bl').replaceChildren()
+    $('bme').textContent = ''
     try {
       const q = K.query(
-        K.collection(db, 'nights', night(), 'scores'),
+        K.collection(db, 'nights', all ? 'all' : night(), 'scores'),
         K.orderBy('score', 'desc'),
         K.limit(20)
       )
       const rows = (await K.getDocs(q)).docs.map(d => d.data())
+      // the player pressed the other board while this one was on its way
+      if (all !== (which === 'all')) return
       $('bl').replaceChildren(
         ...rows.map(r => {
           const li = document.createElement('li'),
@@ -125,15 +136,29 @@ async function init(cfg) {
           li.textContent = r.name + ' '
           b.textContent = r.score
           li.append(b)
+          if (all) {
+            const s = document.createElement('small')
+            s.textContent = ` ${r.nights} ${r.nights === 1 ? 'night' : 'nights'}`
+            li.append(s)
+          }
           if (user && r.uid === user.uid) li.className = 'me'
           return li
         })
       )
-      $('bme').textContent = rows.length ? '' : 'Nobody has finished tonight\'s job yet.'
+      $('bme').textContent = rows.length
+        ? ''
+        : all
+          ? 'Nobody is on the board yet.'
+          : 'Nobody has finished tonight\'s job yet.'
     } catch {
       $('bme').textContent = 'The board could not be read just now.'
     }
   }
+  for (const k of ['now', 'all'])
+    $('bt-' + k).onclick = () => {
+      which = k
+      list()
+    }
   function panel() {
     const under = localStorage.getItem('warbunny-age') === 'under'
     show('bin', !!user)
