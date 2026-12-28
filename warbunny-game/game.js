@@ -4286,14 +4286,12 @@
     // id, name, note, price, floor it stands on
     ['rug', 'Rag rug', '', 3, 0],
     ['bunt', 'Bunting', 'Hangs from the ceiling', 4, 0],
-    ['bed', 'Straw bed', 'The boar naps here', 5, 0],
     ['lamp', 'Standing lamp', '', 6, 0],
     ['paint', 'Portrait of the countess', 'Look at it closely', 10, 0],
     ['vane', 'Weathervane', 'For the roof. It turns with the wind', 8, 0],
     ['clock', 'Tall clock', 'It keeps time', 12, 0],
     ['tub', 'Bathtub', 'Saved for the octopus', 16, 1],
     ['books', 'Bookcase', '', 18, 1],
-    ['four', 'Four-poster bed', '', 22, 2],
     ['scope', 'Telescope', 'For watching the estate', 24, 2],
     ['coat', 'Coat stand', 'His scarf hangs here', 7, 0],
     ['mirror', 'Wash stand', 'A mirror and a basin', 14, 1],
@@ -4301,9 +4299,6 @@
     ['ward', 'Wardrobe', 'Full of black coats', 20, 2],
     ['trunk', 'Old trunk', 'Nobody has the key', 15, 3],
     ['hammock', 'Hammock', 'Strung between the beams', 18, 3],
-    ['range', 'Cooking range', 'The kettle is always on', 30, 4],
-    ['ktable', 'Kitchen table', 'Bread and a jug', 24, 4],
-    ['pots', 'Hanging pots', 'They hang from the ceiling', 16, 4],
     ['bench', 'Mask bench', 'Diane works here', 32, 5],
     ['form', 'Dress form', '', 22, 5],
     ['masks', 'Wall of masks', 'Every face at the ball', 28, 5],
@@ -4315,6 +4310,7 @@
     ['sofa', 'Buttoned sofa', 'Ears at both ends', 110, 6],
     ['armchair', 'Wing armchair', '', 70, 6],
     ['lowtable', 'Marble table', 'With a decanter', 60, 6],
+    ['cage', 'Birdcage', 'Empty. The crow will not go near it', 55, 6],
   ]
   const fresh = {}
   const nudge = {} // how far the crow has pushed each thing: {id: [now, wanted]}
@@ -4325,7 +4321,7 @@
     ['lamp', 31, -162],
     ['clock', 186, -180],
     ['paint', 99, -207],
-    ['bed', 150, -22],
+    ['petbed', 94, -92],
   ]
   let home = { wheat: 0, floors: 1, own: [] },
     bird = null,
@@ -4336,6 +4332,15 @@
     const h = JSON.parse(localStorage.getItem('warbunny-home'))
     if (h && h.own) {
       home = h
+      // pieces that were drawn in code before the owner's pictures replaced them
+      const NOW = {
+        bed: 'petbed',
+        four: 'canopy',
+        range: 'kitchen',
+        ktable: 'kitchen',
+        pots: 'kitchen',
+      }
+      home.own = [...new Set(home.own.map(k => NOW[k] || k))]
       if (home.done && !home.chap) {
         home.chap = 1
         home.ch = CHAPTERS[1] ? CHAPTERS[1].at : FLOW.length
@@ -4472,7 +4477,7 @@
       } else if ((b.t -= dt) <= 0) {
         b.st = 'walk'
         const c = rand()
-        if (b.f === 0 && home.own.includes('bed') && c < 0.35) b.plan = [{ x: 92, nap: 1 }]
+        if (b.f === 0 && home.own.includes('petbed') && c < 0.35) b.plan = [{ x: 92, nap: 1 }]
         else if (b.f < home.floors - 1 && c < 0.6)
           b.plan = [{ x: S0 }, { s: 1 }, { x: 120 + rand() * 180 }]
         else if (b.f > 0 && c < 0.85) b.plan = [{ x: S1 }, { s: -1 }, { x: 110 + rand() * 200 }]
@@ -4621,15 +4626,16 @@
     g.drawImage(i, x, -h, w, h)
     return h
   }
-  const got = k => home.own.includes(k)
   const ART = {
     petbed: () => pic('petbed', 46, 96),
     canopy: () => pic('canopy', 8, 190),
     kitchen: () => pic('kitchen', 8, 236),
     gatling: () => pic('gatling', 252, 150),
-    sofa: () => pic('sofa', 236, 170),
-    armchair: () => pic('armchair', 20, 78),
-    lowtable: () => pic('lowtable', 112, 110),
+    sofa: () => pic('sofa', 212, 168),
+    armchair: () => pic('armchair', 12, 78),
+    lowtable: () => pic('lowtable', 98, 106),
+    cage: () => pic('cage', 388, 46),
+    lamp: () => pic('lamp2', 6, 46),
     rug() {
       g.lineWidth = 2.5
       g.fillStyle = '#fff'
@@ -4664,36 +4670,6 @@
       }
     },
     vane() {},
-    bed() {
-      if (got('petbed')) return
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(92, -9, 84, 13, 0, 0, 7)
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      for (let i = 0; i < 26; i++) {
-        const x = 16 + i * 6
-        g.moveTo(x, -8 + rnd(i) * 8)
-        g.lineTo(x + rnd(i + 9) * 22 - 11, -20 - rnd(i + 4) * 9)
-      }
-      g.stroke()
-    },
-    lamp() {
-      if (pic('lamp2', 6, 46)) return
-      g.fillStyle = '#000'
-      g.fillRect(29, -128, 4, 126)
-      g.fillRect(17, -5, 28, 5)
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.moveTo(20, -160)
-      g.lineTo(42, -160)
-      g.lineTo(54, -126)
-      g.lineTo(8, -126)
-      g.closePath()
-      g.fill()
-      g.stroke()
-    },
     paint() {
       box(66, -205, 66, 80)
       g.lineWidth = 2
@@ -4778,25 +4754,6 @@
         }
       }
     },
-    four() {
-      if (got('canopy')) return
-      box(20, -46, 150, 34)
-      g.fillStyle = '#000'
-      for (const x of [16, 166]) g.fillRect(x, -172, 8, 172)
-      g.fillRect(12, -176, 166, 8)
-      g.fillRect(24, -46, 142, 12)
-      g.beginPath()
-      g.moveTo(24, -168)
-      g.lineTo(166, -168)
-      for (let i = 5; i >= 0; i--) g.quadraticCurveTo(24 + i * 23.7 + 12, -140, 24 + i * 23.7, -160)
-      g.fill()
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(48, -52, 21, 9, 0, 0, 7)
-      g.fill()
-      g.stroke()
-    },
     coat() {
       g.lineWidth = 4
       g.beginPath()
@@ -4879,64 +4836,6 @@
       }
       g.lineWidth = 1.5
       g.stroke()
-    },
-    range() {
-      if (got('kitchen')) return
-      box(18, -70, 92, 70, '#000')
-      box(28, -56, 34, 30)
-      box(70, -56, 30, 44)
-      g.fillStyle = '#000'
-      g.fillRect(88, -TALL + 4, 12, TALL - 74)
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(44, -82, 15, 12, 0, 0, 7)
-      g.fill()
-      g.stroke()
-      g.beginPath()
-      g.moveTo(58, -84)
-      g.lineTo(70, -94)
-      g.moveTo(36, -94)
-      g.quadraticCurveTo(44, -106, 52, -94)
-      g.stroke()
-    },
-    ktable() {
-      if (got('kitchen')) return
-      g.fillStyle = '#000'
-      g.fillRect(122, -56, 96, 7)
-      g.fillRect(128, -50, 6, 50)
-      g.fillRect(206, -50, 6, 50)
-      g.lineWidth = 2.5
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.ellipse(150, -64, 18, 9, 0, 3.14, 6.283)
-      g.closePath()
-      g.fill()
-      g.stroke()
-      box(184, -82, 14, 26)
-      g.beginPath()
-      g.arc(200, -70, 6, -1.4, 1.4)
-      g.stroke()
-    },
-    pots() {
-      if (got('kitchen')) return
-      g.fillStyle = '#000'
-      g.fillRect(120, -228, 100, 5)
-      g.lineWidth = 2
-      for (let i = 0; i < 4; i++) {
-        const x = 132 + i * 25,
-          d = 14 + (i % 2) * 8
-        g.beginPath()
-        g.moveTo(x, -223)
-        g.lineTo(x, -223 + d)
-        g.stroke()
-        g.beginPath()
-        g.arc(x, -223 + d + 9, 9, 0, 3.14)
-        g.closePath()
-        g.fillStyle = i % 2 ? '#fff' : '#000'
-        g.fill()
-        g.stroke()
-      }
     },
     bench() {
       g.fillStyle = '#000'

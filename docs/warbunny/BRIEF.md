@@ -161,7 +161,7 @@ The shop has a "Garage" shelf (`MOTOR`): the garage for 250 coins, then the car 
 
 With the car, a "Drive" button appears. The drive is its own mode, `drive`: a road along the hills above the sea at sunset. The car rolls by itself; right goes faster, left slower. There is no score, no coins, no guards and no end. "Drive home" goes back to the house. The evening is drawn in black, white and grey; the car carries its red.
 
-The car, its wheel and eight pieces of furniture are the owner's pictures (`pic()` fetches each the first time it is wanted): pet bed, canopy bed, fitted kitchen, Gatling gun, sofa, armchair, marble table, and the standing lamp. The pet bed, canopy bed and kitchen take the place of the straw bed, the four-poster, and the range, table and pots when owned.
+The car, its wheel and eight pieces of furniture are the owner's pictures (`pic()` fetches each the first time it is wanted): pet bed, canopy bed, fitted kitchen, Gatling gun, sofa, armchair, marble table, and the standing lamp. A birdcage picture stands in the Lounge. The code-drawn straw bed, four-poster, range, kitchen table, hanging pots and lamp are removed at the owner's request; a save that owned one now owns the picture that took its place (pet bed, canopy bed, fitted kitchen).
 
 `docs/warbunny/ART-LIST.md` lists every piece the house can hold, with sizes, for whoever draws them.
 

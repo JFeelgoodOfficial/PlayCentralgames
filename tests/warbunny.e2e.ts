@@ -951,7 +951,7 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
       JSON.stringify({
         wheat: 2000,
         floors: 4,
-        own: ['rug', 'tub'],
+        own: ['rug', 'tub', 'bed', 'four', 'range', 'pots'],
         ch: 0,
         done: 1,
         boar: 'Biscuit',
@@ -964,17 +964,16 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
     ;(window as any).__stop = 1
     w.goHome()
     const start = { floors: w.home.floors, own: [...w.home.own] }
-    // the range belongs in the kitchen, which is not built yet
-    w.buy('range')
-    const early = w.home.own.includes('range')
+    // the Gatling gun belongs in the workshop, which is not built yet
+    w.buy('gatling')
+    const early = w.home.own.includes('gatling')
     w.buy('floor')
-    w.buy('range')
-    const kitchen = w.home.floors === 5 && w.home.own.includes('range')
+    w.buy('kitchen')
+    const kitchen = w.home.floors === 5 && w.home.own.includes('kitchen')
     w.buy('floor')
     w.buy('floor')
     w.buy('floor') // there is no eighth room
-    for (const k of ['ktable', 'pots', 'bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward'])
-      w.buy(k)
+    for (const k of ['bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward']) w.buy(k)
     for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
     document.getElementById('shop')!.click()
     const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
@@ -995,13 +994,14 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
       rows,
     }
   })
-  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub'] })
+  // pieces drawn in code before the owner's pictures came are swapped for the pictures
+  expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub', 'petbed', 'canopy', 'kitchen'] })
   expect(r.early).toBe(false)
   expect(r.kitchen).toBe(true)
   expect(r.floors).toBe(7)
   expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
   expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
-  expect(r.wheat).toBe(2000 - 220 - 300 - 400 - 235 - 60)
+  expect(r.wheat).toBe(2000 - 220 - 300 - 400 - 165 - 60)
   for (const k of [
     'Hall',
     'Washroom',
@@ -1711,6 +1711,7 @@ test('the drawn furniture and the car are pictures that load, and each is sold i
       'sofa',
       'armchair',
       'lowtable',
+      'cage',
       'garage',
       'car',
     ]
@@ -1723,6 +1724,7 @@ test('the drawn furniture and the car are pictures that load, and each is sold i
       'sofa',
       'armchair',
       'lowtable',
+      'cage',
       'lamp2',
       'car',
       'carwheel',
@@ -1761,7 +1763,11 @@ test('the drawn furniture and the car are pictures that load, and each is sold i
     ])
   )
   expect(r.sizes.every((n: number) => n > 100)).toBe(true)
-  expect(r.spent).toBe(45 + 120 + 160 + 140 + 110 + 70 + 60 + 250 + 400)
+  expect(r.spent).toBe(45 + 120 + 160 + 140 + 110 + 70 + 60 + 55 + 250 + 400)
+  // the drawn stand-ins are gone from the shop
+  await page.click('#shop')
+  for (const k of ['bed', 'four', 'range', 'ktable', 'pots'])
+    await expect(page.locator(`[data-buy=${k}]`)).toHaveCount(0)
   // red is allowed in the house: the sofa and the car show it
   await page.waitForTimeout(500)
   const red = await page.locator('#c').evaluate((c: HTMLCanvasElement) => {

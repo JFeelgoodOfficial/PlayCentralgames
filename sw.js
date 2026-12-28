@@ -15,7 +15,7 @@ const SHELL = [
 ]
 // every picture the game draws. tests/warbunny.e2e.ts fails if one is missing from this list
 const ART =
-  'armchair bear beari beetle beetlei bl1 bl2 bl3 bl4 boar brl1 brl2 brl3 brl4 canopy car carwheel crow crowhead crowi crowwing deer deeri diane dl1 dl2 dl3 dl4 dottop dtop ear1 ear2 falcon falconi fox foxc gatling gears ghead gtorso gun head hob kitchen lady lamp2 lovers lowtable lynx lynxi octopus octopusi owl owli pangolin pangolini petbed ram rami rifle rl1 rl2 rl3 rl4 sofa torso wheat wl1 wl2 wl3 wl4 wolf wolfi'
+  'armchair bear beari beetle beetlei bl1 bl2 bl3 bl4 boar brl1 brl2 brl3 brl4 cage canopy car carwheel crow crowhead crowi crowwing deer deeri diane dl1 dl2 dl3 dl4 dottop dtop ear1 ear2 falcon falconi fox foxc gatling gears ghead gtorso gun head hob kitchen lady lamp2 lovers lowtable lynx lynxi octopus octopusi owl owli pangolin pangolini petbed ram rami rifle rl1 rl2 rl3 rl4 sofa torso wheat wl1 wl2 wl3 wl4 wolf wolfi'
 for (const n of ART.split(' ')) SHELL.push(`/images/warbunny/${n}.png`)
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com']
 const mine = p =>

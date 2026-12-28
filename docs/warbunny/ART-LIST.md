@@ -76,6 +76,7 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 
 | Piece | File | Units wide x high | Status |
 | --- | --- | --- | --- |
+| Birdcage on a stand | cage | 46 x 121 | in the game, owner's picture |
 | Drinks cabinet | drinks | 90 x 150 | new |
 | Grand piano | piano | 190 x 120 | new |
 | Floor globe | globe | 60 x 110 | new |
