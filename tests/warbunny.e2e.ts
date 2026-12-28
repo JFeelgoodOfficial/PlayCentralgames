@@ -1058,6 +1058,86 @@ test('the film can be skipped, and replaying Chapter 1 shows it again', async ({
   await expect(page.locator('#say')).toHaveText(/Two great houses/)
 })
 
+test('music plays, follows what is on screen, and can be switched off on its own', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  // count the notes the page starts, so a silent score would be caught
+  await page.addInitScript(() => {
+    ;(window as any).__notes = 0
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (...a: any[]) {
+      ;(window as any).__notes++
+      return start.apply(this, a as any)
+    }
+  })
+  await open(page)
+  const A = () => page.evaluate(() => (window as any).WBAudio.now)
+  const notes = () => page.evaluate(() => (window as any).__notes)
+  // the film and the first screen share the theme
+  await page.click('#go')
+  await expect.poll(A).toBe('theme')
+  // A browser with no sound device never starts its audio clock, so no note can be scheduled.
+  // The note counts below are checked only where the clock runs. If it runs and stays silent, they fail.
+  await page.waitForTimeout(1500)
+  const state = await page.evaluate(() => (window as any).WBAudio.state)
+  expect(['running', 'suspended']).toContain(state)
+  const live = state === 'running'
+  test.info().annotations.push({ type: 'audio clock', description: state })
+  console.log(`audio clock in ${test.info().project.name}: ${state}`)
+  if (live) await expect.poll(notes, { timeout: 8000 }).toBeGreaterThan(20)
+  await page.click('#skip')
+  await expect.poll(A).toBe('talk')
+  await page.click('#skip')
+  await expect.poll(A).toBe('sneak')
+  // every setting of the theme plays a full pass without an error
+  const played = await page.evaluate(async () => {
+    const W = (window as any).WBAudio
+    const out: Record<string, number> = {}
+    for (const k of ['theme', 'talk', 'ball', 'sneak', 'alert', 'ride', 'home']) {
+      ;(window as any).__stop = 1
+      W.mood(k)
+      const before = (window as any).__notes
+      await new Promise(r => setTimeout(r, 1500))
+      out[k] = (window as any).__notes - before
+    }
+    ;(window as any).__stop = 0
+    return out
+  })
+  if (live) for (const k of Object.keys(played)) expect(played[k], k).toBeGreaterThan(3)
+  // being seen changes the music, and the house has its own
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go(1)
+    w.s.G[0].st = 'alert'
+  })
+  await expect.poll(A).toBe('alert')
+  await page.evaluate(() => (window as any).__wb.goHome())
+  await expect.poll(A).toBe('home')
+  // Music off stops the notes but leaves the sound button alone, and the choice is saved
+  await page.click('#mus')
+  await expect(page.locator('#mus')).toHaveText('Music off')
+  await expect(page.locator('#snd')).toHaveText('Sound on')
+  await page.waitForTimeout(400)
+  const quiet = await notes()
+  await page.waitForTimeout(1200)
+  expect(await notes()).toBe(quiet)
+  // and switching it back on starts them again
+  if (live) {
+    await page.click('#mus')
+    await expect.poll(notes, { timeout: 8000 }).toBeGreaterThan(quiet)
+    await page.click('#mus')
+  }
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('warbunny-home')!)).quiet).toBe(
+    1
+  )
+  await page.reload()
+  await page.waitForFunction(() => (window as any).__wb)
+  await expect(page.locator('#mus')).toHaveText('Music off')
+  expect(errors).toEqual([])
+})
+
 // ---------- tonight's job, the recording and the board ----------
 
 test("tonight's job is the same for everyone on a date and different the next night", async ({
