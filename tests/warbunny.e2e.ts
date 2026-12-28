@@ -941,7 +941,7 @@ test('the long stay, the small flash and the soft-step mask each change a chapte
   expect(r.stay).toBeCloseTo(11.7, 5)
 })
 
-test('the house grows to six rooms, and furniture waits for its room', async ({ page }) => {
+test('the house grows to seven rooms, and furniture waits for its room', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(String(e)))
   // a save from before the kitchen and the workshop still loads
@@ -971,13 +971,14 @@ test('the house grows to six rooms, and furniture waits for its room', async ({ 
     w.buy('range')
     const kitchen = w.home.floors === 5 && w.home.own.includes('range')
     w.buy('floor')
-    w.buy('floor') // there is no seventh room
+    w.buy('floor')
+    w.buy('floor') // there is no eighth room
     for (const k of ['ktable', 'pots', 'bench', 'form', 'masks', 'coat', 'mirror', 'fern', 'ward'])
       w.buy(k)
     for (const k of ['trunk', 'hammock', 'stripe', 'check', 'drape', 'drape']) w.buy(k)
     document.getElementById('shop')!.click()
     const rows = [...document.querySelectorAll('#list b')].map(b => b.textContent)
-    for (let f = 0; f < 6; f++) {
+    for (let f = 0; f < 7; f++) {
       w.s.P.f = f
       for (let i = 0; i < 30; i++) {
         w.step(1 / 60)
@@ -997,11 +998,20 @@ test('the house grows to six rooms, and furniture waits for its room', async ({ 
   expect(r.start).toEqual({ floors: 4, own: ['rug', 'tub'] })
   expect(r.early).toBe(false)
   expect(r.kitchen).toBe(true)
-  expect(r.floors).toBe(6)
+  expect(r.floors).toBe(7)
   expect(r.own).toEqual(expect.arrayContaining(['masks', 'hammock', 'stripe', 'check', 'drape']))
   expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
-  expect(r.wheat).toBe(2000 - 220 - 300 - 235 - 60)
-  for (const k of ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Decor'])
+  expect(r.wheat).toBe(2000 - 220 - 300 - 400 - 235 - 60)
+  for (const k of [
+    'Hall',
+    'Washroom',
+    'Bedroom',
+    'Attic',
+    'Kitchen',
+    'Workshop',
+    'Lounge',
+    'Decor',
+  ])
     expect(r.rows).toContain(k)
   expect(r.rows.some((k: string) => k.startsWith('Build the'))).toBe(false)
   expect(errors).toEqual([])
@@ -1496,7 +1506,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v1')
+          const c = await caches.open('warbunny-v2')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -1576,8 +1586,8 @@ test('the wardrobe sells clothes that change how Joey looks and nothing else', a
   await page.waitForTimeout(200)
   const dressed = await ink()
   expect(dressed.dark).not.toBe(bare.dark)
-  // color belongs to the animals: clothes are black and white
-  expect(dressed.color).toBe(0)
+  // red is allowed at home: the scarf is red in the mirror
+  expect(dressed.color).toBeGreaterThan(200)
   // one piece in each place: a second hat replaces the first, and both stay owned
   await page.click('[data-wear=cap]')
   await expect(page.locator('[data-wear=cap]')).toHaveText('Take off')
@@ -1603,15 +1613,23 @@ test('the wardrobe sells clothes that change how Joey looks and nothing else', a
       }
       w.key.right = 0
       w.draw()
+      // on a job color still belongs to the animals: red cloth is drawn white there
+      const c = document.getElementById('c') as HTMLCanvasElement,
+        d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let color = 0
+      for (let i = 0; i < d.length; i += 4)
+        if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) color++
+      out.push(['color', color])
       return JSON.stringify(out)
     }
     w.dress('top')
     w.dress('cape')
     const a = run()
     w.home.wear = { own: [], on: {} }
-    return a === run()
+    return { same: a === run(), color: JSON.parse(a).pop()[1] }
   })
-  expect(same).toBe(true)
+  expect(same.same).toBe(true)
+  expect(same.color).toBe(0)
   expect(errors).toEqual([])
 })
 
@@ -1657,9 +1675,9 @@ test('a garage and a car can be bought, and the car goes for a drive by the sea'
   const fast = await w()
   await page.keyboard.up('ArrowRight')
   expect(fast.v).toBeGreaterThan(slow.v + 40)
-  // the evening is in black, white and grey: color still belongs to the animals
+  // the evening itself is black, white and grey. Only the car has red in it
   const color = await page.locator('#c').evaluate((c: HTMLCanvasElement) => {
-    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, Math.floor(c.height * 0.45)).data
     let n = 0
     for (let i = 0; i < d.length; i += 40)
       if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) n++
@@ -1674,4 +1692,83 @@ test('a garage and a car can be bought, and the car goes for a drive by the sea'
   expect(saved.wheat).toBe(50)
   expect(saved.own).toEqual(expect.arrayContaining(['garage', 'car']))
   expect(errors).toEqual([])
+})
+
+test('the drawn furniture and the car are pictures that load, and each is sold in its room', async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    w.home.wheat = 5000
+    w.home.floors = 7
+    w.goHome()
+    const ids = [
+      'petbed',
+      'canopy',
+      'kitchen',
+      'gatling',
+      'sofa',
+      'armchair',
+      'lowtable',
+      'garage',
+      'car',
+    ]
+    for (const k of ids) w.buy(k)
+    const names = [
+      'petbed',
+      'canopy',
+      'kitchen',
+      'gatling',
+      'sofa',
+      'armchair',
+      'lowtable',
+      'lamp2',
+      'car',
+      'carwheel',
+    ]
+    const sizes = await Promise.all(
+      names.map(
+        n =>
+          new Promise<number>(done => {
+            const i = new Image()
+            i.onload = () => done(i.naturalWidth)
+            i.onerror = () => done(0)
+            i.src = `images/warbunny/${n}.png`
+          })
+      )
+    )
+    // every room is drawn with its pictures in place
+    for (let f = 0; f < 7; f++) {
+      w.s.P.f = f
+      for (let i = 0; i < 20; i++) {
+        w.step(1 / 60)
+        w.draw()
+      }
+    }
+    return { own: w.home.own, sizes, spent: 5000 - w.home.wheat }
+  })
+  expect(r.own).toEqual(
+    expect.arrayContaining([
+      'petbed',
+      'canopy',
+      'kitchen',
+      'gatling',
+      'sofa',
+      'armchair',
+      'lowtable',
+      'car',
+    ])
+  )
+  expect(r.sizes.every((n: number) => n > 100)).toBe(true)
+  expect(r.spent).toBe(45 + 120 + 160 + 140 + 110 + 70 + 60 + 250 + 400)
+  // red is allowed in the house: the sofa and the car show it
+  await page.waitForTimeout(500)
+  const red = await page.locator('#c').evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] < 70 && d[i + 2] < 90) n++
+    return n
+  })
+  expect(red).toBeGreaterThan(50)
 })

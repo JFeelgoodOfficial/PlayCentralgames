@@ -4254,8 +4254,8 @@
     S0 = 230,
     S1 = 392 // room width, floor height, stairs run from S0 up to S1
   // what each floor costs, and the room it holds. New rooms stack on top
-  const FLOOR = [0, 40, 90, 150, 220, 300]
-  const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop']
+  const FLOOR = [0, 40, 90, 150, 220, 300, 400]
+  const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Lounge']
   // decor covers every room: id, name, note, price
   const DECOR = [
     ['stripe', 'Striped wallpaper', 'On every wall of the house', 20],
@@ -4307,6 +4307,14 @@
     ['bench', 'Mask bench', 'Diane works here', 32, 5],
     ['form', 'Dress form', '', 22, 5],
     ['masks', 'Wall of masks', 'Every face at the ball', 28, 5],
+    // the owner's drawn pieces. They are pictures, and they are allowed red
+    ['petbed', 'Velvet pet bed', 'The boar naps here now', 45, 0],
+    ['canopy', 'Canopy bed', 'Red curtains, tied back', 120, 2],
+    ['kitchen', 'Fitted kitchen', 'Cupboards, a counter and two stools', 160, 4],
+    ['gatling', 'Gatling gun', 'For show. It is not loaded', 140, 5],
+    ['sofa', 'Buttoned sofa', 'Ears at both ends', 110, 6],
+    ['armchair', 'Wing armchair', '', 70, 6],
+    ['lowtable', 'Marble table', 'With a decanter', 60, 6],
   ]
   const fresh = {}
   const nudge = {} // how far the crow has pushed each thing: {id: [now, wanted]}
@@ -4605,7 +4613,23 @@
     g.fillRect(x, y, w, h)
     g.strokeRect(x, y, w, h)
   }
+  // A drawn piece, standing on the floor with its left edge at x. It is fetched the first time it is wanted
+  function pic(name, x, w) {
+    const i = IMG[name] || (IMG[name] = Object.assign(new Image(), { src: IMGDIR + name + '.png' }))
+    if (!i.complete || !i.naturalWidth) return 0
+    const h = (w * i.naturalHeight) / i.naturalWidth
+    g.drawImage(i, x, -h, w, h)
+    return h
+  }
+  const got = k => home.own.includes(k)
   const ART = {
+    petbed: () => pic('petbed', 46, 96),
+    canopy: () => pic('canopy', 8, 190),
+    kitchen: () => pic('kitchen', 8, 236),
+    gatling: () => pic('gatling', 252, 150),
+    sofa: () => pic('sofa', 236, 170),
+    armchair: () => pic('armchair', 20, 78),
+    lowtable: () => pic('lowtable', 112, 110),
     rug() {
       g.lineWidth = 2.5
       g.fillStyle = '#fff'
@@ -4641,6 +4665,7 @@
     },
     vane() {},
     bed() {
+      if (got('petbed')) return
       g.fillStyle = '#fff'
       g.beginPath()
       g.ellipse(92, -9, 84, 13, 0, 0, 7)
@@ -4655,6 +4680,7 @@
       g.stroke()
     },
     lamp() {
+      if (pic('lamp2', 6, 46)) return
       g.fillStyle = '#000'
       g.fillRect(29, -128, 4, 126)
       g.fillRect(17, -5, 28, 5)
@@ -4753,6 +4779,7 @@
       }
     },
     four() {
+      if (got('canopy')) return
       box(20, -46, 150, 34)
       g.fillStyle = '#000'
       for (const x of [16, 166]) g.fillRect(x, -172, 8, 172)
@@ -4854,6 +4881,7 @@
       g.stroke()
     },
     range() {
+      if (got('kitchen')) return
       box(18, -70, 92, 70, '#000')
       box(28, -56, 34, 30)
       box(70, -56, 30, 44)
@@ -4873,6 +4901,7 @@
       g.stroke()
     },
     ktable() {
+      if (got('kitchen')) return
       g.fillStyle = '#000'
       g.fillRect(122, -56, 96, 7)
       g.fillRect(128, -50, 6, 50)
@@ -4890,6 +4919,7 @@
       g.stroke()
     },
     pots() {
+      if (got('kitchen')) return
       g.fillStyle = '#000'
       g.fillRect(120, -228, 100, 5)
       g.lineWidth = 2
@@ -5262,15 +5292,15 @@
     veil(base)
   }
   // ---------- the wardrobe: things Joey wears. They change how he looks and nothing else ----------
-  // [id, name, note, price, where it is worn]. Black and white only: color belongs to the animals.
+  // [id, name, note, price, where it is worn]
   const WEAR = [
     ['cap', 'Flat cap', 'Pulled low', 15, 'hat'],
     ['top', 'Top hat', 'His ears go through it', 30, 'hat'],
     ['crown', 'Paper crown', 'From a party he was not asked to', 60, 'hat'],
-    ['bow', 'Bow tie', 'Tied by the boar, badly', 12, 'neck'],
-    ['scarf', 'Long scarf', 'It flies out when he runs', 20, 'neck'],
+    ['bow', 'Red bow tie', 'Tied by the boar, badly', 12, 'neck'],
+    ['scarf', 'Long red scarf', 'It flies out when he runs', 20, 'neck'],
     ['ruff', 'Lace ruff', 'Stolen from a portrait', 40, 'neck'],
-    ['cape', 'Opera cape', 'Black, with a white lining', 80, 'neck'],
+    ['cape', 'Opera cape', 'Black, with a red lining', 80, 'neck'],
     ['mono', 'Monocle', 'He cannot see through it', 25, 'face'],
     ['wings', 'Butterfly mask', 'Like the one the countess wears', 45, 'face'],
   ]
@@ -5288,15 +5318,18 @@
     g.fill()
     g.stroke()
   }
+  // Red is allowed at home. On a job color still belongs to the animals, so red cloth goes white there
+  const RED = '#c8102d'
+  const cloth = () => (g.fillStyle = mode === 'home' || mode === 'drive' ? RED : '#fff')
   // behind his body
   function wearBack(o, go) {
     if (worn(o, 'neck') !== 'cape') return
     const f = Math.sin(t * 3 + o.ph) * 10 * (0.3 + go)
     g.save()
-    g.fillStyle = '#fff'
     g.strokeStyle = '#000'
     g.lineWidth = 7
     g.lineJoin = 'round'
+    cloth()
     g.beginPath()
     g.moveTo(150, 268)
     g.quadraticCurveTo(40 - go * 60, 330, 10 - go * 90 + f, 520)
@@ -5320,6 +5353,7 @@
     g.save()
     ink()
     if (k === 'bow') {
+      cloth()
       for (const s of [-1, 1]) {
         g.beginPath()
         g.moveTo(166, 290)
@@ -5332,6 +5366,7 @@
       g.arc(166, 290, 8, 0, 7)
       both()
     } else if (k === 'scarf') {
+      cloth()
       const f = Math.sin(t * 5 + o.ph) * 12 * (0.25 + go)
       g.beginPath()
       g.moveTo(118, 282)
@@ -5498,113 +5533,28 @@
     panX = garage() ? panX + (want - panX) * 0.12 : want
     return panX
   }
-  // A long black saloon, seen from the side, nose to the right. x, y: the ground under its middle.
+  // The owner's long black car, nose to the right, with its wheels turning in the arches.
+  // x, y: the ground under its middle. The picture is 330 wide.
   function car(x, y, tilt, roll, k = 1) {
     g.save()
     g.translate(x, y)
     g.rotate(tilt)
     g.scale(k, k)
-    g.lineJoin = g.lineCap = 'round'
-    g.fillStyle = '#000'
-    // body: boot, cabin, long bonnet, upright grille
-    g.beginPath()
-    g.moveTo(-150, -34)
-    g.quadraticCurveTo(-156, -74, -118, -84)
-    g.quadraticCurveTo(-96, -128, -34, -130)
-    g.lineTo(18, -128)
-    g.quadraticCurveTo(44, -112, 52, -86)
-    g.lineTo(138, -80)
-    g.quadraticCurveTo(150, -78, 150, -64)
-    g.lineTo(150, -30)
-    g.closePath()
-    g.fill()
-    // the two wings sweeping over the wheels, and the running board between them
-    for (const [a, b] of [
-      [-142, -58],
-      [62, 152],
-    ]) {
-      g.beginPath()
-      g.moveTo(a - 6, -22)
-      g.quadraticCurveTo((a + b) / 2, -96, b + 6, -22)
-      g.closePath()
-      g.fill()
-    }
-    g.fillRect(-64, -30, 132, 9)
-    // windows
-    g.fillStyle = '#fff'
-    g.beginPath()
-    g.moveTo(-86, -88)
-    g.quadraticCurveTo(-74, -116, -44, -118)
-    g.lineTo(-44, -88)
-    g.closePath()
-    g.fill()
-    g.fillRect(-36, -118, 40, 30)
-    g.beginPath()
-    g.moveTo(12, -118)
-    g.quadraticCurveTo(30, -108, 36, -88)
-    g.lineTo(12, -88)
-    g.closePath()
-    g.fill()
-    // a white line down the side, the grille and the lamp
-    g.strokeStyle = '#fff'
-    g.lineWidth = 2.5
-    g.beginPath()
-    g.moveTo(-140, -70)
-    g.lineTo(144, -66)
-    g.stroke()
-    g.lineWidth = 2
-    for (let i = 0; i < 4; i++) {
-      g.beginPath()
-      g.moveTo(132 + i * 4.5, -76)
-      g.lineTo(132 + i * 4.5, -44)
-      g.stroke()
-    }
-    g.beginPath()
-    g.arc(160, -60, 9, 0, 7)
-    g.fill()
-    g.stroke()
-    // two ears on the bonnet, as on every car of his
-    g.fillStyle = '#000'
-    for (const a of [-0.22, 0.2]) {
-      g.save()
-      g.translate(138, -80)
-      g.rotate(a)
-      g.beginPath()
-      g.ellipse(0, -20, 5, 20, 0, 0, 7)
-      g.fill()
-      g.restore()
-    }
-    // bumpers
-    g.fillRect(-168, -34, 16, 7)
-    g.fillRect(152, -34, 18, 7)
-    // wheels: tyre, white wall, hub and spokes. The spare rides on the back
-    for (const [wx, wy, r, turn] of [
-      [-100, -26, 26, 1],
-      [108, -26, 26, 1],
-      [-160, -62, 19, 0],
-    ]) {
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.arc(wx, wy, r, 0, 7)
-      g.fill()
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.arc(wx, wy, r * 0.74, 0, 7)
-      g.fill()
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.arc(wx, wy, r * 0.56, 0, 7)
-      g.fill()
-      g.strokeStyle = '#fff'
-      g.lineWidth = 1.6
-      for (let i = 0; i < 6; i++) {
-        const a = roll * turn + (i * Math.PI) / 3
-        g.beginPath()
-        g.moveTo(wx, wy)
-        g.lineTo(wx + Math.cos(a) * r * 0.52, wy + Math.sin(a) * r * 0.52)
-        g.stroke()
+    const h = pic('car', -165, 330),
+      w =
+        IMG.carwheel ||
+        (IMG.carwheel = Object.assign(new Image(), { src: IMGDIR + 'carwheel.png' }))
+    if (h && w.complete && w.naturalWidth)
+      for (const [wx, wy] of [
+        [-116, -18.5],
+        [76.5, -17],
+      ]) {
+        g.save()
+        g.translate(wx, wy)
+        g.rotate(roll)
+        g.drawImage(w, -18.5, -18.5, 37, 37)
+        g.restore()
       }
-    }
     g.restore()
   }
   // the garage against the house's right wall, door open
