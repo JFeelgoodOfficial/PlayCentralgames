@@ -723,6 +723,17 @@ window.RIDE = window.RIDES.out = {
 //   a third value marks a moment in the scene: 'free' opens the cage, 'hob' brings Hob in
 // Writing rules: short sentences, plain words, one idea per line.
 window.TALKS = {
+  // the film before Chapter 1. Each line has its own picture: see FILM in game.js
+  before: [
+    ['', 'Two great houses share one valley: Parlaupar and Venholm.'],
+    ['', 'Then the wheat began to die. Field after field turned grey.'],
+    ['', 'Countess Wrena hid the last good grain. She kept it for herself.'],
+    ['', 'She needed someone to blame. She chose Joey, a kitchen boy.'],
+    ['', 'She threw him out that night. His boar was locked in a cage.'],
+    ['', 'Twelve years on, the two houses are at war over her wheat.'],
+    ['', 'But at her masked ball, a Parlaupar and a Venholm fell in love.'],
+    ['', 'Tonight they slip away together. They need a thief.'],
+  ],
   hired: [
     ['', 'A hill above the estate. Everywhere else, the wheat has died.'],
     ['Florian', 'You came. Diane said you would.'],

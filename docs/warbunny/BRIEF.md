@@ -149,6 +149,10 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## The film before Chapter 1 (built)
+
+Eight pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, Wrena locking the grain away, Wrena blaming Joey, Joey thrown out and his boar caged, the war, the lovers at the ball, the lovers slipping away to hire him. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.
+
 ## Upgrades (built)
 
 Nine, three to a shelf, bought with wheat in the house. They change chapters only. Tonight's job ignores them.
