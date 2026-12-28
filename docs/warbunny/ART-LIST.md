@@ -4,11 +4,11 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 
 ## How a picture has to be made
 
-- **Straight on from the side, flat.** The house is a cutaway, like a doll's house seen from the front. A piece drawn at an angle, showing its top and one end, will not sit on the floor line. The three concept sheets are drawn at an angle, so their designs need a flat side view.
+- **Straight on from the side, flat.** The house is a cutaway, like a doll's house seen from the front. A piece drawn at a slight angle still works, as the sofa, bed and armchair show, but a flat view sits best on the floor line.
 - **One piece per file**, on a see-through background, saved as PNG. Lowercase file name, under 500 KB.
 - **Size:** 4 pixels for each unit in the table. A room is 440 units wide and 250 high. Joey is 192 units tall, ears included.
 - **The bottom edge of the picture is the floor.** Leave no empty space under the feet.
-- **Colour:** the game's second rule is that animals are the only colour on screen. The concept sheets use red. Either the art is made in black, white and grey, or the owner changes the rule for the house. This is undecided.
+- **Colour:** black, white, grey and one red (`#c8102d`). The owner allows red at home. No other colour: on a job, colour belongs to the animals.
 - **Parts that move** are separate files: car wheels, clock pendulum, anything that swings or turns.
 
 ## Hall (ground floor)
@@ -18,15 +18,15 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 | Rag rug | rug | 150 x 12 | in the game |
 | Bunting | bunt | 400 x 40 | in the game |
 | Straw bed for the boar | bed | 120 x 40 | in the game |
-| Standing lamp, fringed shade with ears | lamp | 50 x 170 | in the game, concept supplied |
+| Standing lamp, fringed shade with ears | lamp2 | 46 x 153 | in the game, owner's picture |
 | Portrait of the countess | paint | 70 x 90 | in the game |
 | Tall clock | clock | 50 x 190 | in the game |
 | Coat stand | coat | 50 x 180 | in the game |
-| Sofa, buttoned back, ear finials | sofa | 200 x 110 | new, concept supplied |
-| Wing armchair | armchair | 95 x 130 | new, concept supplied |
-| Low table with a decanter | lowtable | 150 x 70 | new, concept supplied |
+| Sofa, buttoned back, ear finials (now in the Lounge) | sofa | 170 x 86 | in the game, owner's picture |
+| Wing armchair (now in the Lounge) | armchair | 78 x 109 | in the game, owner's picture |
+| Marble table with a decanter (now in the Lounge) | lowtable | 110 x 65 | in the game, owner's picture |
 | Birdcage on a stand | cage | 60 x 170 | new, concept supplied |
-| Pet bed with ears, for the boar | petbed | 130 x 90 | new, concept supplied |
+| Velvet pet bed with ears, for the boar | petbed | 96 x 97 | in the game, owner's picture |
 | Fireplace with a mantel | hearth | 130 x 150 | new |
 | Gramophone on a side table | gramophone | 70 x 120 | new |
 | Chandelier | chandelier | 120 x 80, hangs from the ceiling | new |
@@ -47,7 +47,7 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 | Piece | File | Units wide x high | Status |
 | --- | --- | --- | --- |
 | Four-poster bed, ear finials | four | 210 x 190 | in the game, concept supplied |
-| Canopy bed with curtains | canopy | 230 x 230 | new, concept supplied |
+| Canopy bed with curtains | canopy | 190 x 107 | in the game, owner's picture |
 | Telescope | scope | 90 x 130 | in the game |
 | Wardrobe | ward | 110 x 200 | in the game |
 | Dressing table with an oval mirror | vanity | 110 x 160 | new |
@@ -69,10 +69,18 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 | Cooking range | range | 120 x 150 | in the game |
 | Kitchen table with bread and a jug | ktable | 150 x 90 | in the game |
 | Hanging pots | pots | 160 x 60, hangs from the ceiling | in the game |
-| Wall cupboards | cupboards | 300 x 90, hangs on the wall | new, concept supplied |
-| Counter with a sink | counter | 220 x 95 | new, concept supplied |
-| Bar stool with ears | stool | 40 x 110 | new, concept supplied |
+| Fitted kitchen: cupboards, counter and two stools in one picture | kitchen | 236 x 148 | in the game, owner's picture |
 | Pantry shelves with jars | pantry | 90 x 190 | new |
+
+## Lounge (top floor, no stairs, so the whole 440 is free)
+
+| Piece | File | Units wide x high | Status |
+| --- | --- | --- | --- |
+| Drinks cabinet | drinks | 90 x 150 | new |
+| Grand piano | piano | 190 x 120 | new |
+| Floor globe | globe | 60 x 110 | new |
+
+The sofa, armchair and marble table listed under Hall stand here.
 
 ## Workshop
 
@@ -81,7 +89,7 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 | Mask bench | bench | 170 x 110 | in the game |
 | Dress form | form | 60 x 160 | in the game |
 | Wall of masks | masks | 200 x 120, hangs on the wall | in the game |
-| Gatling gun on a carriage, for show only | gatling | 190 x 120 | new, concept supplied |
+| Gatling gun on a carriage, for show only | gatling | 150 x 85 | in the game, owner's picture |
 | Sewing machine on a treadle table | sewing | 100 x 110 | new |
 
 ## Roof and outside
@@ -90,8 +98,8 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 | --- | --- | --- | --- |
 | Weathervane | vane | 60 x 70 | in the game |
 | Garage | garage | 250 x 200 | in the game |
-| Long black car, side view, nose to the right | car | 330 x 135 | in the game, concept supplied |
-| Car wheel, white wall, drawn square on | carwheel | 52 x 52 | in the game |
+| Long black car, nose to the right, arches empty | car | 330 x 106 | in the game, owner's picture |
+| Car wheel, white wall, drawn square on | carwheel | 37 x 37 | in the game, owner's picture |
 | Fountain | fountain | 130 x 120 | new |
 | Garden bench | gbench | 130 x 80 | new |
 
@@ -101,4 +109,4 @@ Striped wallpaper, checkered floors and curtains are patterns drawn in code. The
 
 ## Wardrobe
 
-Clothes are drawn in code on Joey's moving head and body, so they are not pictures either. If the owner wants a drawn piece, it has to be drawn to fit `head.png` or `torso.png` at the same size and angle.
+Clothes are drawn in code on Joey's moving head and body, so they are not pictures either. The scarf, bow tie and cape lining are red at home. If the owner wants a drawn piece, it has to be drawn to fit `head.png` or `torso.png` at the same size and angle.
