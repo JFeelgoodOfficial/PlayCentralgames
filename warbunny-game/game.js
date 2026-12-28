@@ -323,17 +323,22 @@
   let mute = false
   const snd = kind => A.sfx(kind)
   // the music follows what is happening on screen
+  // which piece of music fits what is on screen
   function tune() {
     A.mood(
       mode === 'play'
         ? G.some(e => !e.dead && e.st === 'alert')
           ? 'alert'
-          : 'sneak'
+          : LV.foxes
+            ? 'ball'
+            : 'sneak'
         : mode === 'ride'
           ? 'ride'
           : mode === 'home'
             ? 'home'
-            : 'talk'
+            : mode === 'film' || mode === 'start'
+              ? 'theme'
+              : 'talk'
     )
   }
 
@@ -5386,7 +5391,20 @@
     mute = !mute
     A.setMute(mute)
     $('snd').textContent = mute ? 'Sound off' : 'Sound on'
+    $('mus').hidden = mute
     $('snd').blur()
+  }
+  // music can be switched off on its own, and the choice is kept with the save
+  const music = () => {
+    A.setMusic(!home.quiet)
+    $('mus').textContent = home.quiet ? 'Music off' : 'Music on'
+  }
+  $('mus').onclick = () => {
+    wake()
+    home.quiet = home.quiet ? 0 : 1
+    save()
+    music()
+    $('mus').blur()
   }
 
   let ready = 0
@@ -5408,6 +5426,7 @@
       reset(true)
       ready = 1
       menu()
+      music()
       let last = performance.now(),
         acc = 0
       const TICK = 1 / 60

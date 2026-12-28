@@ -153,6 +153,22 @@ After that, follow the build order in `OUTLINE.md`.
 
 Eight pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, Wrena locking the grain away, Wrena blaming Joey, Joey thrown out and his boar caged, the war, the lovers at the ball, the lovers slipping away to hire him. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.
 
+## Music (built)
+
+The music is written out as notes in `warbunny-game/audio.js` and played by instruments made in code. There are no sound files, so nothing to license or download. One theme, a waltz in D minor, has seven settings:
+
+| Setting | Where it plays                         | How it sounds                           |
+| ------- | -------------------------------------- | --------------------------------------- |
+| `theme` | First screen and the film              | Music box over a waltz bass and strings |
+| `talk`  | Conversations and the end card         | The theme, slower, over held chords     |
+| `sneak` | A mission, unseen                      | Plucked bass with pieces of the theme   |
+| `alert` | A mission, once a guard is sure of him | Fast, with drums                        |
+| `ball`  | The ballroom levels                    | The theme as a dance                    |
+| `ride`  | Riding the boar                        | A gallop, and the theme turned brave    |
+| `home`  | The house                              | The theme in a major key                |
+
+`tune()` in `game.js` picks the setting. The Music button switches it off without touching the other sounds, and the choice is kept in the save as `quiet`. Nobody has listened to it yet: the tests only show that notes play and the settings change.
+
 ## Upgrades (built)
 
 Nine, three to a shelf, bought with wheat in the house. They change chapters only. Tonight's job ignores them.
