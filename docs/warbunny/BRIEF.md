@@ -149,6 +149,10 @@ After that, follow the build order in `OUTLINE.md`.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
 
+## First screen (built)
+
+Under the Play button the first screen has Create account, Sign in, Leaderboard, Settings and Install app. Create account and Sign in open the board card on the right form; signed in, they become one My account button. Settings holds music, sound and text size. Install app uses the browser's install prompt where there is one (Chrome, Edge) and otherwise says how to add the game by hand; it is hidden when the game is already running as an app.
+
 ## Wardrobe (built)
 
 Nine pieces Joey can wear, in three places: hats, neck and face (`WEAR` in `game.js`). They are bought with coins from the "Wardrobe" button in the house, shown on him in a mirror on the card, and worn in the house, in chapters and on tonight's job. One piece per place. They are saved as `home.wear`: `own`, and `on` by place.

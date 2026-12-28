@@ -1780,3 +1780,39 @@ test('the drawn furniture and the car are pictures that load, and each is sold i
   })
   expect(red).toBeGreaterThan(50)
 })
+
+test('the first screen has account, leaderboard, settings and install buttons', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.addInitScript(fakeKit)
+  await open(page)
+  for (const id of ['mk', 'si', 'lb', 'set', 'inst'])
+    await expect(page.locator('#' + id)).toBeVisible()
+  // Create account opens the card on the age check, Sign in on the sign-in form
+  await page.click('#mk')
+  await expect(page.locator('#bage')).toBeVisible()
+  await page.click('#bx')
+  await page.click('#si')
+  await expect(page.locator('#bgo')).toHaveText('Sign in')
+  await expect(page.locator('#bf')).toBeVisible()
+  await page.click('#bx')
+  // settings: sound, music and text size, kept in step with the game's own switches
+  await page.click('#set')
+  await expect(page.locator('#o-txt')).toHaveText('Text size: small')
+  await page.click('#o-txt')
+  await expect(page.locator('#o-txt')).toHaveText('Text size: medium')
+  expect(await page.evaluate(() => (window as any).__wb.home.text)).toBe(1)
+  await page.click('#o-mus')
+  await expect(page.locator('#o-mus')).toHaveText('Music off')
+  await expect(page.locator('#mus')).toHaveText('Music off')
+  await page.click('#o-snd')
+  await expect(page.locator('#o-snd')).toHaveText('Sound off')
+  await page.click('#o-x')
+  await expect(page.locator('#opts')).toBeHidden()
+  // with no install prompt from the browser, the button says how to do it by hand
+  await page.click('#inst')
+  await expect(page.locator('#insay')).toContainText('Add to Home')
+  expect(errors).toEqual([])
+})

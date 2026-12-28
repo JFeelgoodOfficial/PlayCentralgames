@@ -5528,12 +5528,66 @@
     const b = e.target.closest('[data-buy]')
     if (b) buy(b.dataset.buy)
   }
+  // the settings card on the first screen shows the same two switches and the text size
+  const opts = () => {
+    $('o-snd').textContent = $('snd').textContent
+    $('o-mus').textContent = $('mus').textContent
+    $('o-mus').hidden = mute
+    $('o-txt').textContent =
+      `Text size: ${['small', 'medium', 'large'][home.text || 0] || home.text + 1}`
+    $('o-say').style.fontSize = SIZES[home.text || 0] + 'px'
+  }
   $('snd').onclick = () => {
     mute = !mute
     A.setMute(mute)
     $('snd').textContent = mute ? 'Sound off' : 'Sound on'
     $('mus').hidden = mute
     $('snd').blur()
+  }
+  $('set').onclick = () => {
+    opts()
+    $('start').hidden = true
+    $('opts').hidden = false
+    $('o-x').focus()
+  }
+  $('o-x').onclick = () => {
+    $('opts').hidden = true
+    $('start').hidden = false
+    $('set').focus()
+  }
+  $('o-snd').onclick = () => {
+    $('snd').onclick()
+    opts()
+  }
+  $('o-mus').onclick = () => {
+    $('mus').onclick()
+    opts()
+  }
+  $('o-txt').onclick = () => {
+    biggerText()
+    opts()
+  }
+  // Install app. Chrome and Edge offer a prompt; Safari and Firefox need the browser's own menu
+  let offer = null
+  const alone =
+    matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
+    navigator.standalone
+  $('inst').hidden = !!alone
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault()
+    offer = e
+  })
+  addEventListener('appinstalled', () => ($('inst').hidden = true))
+  $('inst').onclick = async () => {
+    if (offer) {
+      offer.prompt()
+      offer = null
+      return
+    }
+    $('insay').hidden = false
+    $('insay').textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? 'In Safari, tap Share, then Add to Home Screen.'
+      : 'Open your browser\'s menu and choose Install app or Add to Home screen.'
   }
   // music can be switched off on its own, and the choice is kept with the save
   const music = () => {
