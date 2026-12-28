@@ -525,6 +525,10 @@
     get now() {
       return mood
     },
+    // 'running' once the browser has let sound start, 'none' before the first tap
+    get state() {
+      return ac ? ac.state : 'none'
+    },
     get steps() {
       return beat
     },
