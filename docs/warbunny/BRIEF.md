@@ -26,7 +26,7 @@ Inside `game.js`:
 - `mode` is `start`, `play`, `ride`, `talk`, `home` or `end`. `step(dt)` moves the world, `draw()` paints it.
 - `go(i)` runs step `i` of `FLOW`. `job()` starts the replayable level. `goHome()` opens the house.
 - Characters are puppets. `AT` lists each image piece and where it sat in the source drawing. `rabbit()`, `guardArt()` and `beast()` join the pieces and move them.
-- `PTS` holds every score. 50 points buys 1 wheat.
+- `PTS` holds every score. 50 points earns 1 coin. The money is called coins on screen; the saved field is still `wheat`, so old saves keep working.
 - `SHOP` lists furniture, `ART` draws each piece, `FLOOR` holds floor prices.
 - Progress is in `localStorage` under `warbunny-home`: `wheat`, `floors`, `own`, `ch` (step reached), `done`, `boar` (his name). Keep old saves working when you change this.
 - Opening `warbunny.html#test` exposes `window.__wb` for the automated tests only.
@@ -127,7 +127,7 @@ The story is complete. For whoever builds accounts and the leaderboard:
   - Pangolin: walks ahead and stops bullets from the front. Nobody hides beside it. It is also in `HELP`: it rolls into a doorway covered by spring guns (`guns`).
 - **The owl and the lynx** come by how the player plays, counted in `home.ghosts`, `home.dodges` and `home.stomps`: five unseen finishes for the owl, 25 dodges and 10 stomps for the lynx. The end card shows the count.
 - **Tonight's job** offers the boar, crow, falcon, pangolin, owl and lynx. With one of the last four there is no wall.
-- **Upgrades** are in the shop (`UP`, saved in `home.up`): quicker animals, paint that fades sooner, a fifth bullet, a quieter shot, a mask that is slower to spot, a mask that shows a guard's aim sooner. They cost wheat only. The fifth bullet pays 50 on both routes, so rule 4 still ties.
+- **Upgrades** are in the shop (`UP`, saved in `home.up`): quicker animals, paint that fades sooner, a fifth bullet, a quieter shot, a mask that is slower to spot, a mask that shows a guard's aim sooner. They cost coins only. The fifth bullet pays 50 on both routes, so rule 4 still ties.
 - **The house** has a fourth floor (the attic). The owl and lynx take the highest room, the pangolin sleeps by the door, and the fox lives there if she was brought home.
 
 ## Task 4: accounts, nightly job, leaderboard
@@ -148,6 +148,16 @@ After that, follow the build order in `OUTLINE.md`.
 - Sign-in, the age check and the board are in `warbunny-game/online.js`. They run only while `online-config.json` holds Firebase settings, and fetch Firebase only when the board is opened.
 - The owner switched accounts on before the lawyer's review of children's privacy rules. That review is still owed.
 - `game.js` was not split into rules and drawing. The server loads the whole file into a page that draws nothing.
+
+## Leaderboard (built)
+
+The board card has two boards. "Tonight" is the nightly job, as before. "All time" is each player's best score from every night, added up, with the number of nights beside it. The server keeps the total when it writes a night's score (`api/_lib/submit.js`), so a browser cannot write it. Playing more nights raises a total; replaying one night only counts its best run.
+
+## Home screen and offline (built)
+
+`manifest.webmanifest` and the icons in `images/warbunny/icon-*.png` let a phone install War Bunny with its own name and icon, full screen. `sw.js` keeps a copy of the page, the game's code, its pictures and the two fonts, so the chapters, the house and the nightly job open with no connection. It handles nothing outside War Bunny: accounts, both boards and the rest of the site always use the network. A run finished offline is not sent later.
+
+When a picture is added to `images/warbunny/`, add its name to `ART` in `sw.js` (a test fails otherwise) and change `CACHE` to a new name when a picture is replaced.
 
 ## The film before Chapter 1 (built)
 
@@ -171,7 +181,7 @@ The music is written out as notes in `warbunny-game/audio.js` and played by inst
 
 ## Upgrades (built)
 
-Nine, three to a shelf, bought with wheat in the house. They change chapters only. Tonight's job ignores them.
+Nine, three to a shelf, bought with coins in the house. They change chapters only. Tonight's job ignores them.
 
 - **Animals:** quick whistle, thin paint, long stay (falcon, owl, lynx and pangolin help 30% longer; locked until one has moved in).
 - **Weapons:** fifth bullet, wrapped barrel, small flash (a shot lights him for 0.7 s, not 1.4).
@@ -181,7 +191,7 @@ The outline's "hide while walking slowly" became the soft-step mask, because the
 
 ## The house (built)
 
-Six rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop. Building one costs 40, 90, 150, 220, then 300 wheat. Each room has its own furniture in the shop, 23 pieces in all, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
+Six rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop. Building one costs 40, 90, 150, 220, then 300 coins. Each room has its own furniture in the shop, 23 pieces in all, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
 
 ## Known weak spots
 

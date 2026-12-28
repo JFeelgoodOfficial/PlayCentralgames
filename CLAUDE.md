@@ -9,4 +9,4 @@ Static site: plain HTML, no build step, deployed by Vercel from `main`.
 - Before working on War Bunny, read `docs/warbunny/BRIEF.md`. For story and features, read `docs/warbunny/OUTLINE.md`.
 - Work on a branch and open a pull request. Never push to `main`.
 - JavaScript style: no semicolons, single quotes, `===`. Run `npx prettier --write` then `npx eslint --fix` on files you change.
-- Images: lowercase names, under 500 KB.
+- Images: lowercase names, under 500 KB. A new picture in `images/warbunny/` also goes in the `ART` list in `sw.js`.
