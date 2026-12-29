@@ -257,3 +257,16 @@ Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge.
 - Hob's rifle does not move when he lowers it. He is one image. That job is still boar or crow.
 - In the house the wolf paces. The other animals only breathe.
 - On a phone the conversation panel covers the floor of the house during house scenes.
+
+## The owner's drawn clothes (built)
+
+Nine of the wardrobe's clothes are now the owner's pictures, saved as `images/warbunny/wear-*.png`: the
+top hat, flat cap, crown, scarf (`wear-knot` on the neck, `wear-tails` behind), lace ruff, opera cape
+(`wear-collar` on the neck, `wear-cape` behind), monocle and butterfly mask. The red bow tie is still
+drawn in code, because no picture of it has been given.
+
+The pictures have red in them. At home, in the wardrobe, in the garage and on the drive they are shown
+as drawn. On a job `wimg()` in `game.js` makes a copy with every red pixel turned white or grey and
+draws that, so rule 2 holds. A test counts the red pixels in both places.
+
+The cape and the scarf tails hang down when Joey stands and swing level behind him when he runs.

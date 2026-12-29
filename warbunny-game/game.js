@@ -5241,7 +5241,7 @@
   const WEAR = [
     ['cap', 'Flat cap', 'Pulled low', 15, 'hat'],
     ['top', 'Top hat', 'His ears go through it', 30, 'hat'],
-    ['crown', 'Paper crown', 'From a party he was not asked to', 60, 'hat'],
+    ['crown', 'Crown', 'Black, with red stones', 60, 'hat'],
     ['bow', 'Red bow tie', 'Tied by the boar, badly', 12, 'neck'],
     ['scarf', 'Long red scarf', 'It flies out when he runs', 20, 'neck'],
     ['ruff', 'Lace ruff', 'Stolen from a portrait', 40, 'neck'],
@@ -5267,29 +5267,46 @@
   const RED = '#c8102d'
   const cloth = () => (g.fillStyle = mode === 'home' || mode === 'drive' ? RED : '#fff')
   // behind his body
+  // The owner's drawn clothes. On a job the red in a picture is turned white, once, and kept
+  function wimg(name) {
+    const k = 'wear-' + name,
+      i = IMG[k] || (IMG[k] = Object.assign(new Image(), { src: IMGDIR + k + '.png' }))
+    if (!i.complete || !i.naturalWidth) return null
+    if (mode === 'home' || mode === 'drive') return i
+    if (!i.pale) {
+      const c = document.createElement('canvas'),
+        x = c.getContext('2d')
+      c.width = i.naturalWidth
+      c.height = i.naturalHeight
+      x.drawImage(i, 0, 0)
+      const d = x.getImageData(0, 0, c.width, c.height)
+      for (let p = 0; p < d.data.length; p += 4) {
+        const r = d.data[p],
+          v = Math.max(d.data[p + 1], d.data[p + 2])
+        // red, and the pink edge where red meets white, both go to grey or white
+        if (r > v + 24) d.data[p] = d.data[p + 1] = d.data[p + 2] = r > 150 ? 255 : r
+      }
+      x.putImageData(d, 0, 0)
+      i.pale = c
+    }
+    return i.pale
+  }
+  // x, y: where the picture's top left corner goes. px, py: the point it swings about, as a share of its size
+  function wput(name, x, y, w, turn = 0, px = 0.5, py = 0.5) {
+    const i = wimg(name)
+    if (!i) return
+    const h = (w * i.height) / i.width
+    g.save()
+    g.translate(x + w * px, y + h * py)
+    g.rotate(turn)
+    g.drawImage(i, -w * px, -h * py, w, h)
+    g.restore()
+  }
+  // behind him: the body of the cape, pinned at the neck. It hangs when he stands and flies when he runs
   function wearBack(o, go) {
     if (worn(o, 'neck') !== 'cape') return
-    const f = Math.sin(t * 3 + o.ph) * 10 * (0.3 + go)
-    g.save()
-    g.strokeStyle = '#000'
-    g.lineWidth = 7
-    g.lineJoin = 'round'
-    cloth()
-    g.beginPath()
-    g.moveTo(150, 268)
-    g.quadraticCurveTo(40 - go * 60, 330, 10 - go * 90 + f, 520)
-    g.lineTo(96 - go * 40 + f * 0.5, 548)
-    g.quadraticCurveTo(110, 400, 170, 300)
-    g.closePath()
-    both()
-    g.fillStyle = '#000'
-    g.beginPath()
-    g.moveTo(150, 268)
-    g.quadraticCurveTo(40 - go * 60, 330, 10 - go * 90 + f, 520)
-    g.lineTo(52 - go * 62 + f * 0.8, 534)
-    g.quadraticCurveTo(80, 380, 160, 284)
-    g.fill()
-    g.restore()
+    const f = Math.sin(t * 3 + o.ph) * 0.05 * (0.3 + go)
+    wput('cape', -70, 256, 240, -0.42 * (1 - go) + f, 0.93, 0.08)
   }
   // around his neck, over the coat
   function wearNeck(o, go) {
@@ -5311,110 +5328,22 @@
       g.arc(166, 290, 8, 0, 7)
       both()
     } else if (k === 'scarf') {
-      cloth()
-      const f = Math.sin(t * 5 + o.ph) * 12 * (0.25 + go)
-      g.beginPath()
-      g.moveTo(118, 282)
-      g.quadraticCurveTo(40 - go * 70, 286 - go * 30, -6 - go * 110, 330 - go * 50 + f)
-      g.lineTo(6 - go * 104, 362 - go * 50 + f)
-      g.quadraticCurveTo(60 - go * 60, 318 - go * 24, 124, 306)
-      g.closePath()
-      both()
-      g.beginPath()
-      g.moveTo(108, 262)
-      g.quadraticCurveTo(140, 284, 178, 276)
-      g.lineTo(176, 302)
-      g.quadraticCurveTo(138, 310, 104, 288)
-      g.closePath()
-      both()
-    } else if (k === 'ruff') {
-      for (let i = 0; i < 6; i++) {
-        g.beginPath()
-        g.ellipse(106 + i * 15, 276 + Math.sin(i * 1.3) * 3 + i * 1.5, 12, 20, 0.2, 0, 7)
-        both()
-      }
-    } else if (k === 'cape') {
-      // the clasp and collar of the cape
-      g.beginPath()
-      g.moveTo(112, 258)
-      g.lineTo(176, 282)
-      g.lineTo(168, 300)
-      g.lineTo(104, 284)
-      g.closePath()
-      both()
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.arc(170, 290, 6, 0, 7)
-      g.fill()
-    }
+      const f = Math.sin(t * 5 + o.ph) * 0.08 * (0.25 + go)
+      wput('tails', -44, 262, 170, -0.5 * (1 - go) + f, 0.95, 0.2)
+      wput('knot', 96, 258, 92)
+    } else if (k === 'ruff') wput('ruff', 86, 250, 112)
+    else if (k === 'cape') wput('collar', 88, 222, 110)
     g.restore()
   }
   // on his head and over his eyes. Drawn with the head, so it tips and bobs with it
   function wearHead(o) {
     const hat = worn(o, 'hat'),
       face = worn(o, 'face')
-    g.save()
-    if (face === 'wings') {
-      ink(5)
-      for (const [x, y, rx, ry, a] of [
-        [150, 222, 26, 16, -0.5],
-        [192, 220, 20, 13, 0.5],
-        [150, 244, 17, 10, 0.4],
-        [190, 242, 13, 8, -0.4],
-      ]) {
-        g.beginPath()
-        g.ellipse(x, y, rx, ry, a, 0, 7)
-        both()
-      }
-      g.fillStyle = '#000'
-      g.beginPath()
-      g.ellipse(170, 230, 10, 6, 0.25, 0, 7)
-      g.fill()
-    } else if (face === 'mono') {
-      g.strokeStyle = '#fff'
-      g.lineWidth = 6
-      g.beginPath()
-      g.arc(173, 229, 19, 0, 7)
-      g.stroke()
-      g.lineWidth = 3
-      g.beginPath()
-      g.moveTo(166, 247)
-      g.quadraticCurveTo(150, 290, 168, 322)
-      g.stroke()
-    }
-    if (hat) ink()
-    if (hat === 'top') {
-      g.beginPath()
-      g.rect(112, 96, 78, 92)
-      both()
-      g.fillStyle = '#000'
-      g.fillRect(112, 162, 78, 20)
-      ink()
-      g.beginPath()
-      g.rect(88, 184, 124, 14)
-      both()
-    } else if (hat === 'cap') {
-      g.beginPath()
-      g.moveTo(100, 196)
-      g.quadraticCurveTo(104, 156, 150, 158)
-      g.quadraticCurveTo(190, 160, 196, 190)
-      g.lineTo(226, 200)
-      g.lineTo(196, 204)
-      g.closePath()
-      both()
-    } else if (hat === 'crown') {
-      g.beginPath()
-      g.moveTo(108, 194)
-      g.lineTo(104, 136)
-      g.lineTo(126, 164)
-      g.lineTo(148, 128)
-      g.lineTo(170, 164)
-      g.lineTo(192, 136)
-      g.lineTo(190, 194)
-      g.closePath()
-      both()
-    }
-    g.restore()
+    if (face === 'wings') wput('wings', 78, 157, 120)
+    else if (face === 'mono') wput('mono', 85, 191, 110)
+    if (hat === 'top') wput('top', 84, 70, 136)
+    else if (hat === 'cap') wput('cap', 90, 144, 136)
+    else if (hat === 'crown') wput('crown', 96, 118, 116)
   }
   // buy it and put it on, or put on and take off what he already has
   function dress(id) {
