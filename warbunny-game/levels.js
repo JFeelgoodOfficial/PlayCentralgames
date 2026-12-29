@@ -210,6 +210,7 @@ window.LEVELS = {
   },
   job: {
     name: 'Tonight\'s job',
+    rooms: { 2: ['purse', 6], 5: ['guest'], 9: ['guard', 12] },
     end: 3620,
     goal: { x: 3405, kind: 'wheat' },
     zones: [
@@ -1245,9 +1246,25 @@ window.nightly = date => {
     if (zones[k + 2]) checks.push(zones[k + 2][0] + 10)
   }
   const goal = zones[n - 1][1] + 260
+  // What is behind each doorway. Drawn last, so the road itself is laid out as it always was
+  const rooms = {}
+  zones.forEach((z, i) => {
+    if (z[2] !== 'arch') return
+    const what = r(),
+      pay = Math.floor(r() * 6)
+    rooms[i] =
+      what < 0.2
+        ? ['none']
+        : what < 0.4
+          ? ['guest']
+          : what < 0.75
+            ? ['purse', 5 + pay]
+            : ['guard', 10 + pay]
+  })
   return {
     name: 'Tonight\'s job',
     date,
+    rooms,
     end: goal + 215,
     goal: { x: goal, kind: 'wheat' },
     zones,
