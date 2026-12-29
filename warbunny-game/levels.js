@@ -8,7 +8,10 @@
 //   checks  x of each checkpoint, first one is the start
 //   unlock  the x at which a button first appears (0 = from the start, leave out = never)
 //   boar    true once the boar can be called. wall: x of a wall only the boar can break
-//   lady    x of Wrena's lit wall. window: x of the house with Diane at the window
+//   rooms   {index of an 'arch' zone: [what is inside, coins]} for a doorway he can walk into.
+//           Inside is 'none', 'guest', 'purse', or 'guard' (asleep, with a purse past him)
+//   lady    x of Wrena's lit wall. She watches the road in turns. He crosses her light behind her back
+//   window  x of the house with Diane at the window
 //   walls   x of each brick wall. Only the boar can break one. (wall: a single one)
 //   bars    x of each locked gate. It opens with a key
 //   keys    [x, y] of a key hanging out of reach. Only the crow can fetch one
@@ -33,6 +36,7 @@
 window.LEVELS = {
   field: {
     name: 'The White Field',
+    rooms: { 4: ['purse', 6], 7: ['none'], 10: ['guard', 12] },
     end: 4420,
     goal: { x: 4230, kind: 'gate' },
     zones: [
@@ -73,6 +77,7 @@ window.LEVELS = {
   },
   yard: {
     name: 'The Kitchen Yard',
+    rooms: { 3: ['guest'], 8: ['purse', 8] },
     end: 5400,
     goal: { x: 5000, kind: 'cage' },
     zones: [
@@ -116,6 +121,7 @@ window.LEVELS = {
   },
   convoy: {
     name: 'The Convoy',
+    rooms: { 5: ['purse', 12] },
     end: 5700,
     goal: { x: 5350, kind: 'wagon' },
     need: 'falcon',
@@ -241,6 +247,7 @@ window.LEVELS = {
   // Chapter 2. Three brick walls. The last one seals the tower.
   tower: {
     name: 'The East Tower',
+    rooms: { 2: ['guard', 12], 6: ['none'] },
     end: 5000,
     goal: { x: 4800, kind: 'tower' },
     need: 'boar',
@@ -286,6 +293,7 @@ window.LEVELS = {
   // Chapter 3. Two locked gates. One key hangs on a hook, the other on a guard's belt.
   kennels: {
     name: 'The Kennels',
+    rooms: { 2: ['guest'], 5: ['purse', 8] },
     end: 4500,
     goal: { x: 4270, kind: 'kennel' },
     need: 'crow',
@@ -330,6 +338,7 @@ window.LEVELS = {
   },
   longgate: {
     name: 'Past the Long Gate',
+    rooms: { 3: ['purse', 10], 8: ['guard', 14] },
     end: 5250,
     goal: { x: 5020, kind: 'pen' },
     need: 'boar',
@@ -375,6 +384,7 @@ window.LEVELS = {
   },
   works: {
     name: 'The Waterworks',
+    rooms: { 1: ['purse', 8], 5: ['guest'] },
     end: 5560,
     goal: { x: 5230, kind: 'tank', h: 240 },
     need: 'deer',
@@ -420,6 +430,7 @@ window.LEVELS = {
   },
   vault: {
     name: 'The Vault',
+    rooms: { 1: ['none'], 4: ['purse', 10] },
     end: 4500,
     goal: { x: 4180, kind: 'ledger' },
     need: 'octopus',
@@ -573,6 +584,7 @@ window.LEVELS = {
   },
   belfry: {
     name: 'The Bell Tower',
+    rooms: { 1: ['guest'], 4: ['purse', 8], 8: ['guard', 15] },
     end: 5100,
     goal: { x: 4780, kind: 'perch' },
     need: 'beetle',

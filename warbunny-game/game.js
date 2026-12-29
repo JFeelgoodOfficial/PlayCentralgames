@@ -260,6 +260,12 @@
         }
     }
     const keys = full || !P ? 0 : P.keys || 0
+    RM = null
+    if (full) {
+      loot = 0
+      shut = {}
+    }
+    eye = LV.lady ? { cd: 0, in: 0, told: !full && eye ? eye.told : 0 } : null
     C = D = Hp = aid = null
     glare = []
     P = {
@@ -302,6 +308,137 @@
       (m, r) => (x > r[0] - 20 && x < r[1] + 20 && h >= r[2] - 1 ? r[2] : m),
       0
     )
+  // The countess stands in her own lamplight. She watches the road, then turns to admire her shadow.
+  // Her light is crossed while her back is turned. It never reaches the wall beyond her.
+  let eye = null
+  const EYE = { off: 3, on: 2.2 }
+  const eyeAt = () => {
+    const u = stats.time % (EYE.off + EYE.on)
+    return {
+      a: LV.lady - 130,
+      b: LV.lady + 140,
+      on: u >= EYE.off,
+      left: u < EYE.off ? EYE.off - u : EYE.off + EYE.on - u,
+    }
+  }
+  function ladyStep(dt) {
+    const e = eyeAt()
+    eye.cd = Math.max(0, eye.cd - dt)
+    if (!eye.told && P.x > e.a - 420) {
+      eye.told = 1
+      hint = { s: 'The countess. Cross her light while her back is turned.', t: 4.5 }
+    }
+    const lit =
+      !P.dead && P.x > e.a && P.x < e.b && P.h < 180 && !(aid && aid.k === 'lynx' && P.h > 40)
+    // she needs a moment to be sure, as a guard does
+    eye.in = e.on && lit && !eye.cd ? eye.in + dt : 0
+    if (eye.in > 0.25) {
+      eye.in = 0
+      eye.cd = 4
+      stats.seen++
+      pops.push({ x: LV.lady, y: -330, s: 'The countess saw you', t: 0 })
+      note('She calls the guards. Next time, wait for her to turn away.')
+      snd('seen')
+      rouse(P.x, 900)
+    }
+  }
+  // ---------- rooms behind open doors ----------
+  // LV.rooms says what is behind a doorway: nobody, a guest, a purse, or a sleeping guard with a purse.
+  // A purse pays coins and no points, so looking inside never changes a score.
+  // Nothing outside moves while he is in a room.
+  let RM = null,
+    loot = 0,
+    shut = {}
+  const STIR = { calm: 2.2, all: 3.4 }
+  const roomAt = () =>
+    !LV.rooms || P.h >= 1 || P.dead
+      ? -1
+      : ZONES.findIndex(
+          (z, i) => LV.rooms[i] && !shut[i] && P.x > z[0] + 14 && P.x < z[1] - 14 && !lit(i)
+        )
+  function roomIn(i) {
+    const [kind, pay = 0] = LV.rooms[i]
+    RM = { i, kind, pay, back: P.x, t: 0, heard: 0, met: 0 }
+    mode = 'room'
+    P.x = 96
+    P.v = 0
+    P.dir = 1
+    snd('hide')
+    hint = {
+      s:
+        kind === 'guard'
+          ? 'A guard, asleep. Stand still when his eye opens.'
+          : kind === 'purse'
+            ? 'A purse on the table. Take it.'
+            : 'Walk left to leave.',
+      t: 5,
+    }
+  }
+  function roomOut(woke) {
+    P.x = RM.back
+    P.v = 0
+    P.still = 0
+    mode = 'play'
+    RM = null
+    snd('hide')
+    if (woke) {
+      stats.seen++
+      pops.push({ x: P.x, y: -300, s: 'He woke up', t: 0 })
+      note('The guard is awake. Stand still when his eye opens.')
+      snd('seen')
+      rouse(P.x, 900)
+    } else hint.t = 0
+  }
+  function roomStep(dt) {
+    RM.t += dt
+    const w = (key.right ? 1 : 0) - (key.left ? 1 : 0)
+    P.v += (w * 185 - P.v) * Math.min(1, dt * 12)
+    if (w) P.dir = w
+    P.x = Math.min(520, P.x + P.v * dt)
+    const foot = Math.floor(P.ph / Math.PI)
+    P.ph += Math.abs(P.v) * dt * 0.034
+    if (Math.floor(P.ph / Math.PI) !== foot) snd('step')
+    ears(P, dt)
+    for (const p of pops) p.t += dt
+    pops = pops.filter(p => p.t < 1.3)
+    hint.t -= dt
+    const tip = hint.t > 0 ? hint.s : 'Walk left to leave.'
+    if ($('tip').textContent !== tip) $('tip').textContent = tip
+    if (P.x < 34) return roomOut()
+    if (RM.kind === 'guest' && !RM.met && P.x > 230) {
+      RM.met = 1
+      pops.push({ x: 400, y: -250, s: 'Oh!', t: 0 })
+      hint = { s: 'A guest, hiding from the ball. She will not tell.', t: 4 }
+      snd('ui')
+    }
+    if (RM.kind === 'none' && !RM.met && P.x > 230) {
+      RM.met = 1
+      hint = { s: 'Nobody here, and nothing worth taking.', t: 4 }
+    }
+    const purse = RM.kind === 'guard' ? 450 : 400
+    if (RM.pay && !RM.got && Math.abs(P.x - purse) < 44) {
+      RM.got = 1
+      loot += RM.pay
+      shut[RM.i] = 1
+      pops.push({ x: purse, y: -200, s: '+' + coins(RM.pay), t: 0 })
+      hint = {
+        s:
+          RM.kind === 'guard'
+            ? 'Got it. Now back out, just as quietly.'
+            : 'Got it. Walk left to leave.',
+        t: 4,
+      }
+      snd('score')
+    }
+    if (RM.kind === 'guard') {
+      // he stirs on a rhythm. Moving while his eye is open wakes him
+      RM.heard = RM.t % STIR.all > STIR.calm && Math.abs(P.v) > 30 ? RM.heard + dt : 0
+      if (RM.heard > 0.18) {
+        shut[RM.i] = 1
+        roomOut(true)
+      }
+    }
+  }
   const painted = x => splats.some(s => Math.abs(s.x - x) < 48 && s.life > 2.5)
   const hidden = () =>
     P.h < 1 &&
@@ -336,7 +473,7 @@
   // which piece of music fits what is on screen
   function tune() {
     A.mood(
-      mode === 'play'
+      mode === 'play' || mode === 'room'
         ? G.some(e => !e.dead && e.st === 'alert')
           ? 'alert'
           : LV.foxes
@@ -423,6 +560,11 @@
   function jump() {
     log('J')
     if (mode === 'home') return upstairs()
+    if (mode === 'play' && P.still > 0.12 && roomAt() >= 0) {
+      // standing in an open doorway, up goes inside
+      if (!G.some(e => !e.dead && e.st === 'alert')) return roomIn(roomAt())
+      note('Not while a guard is after you.')
+    }
     if (
       !P.dead &&
       !D &&
@@ -775,6 +917,7 @@
     if (mode === 'home') return homeStep(dt)
     if (mode === 'drive') return driveStep(dt)
     if (mode === 'ride') return rideStep(dt)
+    if (mode === 'room') return roomStep(dt)
     if (mode === 'film') FT += dt
     if (mode !== 'play') {
       P.v = 0
@@ -870,6 +1013,8 @@
         puff(P.x - P.dir * 12, 0, 1, 60)
       }
       P.still = Math.abs(P.v) < 14 && P.h <= 0 ? P.still + dt : 0
+      if (P.still > 0.3 && hint.t <= 0 && roomAt() >= 0)
+        hint = { s: 'An open door. Press up to go inside.', t: 0.4 }
       const hid = hidden() && P.still > 0.12
       if (hid && !wasHidden) snd('hide')
       wasHidden = hid
@@ -1132,6 +1277,7 @@
             score('boar', 'Flattened', e.x)
           }
       }
+    if (eye) ladyStep(dt)
     // a fox among the guests gives him away if he stops beside her
     if (LV.foxes && !P.dead && P.h < 1 && P.still > 0.45) {
       const i = ZONES.findIndex(z => P.x > z[0] + 14 && P.x < z[1] - 14)
@@ -1250,8 +1396,9 @@
     const pts = total(),
       pay = Math.floor(pts / 50),
       job = flow < 0
-    home.wheat += pay
-    let came = ''
+    home.wheat += pay + loot
+    let came = loot ? ` You also took ${coins(loot)} from the rooms.` : ''
+    loot = 0
     if (!ride && !replaying) {
       home.ghosts = (home.ghosts || 0) + (ghost ? 1 : 0)
       home.dodges = (home.dodges || 0) + (tally.dodge || 0)
@@ -2692,7 +2839,11 @@
     })
   }
   const hero = o =>
-    mode !== 'play' || who === 'joey' ? rabbit(o) : who === 'diane' ? dianeArt(o) : dotArt(o)
+    (mode !== 'play' && mode !== 'room') || who === 'joey'
+      ? rabbit(o)
+      : who === 'diane'
+        ? dianeArt(o)
+        : dotArt(o)
   function octoArt(x, y, s, dir = 1) {
     g.save()
     g.translate(x, y)
@@ -2798,6 +2949,22 @@
       g.lineTo(a, -150)
       g.arc((a + b) / 2, -150 - 0, w / 2, Math.PI, 0)
       g.lineTo(b, 0)
+      if (!L && LV.rooms && LV.rooms[n] && !shut[n]) {
+        // a door standing open: its white edge and handle show inside the dark
+        g.fill()
+        g.fillStyle = '#fff'
+        g.beginPath()
+        g.moveTo(b - 10, -4)
+        g.lineTo(b - 10, -176)
+        g.lineTo(b - 34, -150)
+        g.lineTo(b - 34, -4)
+        g.fill()
+        g.fillStyle = '#000'
+        g.beginPath()
+        g.arc(b - 27, -84, 4, 0, 7)
+        g.fill()
+        return
+      }
       if (L) {
         g.fillStyle = '#fff'
         g.fill()
@@ -2892,7 +3059,12 @@
   }
   function lady() {
     // the parasol lady in lamplight; what she casts on the wall is not hers
-    const x = LV.lady
+    const x = LV.lady,
+      e = eye && mode === 'play' ? eyeAt() : null,
+      // how long since she last turned, and which way she faces: 1 looks down the road
+      u = e ? (e.on ? EYE.on : EYE.off) - e.left : 9,
+      k = Math.min(1, u / 0.22) * 2 - 1,
+      face = e ? (e.on ? k : -k) : 1
     g.fillStyle = '#fff'
     g.strokeStyle = '#000'
     g.lineWidth = 3
@@ -2906,12 +3078,186 @@
     g.transform(1, 0, -0.1, 1, 0, 0)
     g.drawImage(IMG.fox, -105, -250, 205, 250)
     g.restore()
+    if (e) {
+      // her light on the road. Dashed while she watches it, as a guard's sight is
+      g.save()
+      g.fillStyle = g.strokeStyle = '#000'
+      g.globalAlpha = e.on ? 0.13 : 0.03
+      g.fillRect(e.a, -6, e.b - e.a, 6)
+      if (e.on) {
+        g.beginPath()
+        g.moveTo(x - 28, -168)
+        g.lineTo(e.a, 0)
+        g.lineTo(e.b, 0)
+        g.fill()
+        g.globalAlpha = eye.cd ? 0.9 : 0.5
+        g.lineWidth = 2
+        g.setLineDash([3, 9])
+        for (let i = 0; i <= 3; i++) {
+          g.beginPath()
+          g.moveTo(x - 28, -168)
+          g.lineTo(e.a + ((e.b - e.a) * i) / 3, 0)
+          g.stroke()
+        }
+      }
+      g.restore()
+    }
     g.save()
     g.translate(x - 20, 0)
     g.rotate(Math.sin(t * 0.9) * 0.012)
-    g.scale(0.36, 0.36)
+    g.scale(0.36 * (face || 0.01), 0.36)
     g.drawImage(IMG.lady, -170, -562)
     g.restore()
+    if (e) {
+      // the eye above her fills before she turns back to the road
+      const fill = e.on ? 1 : Math.max(0, 1 - e.left / 0.9),
+        ex = x - 20,
+        ey = -236
+      g.save()
+      g.fillStyle = '#fff'
+      g.strokeStyle = '#000'
+      g.lineWidth = 2.5
+      g.beginPath()
+      g.ellipse(ex, ey, 20, 12, 0, 0, 7)
+      g.fill()
+      g.save()
+      g.clip()
+      g.fillStyle = '#000'
+      g.fillRect(ex - 20, ey + 12 - 24 * fill, 40, 24)
+      g.restore()
+      g.stroke()
+      g.fillStyle = '#fff'
+      g.beginPath()
+      g.arc(ex, ey, 4, 0, 7)
+      g.fill()
+      g.stroke()
+      g.restore()
+    }
+  }
+  // the inside of a room: one lit box, the way out on the left
+  function roomDraw() {
+    const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
+      vw = W / S,
+      gy = base / S
+    g.setTransform(DPR * S, 0, 0, DPR * S, 0, 0)
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, vw, H / S)
+    // a narrow phone shows the whole room, a little smaller
+    const fit = Math.min(1, (vw - 16) / 560)
+    g.translate(Math.max(8, (vw - 560 * fit) / 2), gy)
+    g.scale(fit, fit)
+    g.fillStyle = '#e6e6e6'
+    g.fillRect(0, -340, 560, 340)
+    // wall boards and a window with the moon in it
+    g.fillStyle = '#d2d2d2'
+    for (let i = 1; i < 8; i++) g.fillRect(i * 70 - 1, -340, 2, 340)
+    g.fillRect(0, -70, 560, 4)
+    g.fillStyle = '#fff'
+    g.fillRect(250, -290, 110, 130)
+    g.fillStyle = '#d2d2d2'
+    g.beginPath()
+    g.arc(322, -244, 20, 0, 7)
+    g.fill()
+    g.strokeStyle = '#000'
+    g.lineWidth = 4
+    g.strokeRect(250, -290, 110, 130)
+    g.beginPath()
+    g.moveTo(305, -290)
+    g.lineTo(305, -160)
+    g.moveTo(250, -225)
+    g.lineTo(360, -225)
+    g.stroke()
+    g.lineWidth = 6
+    g.strokeRect(0, -340, 560, 340)
+    // the way out
+    g.fillStyle = '#000'
+    g.fillRect(0, -230, 56, 230)
+    g.fillStyle = '#fff'
+    g.beginPath()
+    g.moveTo(22, -112)
+    g.lineTo(38, -126)
+    g.lineTo(38, -98)
+    g.fill()
+    const table = x => {
+      g.fillStyle = '#000'
+      g.fillRect(x - 52, -82, 104, 9)
+      g.fillRect(x - 44, -74, 8, 74)
+      g.fillRect(x + 36, -74, 8, 74)
+    }
+    const purse = x => {
+      g.fillStyle = '#000'
+      g.beginPath()
+      g.ellipse(x, -100, 19, 18, 0, 0, 7)
+      g.fill()
+      g.fillRect(x - 9, -126, 18, 10)
+      g.fillStyle = '#fff'
+      g.fillRect(x - 10, -118, 20, 3)
+      g.beginPath()
+      g.arc(x, -100, 6, 0, 7)
+      g.fill()
+    }
+    if (RM.kind === 'guest') {
+      const i = guestPic(RM.i)
+      g.save()
+      g.translate(400, 0)
+      if (RM.met) g.rotate(0.05)
+      if (i) g.drawImage(i, -68, -227, 194, 230)
+      else {
+        g.fillStyle = g.strokeStyle = '#000'
+        guestShape(0, RM.met)
+      }
+      g.restore()
+    }
+    if (RM.pay) {
+      const x = RM.kind === 'guard' ? 450 : 400
+      table(x)
+      if (!RM.got) purse(x)
+    } else if (RM.kind === 'none') table(400)
+    if (RM.kind === 'guard') {
+      // asleep on his feet against the wall. He straightens when he stirs
+      const u = RM.t % STIR.all,
+        stir = u > STIR.calm,
+        fill = stir ? 1 : Math.max(0, 1 - (STIR.calm - u) / 0.7)
+      g.save()
+      g.translate(290, 0)
+      g.rotate(stir ? 0 : 0.09)
+      g.translate(-290, 0)
+      guardArt(RM.man || (RM.man = guard(290, 290, 290)))
+      g.restore()
+      g.save()
+      g.fillStyle = '#fff'
+      g.strokeStyle = '#000'
+      g.lineWidth = 2.5
+      g.beginPath()
+      g.ellipse(290, -226, 20, 12, 0, 0, 7)
+      g.fill()
+      g.save()
+      g.clip()
+      g.fillStyle = '#000'
+      g.fillRect(270, -214 - 24 * fill, 40, 24)
+      g.restore()
+      g.stroke()
+      g.restore()
+      if (!stir) {
+        g.fillStyle = '#000'
+        g.font = '800 22px "Alegreya Sans",sans-serif'
+        for (let i = 0; i < 3; i++) g.fillText('z', 318 + i * 16, -244 - i * 16 - ((RM.t * 14) % 8))
+      }
+    }
+    hero(P)
+    g.textAlign = 'center'
+    g.font = '800 24px "Alegreya Sans",sans-serif'
+    g.lineJoin = 'round'
+    for (const p of pops) {
+      g.globalAlpha = Math.min(1, (1.3 - p.t) * 3)
+      g.strokeStyle = '#fff'
+      g.lineWidth = 7
+      g.strokeText(p.s, p.x, p.y - p.t * 40)
+      g.fillStyle = '#000'
+      g.fillText(p.s, p.x, p.y - p.t * 40)
+    }
+    g.globalAlpha = 1
+    g.textAlign = 'left'
   }
   function rail(x) {
     g.fillStyle = '#000'
@@ -3384,7 +3730,7 @@
   // The owner's drawn guests, each with her shadow in the picture. Four rabbits take turns
   const GUESTS = ['plain', 'fan', 'stick', 'glass']
   function guestPic(n) {
-    const k = 'guest-' + (LV.foxes.includes(n) ? 'fox' : GUESTS[n % 4]),
+    const k = 'guest-' + ((LV.foxes || []).includes(n) ? 'fox' : GUESTS[n % 4]),
       i = IMG[k] || (IMG[k] = Object.assign(new Image(), { src: IMGDIR + k + '.png' }))
     return i.complete && i.naturalWidth ? i : null
   }
@@ -3913,6 +4259,7 @@
     if (mode === 'home') return homeDraw()
     if (mode === 'drive') return driveDraw()
     if (mode === 'film') return filmDraw()
+    if (mode === 'room') return roomDraw()
     // during a conversation the ground rises to sit just above the text box, so nobody is covered
     const box = TK && H >= 480 ? $('talk').firstElementChild.offsetHeight + 30 : 0,
       base = H - Math.max(box, H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
@@ -5442,7 +5789,7 @@
     if (KEY[e.key]) {
       key[KEY[e.key]] = 1
       e.preventDefault()
-    } else if ((mode === 'play' || mode === 'ride' || mode === 'home') && !e.repeat) {
+    } else if (['play', 'ride', 'home', 'room'].includes(mode) && !e.repeat) {
       if (mode === 'home' && (e.key === 'ArrowDown' || e.key === 's')) downstairs()
       if ([' ', 'ArrowUp', 'w', 'W'].includes(e.key)) {
         e.preventDefault()
@@ -5722,6 +6069,10 @@
               TK,
               flow,
               LV,
+              eye: eye && eyeAt(),
+              RM,
+              loot,
+              shut,
             }
           },
         }

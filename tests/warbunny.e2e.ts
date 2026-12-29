@@ -1508,7 +1508,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v5')
+          const c = await caches.open('warbunny-v6')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -2032,4 +2032,133 @@ test('choosing Diane and the deer for the Waterworks does not freeze the game', 
     .poll(() => page.evaluate(() => (window as any).__wb.s.P.x))
     .toBeGreaterThan(from.x + 30)
   expect(errors).toEqual([])
+})
+
+test('the countess sees Joey in her light only while she watches the road', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const cross = (wait: (e: any) => boolean) => {
+      w.job('boar')
+      const s = w.s
+      s.G.forEach((e: any) => (e.dead = 1))
+      s.P.x = s.eye.a - 30
+      for (let i = 0; i < 900 && !wait(w.s.eye); i++) w.step(1 / 60)
+      w.key.right = 1
+      for (let i = 0; i < 200 && w.s.P.x < w.s.eye.b + 5; i++) w.step(1 / 60)
+      w.key.right = 0
+      return { seen: w.s.stats.seen, x: w.s.P.x, past: w.s.eye.b, wall: w.s.wall.x }
+    }
+    return {
+      // she has just turned away, and stays turned for longer than the walk across
+      away: cross(e => !e.on && e.left > 2.5),
+      // she has just turned to the road
+      watching: cross(e => e.on && e.left > 2),
+    }
+  })
+  expect(r.away.seen).toBe(0)
+  expect(r.away.x).toBeGreaterThan(r.away.past)
+  expect(r.watching.seen).toBe(1)
+  // her light stops short of the wall, so calling the boar there is never seen
+  expect(r.away.wall - 52).toBeGreaterThan(r.away.past)
+})
+
+test('an open door leads to a room, and a purse pays coins without changing the score', async ({
+  page,
+}) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.go(1)
+    for (let j = 0; j < 80 && w.s.mode === 'talk'; j++) w.endTalk()
+    const run = (n: number) => {
+      for (let i = 0; i < n; i++) w.step(1 / 60)
+      w.draw()
+    }
+    w.s.G.forEach((e: any) => (e.dead = 1))
+    const rooms = w.s.LV.rooms,
+      zones = w.s.LV.zones
+    // the purse
+    const door = (zones[4][0] + zones[4][1]) / 2
+    w.s.P.x = door
+    run(30)
+    const pts = w.total()
+    w.jump()
+    run(10)
+    const inside = w.s.mode
+    w.key.right = 1
+    run(120)
+    w.key.right = 0
+    w.key.left = 1
+    run(40)
+    const got = w.s.loot
+    for (let i = 0; i < 400 && w.s.mode === 'room'; i++) run(1)
+    w.key.left = 0
+    const back = { mode: w.s.mode, x: w.s.P.x, shut: !!w.s.shut[4], pts: w.total() - pts }
+    // a second visit is refused: up is an ordinary jump again
+    run(30)
+    w.s.P.x = door
+    run(30)
+    w.jump()
+    run(5)
+    const again = w.s.mode
+    run(120)
+    // the sleeping guard: walking while his eye is open wakes him
+    w.s.P.x = (zones[10][0] + zones[10][1]) / 2
+    run(30)
+    w.jump()
+    run(1)
+    const calm = w.s.mode
+    run(135)
+    w.key.right = 1
+    run(30)
+    w.key.right = 0
+    return {
+      rooms,
+      inside,
+      got,
+      back,
+      again,
+      calm,
+      woke: { mode: w.s.mode, seen: w.s.stats.seen, shut: !!w.s.shut[10], loot: w.s.loot },
+      door,
+    }
+  })
+  expect(r.rooms[4]).toEqual(['purse', 6])
+  expect(r.inside).toBe('room')
+  expect(r.got).toBe(6)
+  expect(r.back).toEqual({ mode: 'play', x: r.door, shut: true, pts: 0 })
+  expect(r.again).toBe('play')
+  expect(r.calm).toBe('room')
+  expect(r.woke).toEqual({ mode: 'play', seen: 1, shut: true, loot: 6 })
+})
+
+test('a sleeping guard can be passed by standing still while his eye is open', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.go(1)
+    for (let j = 0; j < 80 && w.s.mode === 'talk'; j++) w.endTalk()
+    w.s.G.forEach((e: any) => (e.dead = 1))
+    const z = w.s.LV.zones[10]
+    w.s.P.x = (z[0] + z[1]) / 2
+    for (let i = 0; i < 30; i++) w.step(1 / 60)
+    w.jump()
+    // walk only in the first 1.9 s of each 3.4 s, when he is sound asleep
+    let dir = 1
+    for (let i = 0; i < 3000 && w.s.mode === 'room'; i++) {
+      const calm = w.s.RM.t % 3.4 < 1.9
+      if (w.s.RM.got) dir = -1
+      w.key.right = calm && dir > 0 ? 1 : 0
+      w.key.left = calm && dir < 0 ? 1 : 0
+      w.step(1 / 60)
+      w.draw()
+    }
+    w.key.left = w.key.right = 0
+    return { mode: w.s.mode, seen: w.s.stats.seen, loot: w.s.loot }
+  })
+  expect(r).toEqual({ mode: 'play', seen: 0, loot: 12 })
 })
