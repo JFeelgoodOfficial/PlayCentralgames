@@ -2565,7 +2565,7 @@
       ox: 700,
       oy: 1240,
       k: 0.62,
-      seat: 102,
+      seat: 94,
       back: 30,
       legs: [
         ['wl2', 835, 750, 0],
@@ -3377,9 +3377,26 @@
     }
     g.stroke()
   }
+  // The owner's drawn guests, each with her shadow in the picture. Four rabbits take turns
+  const GUESTS = ['plain', 'fan', 'stick', 'glass']
+  function guestPic(n) {
+    const k = 'guest-' + (LV.foxes.includes(n) ? 'fox' : GUESTS[n % 4]),
+      i = IMG[k] || (IMG[k] = Object.assign(new Image(), { src: IMGDIR + k + '.png' }))
+    return i.complete && i.naturalWidth ? i : null
+  }
   function guestArt(x, n) {
     const fox = LV.foxes.includes(n),
-      told = LV.told.includes(n)
+      told = LV.told.includes(n),
+      i = guestPic(n)
+    if (i) {
+      // 540 by 640 in the file, her feet at 190, 630. Drawn 180 tall, ears and all: Joey's height. Found out, she leans away from him
+      g.save()
+      g.translate(x, 0)
+      if (told) g.rotate(0.06)
+      g.drawImage(i, -68, -227, 194, 230)
+      g.restore()
+      return
+    }
     g.save()
     g.translate(x, 0)
     g.fillStyle = g.strokeStyle = '#000'
@@ -3461,7 +3478,7 @@
     }
     // shadows, thrown up the wall behind each guest
     ZONES.forEach((z, n) => {
-      if (z[2] !== 'guest' || !LV.foxes || !on(z[0] - 100, z[1] + 200)) return
+      if (z[2] !== 'guest' || !LV.foxes || !on(z[0] - 100, z[1] + 200) || guestPic(n)) return
       g.save()
       g.translate((z[0] + z[1]) / 2 + 74, -18)
       g.scale(1.28, 1.28)
@@ -4043,6 +4060,7 @@
         still ? 0 : 0.62,
         still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
       )
+      saddle(RD.beast, P.x, -P.h + b)
       if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
         const o = {
           ...P,
@@ -4055,6 +4073,7 @@
     } else if (D) {
       // on the deer's back, in the air
       beast('deer', P.x, -P.h, P.dir, 0.33, D.t * 16, 0.5, -0.2 + D.t * 0.45)
+      saddle('deer', P.x, -P.h, P.dir)
       rabbit({ ...P, sit: 1, v: 0, h: P.h + BEAST.deer.seat, x: P.x - P.dir * 10 })
     } else if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) hero(P)
     if (TK && TK.id === 'hired') {
@@ -5009,6 +5028,17 @@
     g.translate(x + w * px, y + h * py)
     g.rotate(turn)
     g.drawImage(i, -w * px, -h * py, w, h)
+    g.restore()
+  }
+  // The saddle on the animal he rides: [how far behind its middle, how high, how wide]
+  const SADDLE = { boar: [0, 128, 78], wolf: [40, 172, 84], deer: [12, 178, 70] }
+  function saddle(kind, x, y, dir = 1) {
+    const q = SADDLE[kind]
+    if (!q) return
+    g.save()
+    g.translate(x, y)
+    g.scale(dir, 1)
+    wput('saddle-' + kind, -q[0] - q[2] / 2, -q[1], q[2])
     g.restore()
   }
   // behind him: the body of the cape, pinned at the neck. It hangs when he stands and flies when he runs

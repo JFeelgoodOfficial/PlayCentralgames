@@ -1508,7 +1508,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v4')
+          const c = await caches.open('warbunny-v5')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -1933,4 +1933,60 @@ test('a fence Joey has to jump is drawn where it stops him', async ({ page }) =>
   expect(r.posts).toEqual([r.fence - 30, r.fence - 3, r.fence + 24])
   // and he is held on the near side of it until he jumps
   expect(Math.round(r.x)).toBe(r.fence - 24)
+})
+
+test('the drawn ball guests and the saddles load and are used', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  const r = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    const names = ['guest-plain', 'guest-fan', 'guest-stick', 'guest-glass', 'guest-fox']
+    const saddles = ['wear-saddle-boar', 'wear-saddle-wolf', 'wear-saddle-deer']
+    const sizes = await Promise.all(
+      [...names, ...saddles].map(
+        n =>
+          new Promise<number>(done => {
+            const i = new Image()
+            i.onload = () => done(i.naturalWidth)
+            i.onerror = () => done(0)
+            i.src = `images/warbunny/${n}.png`
+          })
+      )
+    )
+    const drawn: string[] = []
+    const real = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (...a: any[]) {
+      const src = (a[0] && a[0].src) || ''
+      const m = /(guest-\w+|wear-saddle-\w+)\.png/.exec(src)
+      if (m && !drawn.includes(m[1])) drawn.push(m[1])
+      return (real as any).apply(this, a)
+    }
+    const frames = async () => {
+      for (let k = 0; k < 2; k++) {
+        for (let i = 0; i < 60; i++) {
+          w.step(1 / 60)
+          w.draw()
+        }
+        await new Promise(done => setTimeout(done, 400))
+      }
+    }
+    // the ballroom, standing where a rabbit, a fox and another rabbit can all be seen
+    w.go((window as any).FLOW.findIndex((f: any) => f.id === 'ball'))
+    for (let j = 0; j < 80 && w.s.mode === 'talk'; j++) w.endTalk()
+    ;(window as any).__stop = 1
+    w.s.P.x = 1000
+    for (const e of w.s.G) e.x = -9999
+    await frames()
+    const ball = [...drawn]
+    CanvasRenderingContext2D.prototype.drawImage = real
+    ;(window as any).__stop = 0
+    return { sizes, ball, foxes: (window as any).LEVELS.ball.foxes }
+  })
+  expect(r.sizes.every((n: number) => n > 100)).toBe(true)
+  // guest 2 is a fox, so her picture is the one with the fox's shadow
+  expect(r.foxes).toContain(2)
+  expect(r.ball).toContain('guest-fox')
+  expect(r.ball.filter((n: string) => n !== 'guest-fox').length).toBeGreaterThan(0)
+  expect(errors).toEqual([])
 })

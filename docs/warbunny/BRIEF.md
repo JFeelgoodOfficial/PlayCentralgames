@@ -248,3 +248,15 @@ as drawn. On a job `wimg()` in `game.js` makes a copy with every red pixel turne
 draws that, so rule 2 holds. A test counts the red pixels in both places.
 
 The cape and the scarf tails hang down when Joey stands and swing level behind him when he runs.
+
+## The owner's ball guests and saddles (built)
+
+The guests at the masked ball are the owner's pictures, `images/warbunny/guest-*.png`. Each picture
+holds a guest and her shadow together. Four are rabbits (`plain`, `fan`, `stick`, `glass`) and take
+turns down the room. `guest-fox` is used for every fox: her figure looks like the plain rabbit and
+only her shadow, with short ears and a tail, tells. The shapes drawn in code are still there and are
+used until a picture has loaded.
+
+Each animal Joey rides wears a saddle: `wear-saddle-boar`, `wear-saddle-wolf` and `wear-saddle-deer`.
+They are drawn between the animal and Joey. Like the clothes, their red is turned white on a job.
+The places are in the `SADDLE` table in `game.js`.
