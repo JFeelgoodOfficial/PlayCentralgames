@@ -1508,7 +1508,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v3')
+          const c = await caches.open('warbunny-v4')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -1852,5 +1852,51 @@ test('the second set of drawn furniture loads and is sold in its rooms', async (
   expect(r.own).toHaveLength(15)
   expect(r.sizes.every((n: number) => n > 100)).toBe(true)
   expect(r.spent).toBe(150 + 95 + 40 + 200 + 50 + 90 + 85 + 130 + 90 + 40 + 80 + 35 + 65 + 180 + 75)
+  expect(errors).toEqual([])
+})
+
+test('the drawn clothes load, show red at home and turn white on a job', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  const names = ['top', 'cap', 'crown', 'knot', 'tails', 'ruff', 'collar', 'cape', 'mono', 'wings']
+  const r = await page.evaluate(async names => {
+    const w = (window as any).__wb
+    w.home.wheat = 999
+    w.goHome()
+    for (const k of ['top', 'scarf', 'wings']) w.dress(k)
+    const sizes = await Promise.all(
+      names.map(
+        (n: string) =>
+          new Promise<number>(done => {
+            const i = new Image()
+            i.onload = () => done(i.naturalWidth)
+            i.onerror = () => done(0)
+            i.src = `images/warbunny/wear-${n}.png`
+          })
+      )
+    )
+    const c = document.getElementById('c') as HTMLCanvasElement
+    const red = () => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let n = 0
+      for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 40 && d[i] > d[i + 2] + 40) n++
+      return n
+    }
+    // twice, a moment apart: the first draw asks for the pictures, the second has them
+    // the game's own loop draws: the first frames ask for the pictures, later ones have them
+    await new Promise(done => setTimeout(done, 1500))
+    w.draw()
+    const home = red()
+    w.go(0)
+    w.endTalk && w.s.mode === 'talk' && w.endTalk()
+    await new Promise(done => setTimeout(done, 1500))
+    w.draw()
+    return { sizes, home, mode: w.s.mode, job: red() }
+  }, names)
+  expect(r.sizes.every((n: number) => n > 100)).toBe(true)
+  expect(r.home).toBeGreaterThan(20)
+  expect(r.mode).toBe('play')
+  expect(r.job).toBe(0)
   expect(errors).toEqual([])
 })
