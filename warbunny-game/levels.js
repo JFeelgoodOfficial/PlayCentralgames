@@ -627,6 +627,43 @@ window.LEVELS = {
   },
 }
 
+// Chapter 12, after the story. The countess's boathouse, at the edge of her lake.
+window.LEVELS.boathouse = {
+  name: 'The Boathouse',
+  end: 4560,
+  goal: { x: 4040, kind: 'boat' },
+  boar: true,
+  zones: [
+    [430, 570, 'cyp'],
+    [760, 890, 'hedge'],
+    [1080, 1210, 'arch'],
+    [1400, 1530, 'cyp'],
+    [1720, 1840, 'hedge'],
+    [2020, 2150, 'cyp'],
+    [2640, 2770, 'hedge'],
+    [2960, 3090, 'cyp'],
+    [3270, 3400, 'arch'],
+    [3590, 3710, 'hedge'],
+  ],
+  guards: [
+    [910, 1250, 1230],
+    [1560, 1990, 1960],
+    [2800, 3240, 3200],
+    [3420, 3740, 3720],
+  ],
+  fences: [1330, 2910],
+  checks: [90, 1410, 2650],
+  wall: 2420,
+  unlock: { jump: 0, shoot: 0, boar: 0 },
+  tips: [
+    [0, 'The boathouse is at the bottom of the garden, past one last wall.'],
+    [500, ''],
+    [2260, 'A wall. Call your boar.'],
+    [2560, ''],
+    [3760, 'The jetty. She is still tied up.'],
+  ],
+}
+
 // The rides. things: ['rail'|'wall'|'guard', x]. Jump rails and bullets, charge through walls.
 //   beast  the animal being ridden. dash: its speed while its button is charged
 //   clock  seconds until the gate at the end shuts. The rider falls if it runs out
@@ -693,6 +730,40 @@ window.RIDES.gate = {
     [800, 'Jump the fences. Hitting one slows him down.'],
     [2400, ''],
     [8300, 'The gate!'],
+  ],
+}
+// The lake. water: true makes it a ride by boat. A rail is a buoy and a guard stands in a punt.
+// Nobody chases. The water is grey at the estate and turns blue as the estate drops behind.
+window.RIDES.lake = {
+  name: 'The Lake',
+  beast: 'boat',
+  water: true,
+  zones: [],
+  speed: 430,
+  done: 'You brought her home',
+  end: 9400,
+  checks: [0, 3200, 6300],
+  things: [
+    ['rail', 1200],
+    ['rail', 1850],
+    ['guard', 2600],
+    ['rail', 3300],
+    ['rail', 3800],
+    ['guard', 4600],
+    ['rail', 5250],
+    ['rail', 5800],
+    ['rail', 6350],
+    ['guard', 7100],
+    ['rail', 7750],
+    ['rail', 8250],
+  ],
+  tips: [
+    [0, 'Jump the buoys.'],
+    [2000, 'A guard in a punt. Jump his bullet, then run him down.'],
+    [3000, ''],
+    [4300, 'The water is turning blue.'],
+    [5200, ''],
+    [8500, 'Your dock.'],
   ],
 }
 window.RIDE = window.RIDES.out = {
@@ -988,6 +1059,26 @@ window.TALKS = {
     ['Wrena', 'I had to be bigger than the things that eat foxes.'],
     ['>', 'Both houses are watching you. Decide what happens to her.'],
   ],
+  // Chapter 12
+  launch: [
+    ['', 'A week after the ball. Half the lamps on the estate are out.'],
+    ['Diane', 'Her launch is still in the boathouse. Nobody thought to lock it.'],
+    ['Joey', 'The black one. She never let anyone near it.'],
+    ['Diane', 'Our wheat paid for it. I would call it ours.'],
+    ['>', 'Go back once more. Take the boat.'],
+  ],
+  aboard: [
+    ['', 'The boat sits low at the jetty, black on grey water.'],
+    ['Joey', 'Twelve years I polished this deck. I never once sat in it.'],
+    ['', 'The engine catches on the first pull.'],
+    ['>', 'Cross the lake. Jump the buoys and the bullets.'],
+  ],
+  moored: [
+    ['', 'The boat is tied up at a dock that was not there last week.'],
+    ['Diane', 'The bear built it. The octopus tied the knots.'],
+    ['Joey', 'The water is blue here. I had forgotten it could be.'],
+    ['Diane', 'Away from her house, things get their color back.'],
+  ],
   endcage: [
     ['', 'The countess sits in her own cage. The estate gates stand open.'],
     ['Florian', 'The war is over. There is wheat for both houses.'],
@@ -1187,6 +1278,17 @@ const CHAPTER_LIST = [
       { kind: 'choice' },
       { kind: 'talk', id: 'end', at: 'home', fate: true },
       { kind: 'done', tip: 'The story is finished. Tonight\'s job changes every night.' },
+    ],
+  ],
+  [
+    'The Boathouse',
+    [
+      { kind: 'talk', id: 'launch', at: 'home' },
+      { kind: 'play', id: 'boathouse' },
+      { kind: 'talk', id: 'aboard', at: 'boathouse', x: 'goal', open: true },
+      { kind: 'ride', id: 'lake' },
+      { kind: 'talk', id: 'moored', at: 'home' },
+      { kind: 'done', boat: true, tip: 'The boat is at your dock. Sail whenever you like.' },
     ],
   ],
 ]
