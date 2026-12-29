@@ -390,6 +390,7 @@
     } else hint.t = 0
   }
   function roomStep(dt) {
+    tape()
     RM.t += dt
     const w = (key.right ? 1 : 0) - (key.left ? 1 : 0)
     P.v += (w * 185 - P.v) * Math.min(1, dt * 12)
@@ -521,7 +522,13 @@
   const key = { left: 0, right: 0 }
   // one input of tonight's job, kept with the step it came on
   const log = k => {
-    if (rec && flow < 0 && mode === 'play' && !replaying && rec.ev.length < 20000)
+    if (
+      rec &&
+      flow < 0 &&
+      (mode === 'play' || mode === 'room') &&
+      !replaying &&
+      rec.ev.length < 20000
+    )
       rec.ev.push([rec.n, k])
   }
   function shoot() {
@@ -910,6 +917,21 @@
     o.ev += ((want - o.ear) * 160 - o.ev * 11) * dt
     o.ear += o.ev * dt
   }
+  // tonight's job is recorded: each change of a held key, and how many steps have run.
+  // Steps inside a room are counted too, so the server walks the same room the same way
+  function tape() {
+    if (!rec || flow >= 0) return
+    if (!replaying)
+      for (const [k, a, b] of [
+        ['left', 'L', 'l'],
+        ['right', 'R', 'r'],
+      ])
+        if (!!key[k] !== !!rec[k]) {
+          rec[k] = !!key[k]
+          log(rec[k] ? a : b)
+        }
+    rec.n++
+  }
   function step(dt) {
     t += dt
     flash = Math.max(0, flash - dt)
@@ -928,18 +950,7 @@
       ears(P, dt)
       return
     }
-    if (rec && flow < 0) {
-      if (!replaying)
-        for (const [k, a, b] of [
-          ['left', 'L', 'l'],
-          ['right', 'R', 'r'],
-        ])
-          if (!!key[k] !== !!rec[k]) {
-            rec[k] = !!key[k]
-            log(rec[k] ? a : b)
-          }
-      rec.n++
-    }
+    tape()
     stats.time += dt
     dusty(dt)
     if (!D) {
@@ -2011,7 +2022,7 @@
     who = r.who
     job(r.pal, r.date === 'first' ? '' : r.date)
     let e = 0
-    for (let i = 0; i < r.n && mode === 'play'; i++) {
+    for (let i = 0; i < r.n && (mode === 'play' || mode === 'room'); i++) {
       for (; e < r.ev.length && r.ev[e][0] <= i; e++) {
         const k = r.ev[e][1]
         if (k === 'J') jump()

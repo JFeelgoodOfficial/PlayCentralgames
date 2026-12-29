@@ -2,7 +2,7 @@
 // It touches nothing but War Bunny's own files and the two fonts. Accounts, the board
 // and the rest of the site always go to the network.
 // Change this name to make every device fetch the pictures again
-const CACHE = 'warbunny-v6'
+const CACHE = 'warbunny-v7'
 const SHELL = [
   '/warbunny',
   '/manifest.webmanifest',

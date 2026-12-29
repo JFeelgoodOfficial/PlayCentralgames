@@ -1508,7 +1508,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v6')
+          const c = await caches.open('warbunny-v7')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -2161,4 +2161,59 @@ test('a sleeping guard can be passed by standing still while his eye is open', a
     return { mode: w.s.mode, seen: w.s.stats.seen, loot: w.s.loot }
   })
   expect(r).toEqual({ mode: 'play', seen: 0, loot: 12 })
+})
+
+test("a room visited on tonight's job plays back the same way", async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    // every night has its rooms, and the same night always has the same ones
+    const nights = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map(d => {
+      const a = (window as any).nightly(d),
+        b = (window as any).nightly(d)
+      return {
+        same: JSON.stringify(a.rooms) === JSON.stringify(b.rooms),
+        doors: a.zones.filter((z: any) => z[2] === 'arch').length,
+        rooms: Object.keys(a.rooms).length,
+        arch: Object.keys(a.rooms).every(i => a.zones[i][2] === 'arch'),
+      }
+    })
+    w.job('boar')
+    const run = (n: number) => {
+      for (let i = 0; i < n; i++) w.step(1 / 60)
+    }
+    // walk to the first open door, wait for a moment when no guard is after him, and go in
+    const z = w.s.LV.zones[2],
+      door = (z[0] + z[1]) / 2
+    w.key.right = 1
+    for (let i = 0; i < 2000 && w.s.P.x < door; i++) run(1)
+    w.key.right = 0
+    run(20)
+    for (let i = 0; i < 2000 && w.s.mode === 'play'; i++) {
+      w.jump()
+      run(30)
+    }
+    const inside = w.s.mode
+    w.key.right = 1
+    run(120)
+    w.key.right = 0
+    w.key.left = 1
+    for (let i = 0; i < 600 && w.s.mode === 'room'; i++) run(1)
+    w.key.left = 0
+    run(30)
+    const was = { loot: w.s.loot, x: w.s.P.x, seen: w.s.stats.seen, n: w.rec.n, hp: w.s.P.hp }
+    const out = w.replay(JSON.parse(JSON.stringify(w.rec)))
+    return {
+      nights,
+      inside,
+      was,
+      now: { loot: w.s.loot, x: w.s.P.x, seen: w.s.stats.seen, n: out.steps, hp: w.s.P.hp },
+    }
+  })
+  for (const n of r.nights)
+    expect(n).toEqual({ same: true, doors: n.doors, rooms: n.doors, arch: true })
+  expect(r.inside).toBe('room')
+  expect(r.was.loot).toBe(6)
+  expect(r.now).toEqual(r.was)
 })

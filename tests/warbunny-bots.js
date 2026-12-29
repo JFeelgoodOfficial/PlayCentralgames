@@ -106,6 +106,14 @@
     if (e && !P.dead && w.key.right && P.x > e.a - 42 && P.x <= e.a - 20)
       if (e.on || e.left < (e.b - P.x) / 185 + 0.35) w.key.right = 0
     w.step(DT)
+    // a jump made standing in an open doorway goes inside. The players have no business there: straight out
+    if (w.s.mode === 'room') {
+      const held = [w.key.left, w.key.right]
+      w.key.left = 1
+      w.key.right = 0
+      for (let i = 0; i < 600 && w.s.mode === 'room'; i++) w.step(DT)
+      ;[w.key.left, w.key.right] = held
+    }
   }
   window.wbGhost = (w, log) => {
     let time = 0,
