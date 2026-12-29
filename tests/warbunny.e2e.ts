@@ -1900,3 +1900,32 @@ test('the drawn clothes load, show red at home and turn white on a job', async (
   expect(r.job).toBe(0)
   expect(errors).toEqual([])
 })
+
+test('a fence Joey has to jump is drawn where it stops him', async ({ page }) => {
+  await open(page)
+  const r = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    w.go(2)
+    for (let j = 0; j < 80 && w.s.mode === 'talk'; j++) w.endTalk()
+    const lv = (window as any).LEVELS.yard
+    const calls: number[] = []
+    const real = CanvasRenderingContext2D.prototype.fillRect
+    // a fence is three posts 54 tall and 7 wide, standing on the ground
+    CanvasRenderingContext2D.prototype.fillRect = function (x, y, a, b) {
+      if (a === 7 && b === 54 && y === -54) calls.push(x)
+      return real.call(this, x, y, a, b)
+    }
+    w.s.P.x = lv.fences[0] - 120
+    for (const e of w.s.G) e.x = -9999
+    await new Promise(done => setTimeout(done, 500))
+    CanvasRenderingContext2D.prototype.fillRect = real
+    w.key.right = 1
+    await new Promise(done => setTimeout(done, 1500))
+    w.key.right = 0
+    return { mode: w.s.mode, fence: lv.fences[0], posts: [...new Set(calls)], x: w.s.P.x }
+  })
+  expect(r.mode).toBe('play')
+  expect(r.posts).toEqual([r.fence - 30, r.fence - 3, r.fence + 24])
+  // and he is held on the near side of it until he jumps
+  expect(Math.round(r.x)).toBe(r.fence - 24)
+})
