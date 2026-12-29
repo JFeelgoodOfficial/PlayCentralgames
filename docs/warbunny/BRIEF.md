@@ -260,3 +260,11 @@ used until a picture has loaded.
 Each animal Joey rides wears a saddle: `wear-saddle-boar`, `wear-saddle-wolf` and `wear-saddle-deer`.
 They are drawn between the animal and Joey. Like the clothes, their red is turned white on a job.
 The places are in the `SADDLE` table in `game.js`.
+
+## The countess watches, and rooms behind doors (built)
+
+Both were asked for by the owner. Both keep rule 4: neither adds or removes points.
+
+**The countess.** Where a level has `lady`, Wrena stands in her lamplight and looks down the road for 2.2 seconds, then turns to her shadow for 3. Her light runs from 130 before her wall's mark to 140 past it. Joey inside it for a quarter of a second while she watches is seen: the unseen bonus is lost and guards within 900 come looking. She never shoots and cannot be shot. Hiding does not help in her light. The eye above her fills during the last 0.9 seconds before she turns back. Her timing comes from the level clock, so it is the same in the browser and in the server's replay of tonight's job. Her light must stop short of any wall Joey has to wait at; in tonight's job it ends 90 before the wall.
+
+**Rooms.** A level's `rooms` says which unlit doorways (`arch` zones) can be entered and what is inside: `none`, `guest`, `purse` or `guard`. Standing still in one and pressing up goes in; walking out the left side leaves. Nothing outside moves meanwhile, so a room cannot be entered while a guard is alert. A purse pays coins at the end of the level and no points. A sleeping guard opens his eye for 1.2 seconds in every 3.4; walking then wakes him, which counts as being seen and locks the room. A door that has been robbed or woken is shut for the rest of the level. Rooms are in nine chapters and not yet in tonight's job.

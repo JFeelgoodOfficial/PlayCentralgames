@@ -98,6 +98,15 @@
     return { done, time, tally: { ...s.tally }, stats: { ...s.stats }, x: Math.round(s.P.x) }
   }
 
+  // The countess: he waits at the edge of her light until her back is turned for long enough to cross
+  function walk(w) {
+    const s = w.s,
+      e = s.eye,
+      P = s.P
+    if (e && !P.dead && w.key.right && P.x > e.a - 42 && P.x <= e.a - 20)
+      if (e.on || e.left < (e.b - P.x) / 185 + 0.35) w.key.right = 0
+    w.step(DT)
+  }
   window.wbGhost = (w, log) => {
     let time = 0,
       plan = null,
@@ -138,7 +147,7 @@
         w.jump()
       if (s.D) {
         w.key.right = w.key.left = 0
-        w.step(DT)
+        walk(w)
         continue
       }
       // inside a cart that can still roll: push it along, and stand still while a guard is near
@@ -147,7 +156,7 @@
         plan = null
         w.key.left = 0
         w.key.right = s.G.some(e => !e.dead && Math.abs(e.x - P.x) < 210) ? 0 : 1
-        w.step(DT)
+        walk(w)
         continue
       }
       if (P.on > 100 && !drop) {
@@ -172,7 +181,7 @@
         }
         w.key.left = 0
         w.key.right = right
-        w.step(DT)
+        walk(w)
         continue
       }
       if (P.on === 0) drop = false
@@ -185,7 +194,7 @@
           w.key.right = 1
           w.key.left = 0
           fences(w, s)
-          w.step(DT)
+          walk(w)
           continue
         }
       }
@@ -294,7 +303,7 @@
       w.key.right = dir > 0 || (tap > 0 && !dir) ? 1 : 0
       w.key.left = dir < 0 ? 1 : 0
       fences(w, s)
-      w.step(DT)
+      walk(w)
     }
     w.key.right = w.key.left = 0
     return result(w, w.s.mode === 'end', time)
@@ -384,7 +393,7 @@
       w.key.right = move && !P.dead ? 1 : 0
       w.key.left = (crowd || back) && !rush && e.x > P.x && P.x > 60 ? 1 : 0
       fences(w, s)
-      w.step(DT)
+      walk(w)
     }
     w.key.right = w.key.left = 0
     return result(w, w.s.mode === 'end', time)
