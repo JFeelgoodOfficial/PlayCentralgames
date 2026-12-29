@@ -423,7 +423,6 @@ nav{
   display:flex;flex-direction:column;
   box-shadow:0 6px 22px rgba(0,0,0,.55);
   border:2px solid rgba(255,255,255,.28);
-  animation:flipIn .35s ease-out;
 }
 .drawn-card-img-wrap img{width:100%;flex:1;display:block;object-fit:cover;}
 .drawn-card-label-bar{
@@ -793,7 +792,7 @@ footer{background:var(--forest-dark);color:rgba(255,255,255,.65);padding:2.5rem 
   <div class="section-inner">
     <span class="section-label">Play Free</span>
     <h2>Bunny Warren — Online</h2>
-    <p class="section-sub">Try the digital version against our AI! Collect 4 same-color bunnies to declare a Bunny Warren and win.</p>
+    <p class="section-sub">Try the digital version against Clover, the rabbit across the table! Collect 4 same-color bunnies to declare a Bunny Warren and win.</p>
     <div id="game-container">
       <div id="game-root"></div>
     </div>
@@ -1246,7 +1245,8 @@ function playerDraw() {
   }
 
   // Saved carrot prompt takes priority for action cards
-  if(G.player.carrot && card.type!=='carrot') {
+  // a saved Carrot is only offered when there is something to steal: with nothing, the choice had no way out
+  if(G.player.carrot && card.type!=='carrot' && canSteal()) {
     G.pending = card;
     G.phase = 'sc_prompt';
     addLog(`Drew a ${cardName(card)}! You have a saved 🥕 — use it first?`);
@@ -1316,21 +1316,26 @@ function doPlayerBunny(color, variant) {
 }
 
 // ── Carrot draw ───────────────────────────────────
+function canSteal() { return COLORS.some(c=>G.ai.bunnies[c]>0&&!G.ai.bonds[c]); }
 function handleCarrotDraw() {
   sfxCarrotDrawn();
-  if(G.player.carrot) {
-    // Already have one saved — must use drawn one immediately
-    addLog('🥕 Drew a Carrot! Already have one saved. Steal from AI now:');
+  if(G.player.carrot && !canSteal()) {
+    // nothing to steal and one already saved: the new one is discarded, as it is for Clover
+    discardCard(G.drawn); G.drawn=null;
+    addLog('🥕 Drew a Carrot — one already saved and nothing to steal. Discarded.');
+    G.phase='auto'; render(); setTimeout(endPlayerTurn,1500);
+  } else if(G.player.carrot) {
+    addLog('🥕 Drew a Carrot! Already have one saved. Steal from Clover now:');
     G.phase='carrot_target'; render();
   } else {
     const hasT = COLORS.some(c=>G.ai.bunnies[c]>0&&!G.ai.bonds[c]);
     if(!hasT) {
       G.player.carrot=true;
-      addLog('🥕 Drew a Carrot — AI has nothing to steal! Saved automatically.');
+      addLog('🥕 Drew a Carrot — Clover has nothing to steal! Saved automatically.');
       G.phase='auto'; render(); setTimeout(endPlayerTurn,1500);
     } else {
       G.phase='carrot_choice';
-      addLog('🥕 Drew a Carrot! Use it now to steal from AI, or save for later?');
+      addLog('🥕 Drew a Carrot! Use it now to steal from Clover, or save for later?');
       render();
     }
   }
@@ -1363,7 +1368,7 @@ function handleBondDraw() {
 function doFox(by) {
   sfxFox();
   const vic=by==='player'?'ai':'player';
-  const vn=vic==='player'?'Your':"AI's";
+  const vn=vic==='player'?'Your':"Clover's";
   let wiped=[];
   COLORS.forEach(c=>{
     if(G[vic].bunnies[c]>0&&!G[vic].bonds[c]) {
@@ -1383,7 +1388,7 @@ function doFox(by) {
 function useSavedCarrot() {
   G.player.carrot=false;
   G.phase='sc_target';
-  addLog('🥕 Choose which AI color group to steal!');
+  addLog("🥕 Choose which of Clover's color groups to steal!");
   render();
 }
 function skipSavedCarrot() {
@@ -1400,7 +1405,7 @@ function selectScTarget(color) {
   stolen.forEach(v=>G.player.variants[color].push(v));
   discardCard({type:'carrot'});
   sfxCarrotUsed();
-  addLog(`🥕 Used saved Carrot! Stole ${n} ${CM[color].name} bunnies from AI!`);
+  addLog(`🥕 Used saved Carrot! Stole ${n} ${CM[color].name} bunnies from Clover!`);
   if(!checkWin('player')) {
     const pend=G.pending; G.pending=null;
     afterCarrotCheck(pend);
@@ -1423,7 +1428,7 @@ function selectCarrotTarget(color) {
   G.player.carrot=false;
   discardCard({type:'carrot'});
   sfxCarrotUsed();
-  addLog(`🥕 Carrot used! Stole ${n} ${CM[color].name} bunnies from AI!`);
+  addLog(`🥕 Carrot used! Stole ${n} ${CM[color].name} bunnies from Clover!`);
   if(!checkWin('player')) { G.phase='auto'; render(); setTimeout(endPlayerTurn,1500); }
 }
 
@@ -1478,7 +1483,7 @@ function checkWin(who) {
     G.winner=who; G.phase='win';
     stopBgMelody();
     if(who==='player') sfxWin();
-    addLog(who==='player'?'🏆 YOU WIN! Bunny Warren declared!':'😢 AI wins! Better luck next time!');
+    addLog(who==='player'?'🏆 YOU WIN! Bunny Warren declared!':'😢 Clover wins! Better luck next time!');
     render(); return true;
   }
   return false;
@@ -1496,7 +1501,7 @@ function aiTurn() {
   if(G.phase==='win') return;
   const card=popCard();
   G.drawn=card;
-  addLog('🤖 AI draws...');
+  addLog('🐇 Clover draws...');
   render();
 
   setTimeout(()=>{
@@ -1505,7 +1510,7 @@ function aiTurn() {
     if(card.type==='animal') {
       discardCard(card);
       sfxAnimal();
-      addLog(`🤖🐾 AI drew a ${card.name} — discarded.`);
+      addLog(`🐇🐾 Clover drew a ${card.name} — discarded.`);
       endAiTurn();
 
     } else if(card.type==='bunny') {
@@ -1513,11 +1518,11 @@ function aiTurn() {
       const hasBondTarget=COLORS.some(c=>G.ai.bunnies[c]>=2&&!G.ai.bonds[c]);
       if(G.ai.bond>0 && hasBondTarget && Math.random()<.6) {
         const bt=bestBondTarget('ai');
-        if(bt){G.ai.bonds[bt]=true; G.ai.bond--; addLog(`🤖💕 AI used a saved Bond on ${CM[bt].name}!`);}
+        if(bt){G.ai.bonds[bt]=true; G.ai.bond--; addLog(`🐇💕 Clover used a saved Bond on ${CM[bt].name}!`);}
       }
       G.ai.bunnies[card.color]++;
       if(card.variant) G.ai.variants[card.color].push(card.variant);
-      addLog(`🤖🐰 AI drew a ${CM[card.color].name} Bunny! (${G.ai.bunnies[card.color]}/4)`);
+      addLog(`🐇🐰 Clover drew a ${CM[card.color].name} Bunny! (${G.ai.bunnies[card.color]}/4)`);
       if(!checkWin('ai')) endAiTurn();
 
     } else if(card.type==='carrot') {
@@ -1527,7 +1532,7 @@ function aiTurn() {
           stealFrom('player',t);
           discardCard(card);
           sfxCarrotUsed();
-          addLog(`🤖🥕 AI (already had saved Carrot) used new one to steal your ${CM[t].name} bunnies!`);
+          addLog(`🐇🥕 Clover (already had saved Carrot) used new one to steal your ${CM[t].name} bunnies!`);
           if(!checkWin('ai')) endAiTurn();
         } else { discardCard(card); endAiTurn(); }
       } else {
@@ -1536,11 +1541,11 @@ function aiTurn() {
           stealFrom('player',t);
           discardCard(card);
           sfxCarrotUsed();
-          addLog(`🤖🥕 AI used Carrot to steal your ${CM[t].name} bunnies!`);
+          addLog(`🐇🥕 Clover used Carrot to steal your ${CM[t].name} bunnies!`);
           if(!checkWin('ai')) endAiTurn();
         } else {
           G.ai.carrot=true;
-          addLog('🤖 AI saved a Carrot for later...');
+          addLog('🐇 Clover saved a Carrot for later...');
           endAiTurn();
         }
       }
@@ -1549,21 +1554,21 @@ function aiTurn() {
       const t=bestBondTarget('ai');
       if(t) {
         G.ai.bonds[t]=true; discardCard(card);
-        addLog(`🤖💕 AI Bonded its ${CM[t].name} bunnies!`);
+        addLog(`🐇💕 Clover Bonded her ${CM[t].name} bunnies!`);
       } else if(G.ai.bond<2) {
         G.ai.bond++;
         discardCard(card);
-        addLog(`🤖 AI saved a Bond for later. (${G.ai.bond} saved)`);
+        addLog(`🐇 Clover saved a Bond for later. (${G.ai.bond} saved)`);
       } else {
         discardCard(card);
-        addLog('🤖 AI drew Bunny Bond — nothing to protect. Discarded.');
+        addLog('🐇 Clover drew Bunny Bond — nothing to protect. Discarded.');
       }
       endAiTurn();
 
     } else if(card.type==='fox') {
       // AI uses saved bond before fox if it protects a good group
       const bt=bestBondTarget('ai');
-      if(G.ai.bond>0 && bt) { G.ai.bonds[bt]=true; G.ai.bond--; addLog(`🤖💕 AI used a saved Bond before unleashing the Fox!`); }
+      if(G.ai.bond>0 && bt) { G.ai.bonds[bt]=true; G.ai.bond--; addLog(`🐇💕 Clover used a saved Bond before unleashing the Fox!`); }
       G.drawn=card;
       doFox('ai');
       if(G.phase!=='win') setTimeout(endAiTurn,1800);
@@ -1788,20 +1793,20 @@ function actionsHTML() {
   if(ph==='waiting'&&G.turn==='player')
     return ``;  /* draw via deck image or empty slot tap — no button needed */
 
-  if(ph==='ai')   return `<div class="ai-thinking-txt">🤖 AI is thinking…</div>`;
+  if(ph==='ai')   return `<div class="ai-thinking-txt">🐇 Clover is thinking…</div>`;
   if(ph==='auto') return `<button class="game-btn" disabled>⏳</button>`;
 
   // Saved carrot prompt
   if(ph==='sc_prompt') return `
     <button class="game-btn go"  onclick="useSavedCarrot()">🥕 Use Saved Carrot!</button>
     <button class="game-btn sec" onclick="skipSavedCarrot()">Skip → Resolve Card</button>`;
-  if(ph==='sc_target')    return colorBtnsHTML('selectScTarget','player','Steal which AI group?');
+  if(ph==='sc_target')    return colorBtnsHTML('selectScTarget','player',"Steal which of Clover's groups?");
 
   // Carrot draw choices
   if(ph==='carrot_choice') return `
     <button class="game-btn go"  onclick="playerUseCarrot()">🥕 Use Now → Steal!</button>
     <button class="game-btn sec" onclick="playerSaveCarrot()">💾 Save for Later</button>`;
-  if(ph==='carrot_target') return colorBtnsHTML('selectCarrotTarget','player','Steal which AI group?');
+  if(ph==='carrot_target') return colorBtnsHTML('selectCarrotTarget','player',"Steal which of Clover's groups?");
 
   // Saved bond prompt
   if(ph==='sb_prompt') return `
@@ -1846,8 +1851,8 @@ function render() {
 
   const winBanner=G.winner?`
     <div class="win-banner">
-      <h3>${G.winner==='player'?'🏆 You Win!':'😢 AI Wins!'}</h3>
-      <p>${G.winner==='player'?'Congratulations! You built a Bunny Warren!':'The AI outsmarted you this time. Try again!'}</p>
+      <h3>${G.winner==='player'?'🏆 You Win!':'😢 Clover Wins!'}</h3>
+      <p>${G.winner==='player'?'Congratulations! You built a Bunny Warren!':'Clover outsmarted you this time. Try again!'}</p>
       <button class="game-btn go" onclick="startGame()" style="max-width:200px;margin:0 auto;">🔄 Play Again</button>
     </div>`:'';
 
@@ -1855,7 +1860,7 @@ function render() {
     ${winBanner}
 
     <div class="game-area-label">
-      🤖 AI's Warren
+      🐇 Clover's Warren
       ${invBadgesHTML(G.ai.carrot, G.ai.bond)}
     </div>
     <div class="warren-area">${warrenHTML(G.ai, true)}</div>
@@ -1887,5 +1892,6 @@ function render() {
 
 window.addEventListener('DOMContentLoaded', startGame);
 </script>
+<script src="bunny-warren-fx.js"></script>
 </body>
 </html>
