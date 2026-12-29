@@ -4560,18 +4560,23 @@
           1.2
         )
       } else {
-        beast(
-          RD.beast,
-          P.x,
-          -P.h + b,
-          1,
-          0.33,
-          q,
-          still ? 0 : 0.62,
-          still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
-        )
-        saddle(RD.beast, P.x, -P.h + b)
-        if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
+        const lean = still || P.dead ? 0 : P.h > 0 ? -0.1 : R.charge > 0 ? 0.06 : 0
+        if (riderArt(RD.beast, P.x, -P.h, 1, still ? -1 : P.dead ? 0 : q / 6.283, lean)) {
+          // the owner's picture is the animal, the saddle and Joey in one
+        } else {
+          beast(
+            RD.beast,
+            P.x,
+            -P.h + b,
+            1,
+            0.33,
+            q,
+            still ? 0 : 0.62,
+            still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
+          )
+          saddle(RD.beast, P.x, -P.h + b)
+        }
+        if (!(RUN[RD.beast] || {}).on && !(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
           const o = {
             ...P,
             h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat),
@@ -4583,9 +4588,11 @@
       }
     } else if (D) {
       // on the deer's back, in the air
-      beast('deer', P.x, -P.h, P.dir, 0.33, D.t * 16, 0.5, -0.2 + D.t * 0.45)
-      saddle('deer', P.x, -P.h, P.dir)
-      rabbit({ ...P, sit: 1, v: 0, h: P.h + BEAST.deer.seat, x: P.x - P.dir * 10 })
+      if (!riderArt('deer', P.x, -P.h, P.dir, D.t * 1.6, -0.16 + D.t * 0.34)) {
+        beast('deer', P.x, -P.h, P.dir, 0.33, D.t * 16, 0.5, -0.2 + D.t * 0.45)
+        saddle('deer', P.x, -P.h, P.dir)
+        rabbit({ ...P, sit: 1, v: 0, h: P.h + BEAST.deer.seat, x: P.x - P.dir * 10 })
+      }
     } else if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) hero(P)
     if (TK && TK.id === 'hired') {
       g.save()
@@ -5538,8 +5545,93 @@
     g.save()
     g.translate(x + w * px, y + h * py)
     g.rotate(turn)
+    // the pictures are far bigger than they are drawn; without this they break into specks
+    g.imageSmoothingQuality = 'high'
     g.drawImage(i, -w * px, -h * py, w, h)
     g.restore()
+  }
+  // The owner's pictures of Joey riding. Each is the animal, its saddle and Joey in one, so the
+  // jointed animal, the saddle picture and the puppet are not drawn with it. The red blanket is
+  // already white in these files: they are only used on a job, where red is not allowed.
+  // run-<animal>.png is a strip of frames at the run. For each:
+  //   n frames, each w wide and h high. ground: the row his animal's feet reach.
+  //   mid: Joey's middle. size: how big to draw it.
+  //   eye: where his eye is in each frame (x, y, x, y, ...). The wardrobe hangs from it:
+  //   clothes are drawn over the picture, around his eye.
+  //   head: how big his head is beside the jointed Joey's, whom the clothes were cut for.
+  //   neck, hat: how far to tip what he wears at the neck, and on his head.
+  // STAND is one picture of the animal standing, with one eye.
+  const RUN = {
+    wolf: {
+      n: 9,
+      w: 441,
+      h: 306,
+      ground: 303,
+      mid: 241,
+      size: 0.9,
+      head: 0.25,
+      neck: 0.3,
+      hat: -0.12,
+    },
+    boar: {
+      n: 9,
+      w: 403,
+      h: 305,
+      ground: 302,
+      mid: 194,
+      size: 0.9,
+      head: 0.25,
+      neck: 0.3,
+      hat: -0.12,
+    },
+    deer: { n: 14, w: 350, h: 341, ground: 337, mid: 160, size: 0.9, head: 0.2, neck: 0, hat: 0 },
+  }
+  RUN.wolf.eye = [277, 39, 277, 44, 277, 48, 279, 51, 282, 50, 282, 47, 280, 41, 278, 38, 277, 37]
+  RUN.boar.eye = [242, 40, 241, 37, 238, 34, 233, 36, 231, 39, 229, 43, 229, 46, 234, 48, 241, 43]
+  RUN.deer.eye = [
+    168, 60, 168, 60, 167, 63, 167, 67, 169, 71, 171, 71, 172, 70, 175, 70, 176, 71, 173, 73, 171,
+    75, 169, 75, 167, 71, 167, 67,
+  ]
+  const STAND = {
+    wolf: { ground: 282, mid: 130, size: 1.25, eye: [136, 45], head: 0.16, neck: 0, hat: 0 },
+  }
+  // turns: how far through the run he is, in whole strides. Below 0 he stands.
+  // Answers false until the picture has loaded, and the old drawing is used for that moment.
+  function riderArt(kind, x, y, dir, turns, tilt) {
+    const q = RUN[kind]
+    if (!q) return false
+    const st = turns < 0 && STAND[kind],
+      name = st ? 'ride-' + kind : 'run-' + kind,
+      i = IMG[name] || (IMG[name] = Object.assign(new Image(), { src: IMGDIR + name + '.png' }))
+    q.on = !!(i.complete && i.naturalWidth)
+    if (!q.on) return false
+    const n = Math.floor((Math.max(0, turns) % 1) * q.n),
+      a = st || q,
+      e = st ? 0 : n * 2
+    g.save()
+    g.translate(x, y)
+    g.scale(dir * q.size, q.size)
+    g.rotate(tilt)
+    if (P.hurt > 0 && Math.sin(t * 50) > 0.4) g.globalAlpha = 0.35
+    if (st) {
+      g.scale(st.size, st.size)
+      g.drawImage(i, -st.mid, -st.ground)
+    } else g.drawImage(i, n * q.w, 0, q.w, q.h, -q.mid, -q.ground, q.w, q.h)
+    // what he wears. 170, 229 is the eye of the jointed Joey
+    g.translate(a.eye[e] - a.mid, a.eye[e + 1] - a.ground)
+    g.scale(a.head, a.head)
+    for (const [turn, f] of [
+      [a.neck, () => (wearBack(P, st ? 0 : 1), wearNeck(P, st ? 0 : 1))],
+      [a.hat, () => wearHead(P)],
+    ]) {
+      g.save()
+      g.rotate(turn)
+      g.translate(-170, -229)
+      f()
+      g.restore()
+    }
+    g.restore()
+    return true
   }
   // The saddle on the animal he rides: [how far behind its middle, how high, how wide]
   const SADDLE = { boar: [0, 128, 78], wolf: [40, 172, 84], deer: [12, 178, 70] }
