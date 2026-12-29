@@ -299,6 +299,7 @@ Both were asked for by the owner. Both keep rule 4: neither adds or removes poin
   the files.
 - The red blanket is white in these files, because they are only drawn on a job.
 - Until a strip has loaded, the jointed animal, the saddle picture and the puppet are drawn as before.
-- Clothes from the wardrobe do not show while he rides: Joey is part of the picture.
+- Clothes from the wardrobe are drawn over the picture. `RUN` holds where Joey's eye is in every
+  frame, and the hat, face and neck pieces hang from it. The cape lies over his back, not behind it.
 - Before and after a chase the wolf stands, from `ride-wolf.png`. The boar holds its first frame,
   because the owner's standing boar is a different drawing from the running one.

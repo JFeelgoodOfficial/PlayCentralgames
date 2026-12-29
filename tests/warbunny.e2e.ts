@@ -2406,7 +2406,7 @@ test('the riding pictures are the size the game cuts them to', async ({ page }) 
   page.on('pageerror', e => errors.push(e.message))
   await page.goto('/warbunny#test')
   await page.waitForFunction(() => (window as any).__wb)
-  // frames, frame width and frame height, as in the RUN table in game.js
+  // n, w and h, as in the RUN table in game.js
   const want: Record<string, number[]> = {
     wolf: [9, 441, 306],
     boar: [9, 403, 305],
@@ -2432,6 +2432,8 @@ test('the riding pictures are the size the game cuts them to', async ({ page }) 
   await page.evaluate(async () => {
     const w = (window as any).__wb
     ;(window as any).__stop = 1
+    // dressed, so the clothes are drawn over the picture too
+    w.home.wear = { own: ['top', 'cape', 'mono'], on: { hat: 'top', neck: 'cape', face: 'mono' } }
     w.go((window as any).FLOW.findIndex((f: any) => f.kind === 'ride'))
     w.unveil()
     for (let k = 0; k < 3; k++) {
