@@ -136,8 +136,10 @@
     tank: 500,
     ledger: 500,
     door: 500,
+    boat: 500,
   }
   const DONE = {
+    boat: 'You reached the boat',
     pen: 'You reached the deer',
     ram: 'You reached the ram',
     jar: 'You reached the beetle',
@@ -495,15 +497,25 @@
     freeze = 0,
     iris = 0,
     wasHidden = false
+  // Every jolt in the game goes through here, so they stay in proportion to each other.
+  // 0 a tap (a shot, a bump), 1 a hit, 2 a crash (a wall), 3 an explosion.
+  // It moves the picture and holds a frame; it never changes a rule.
+  let squash = 0
+  function feel(tier, hold) {
+    shake = Math.max(shake, [4, 9, 15, 22][tier])
+    freeze = Math.max(freeze, hold === undefined ? [0, 0.05, 0.09, 0.12][tier] : hold)
+  }
+  // Dust is for the eye only. It uses Math.random, never the seeded rand(), so a player who
+  // asked for reduced motion and the server that replays a run both get the same rules.
   function puff(x, y, n, sp) {
     if (calm) return
     for (let i = 0; i < n; i++)
       dust.push({
-        x: x + (rand() - 0.5) * 30,
-        y: y - rand() * 6,
-        vx: (rand() - 0.5) * sp,
-        vy: -rand() * sp * 0.45,
-        r: 3 + rand() * 6,
+        x: x + (Math.random() - 0.5) * 30,
+        y: y - Math.random() * 6,
+        vx: (Math.random() - 0.5) * sp,
+        vy: -Math.random() * sp * 0.45,
+        r: 3 + Math.random() * 6,
         t: 0,
       })
   }
@@ -539,7 +551,7 @@
     P.aim = 0.6
     P.lit = up('dim') ? 0.7 : 1.4
     flash = 0.07
-    shake = 5
+    feel(0)
     snd('shot')
     if (who === 'dot')
       shots.push({
@@ -697,6 +709,7 @@
     if (u >= 1) {
       P.h = P.on = D.h1
       snd('land')
+      squash = 1
       puff(P.x, -P.h, 9, 220)
       const x = D.x1
       D = null
@@ -839,7 +852,7 @@
       if (Hp.t > h.work) {
         w.up = false
         snd('gate')
-        shake = 10
+        feel(1)
         for (let i = 0; i < 8; i++) {
           splat(w.x - 210 + rand() * 330)
           splats[splats.length - 1].life = fade()
@@ -859,7 +872,7 @@
   function boom(x) {
     snd('gate')
     snd('shot')
-    shake = 22
+    feel(3)
     flash = 0.16
     puff(x, -90, 26, 520)
     glare.push({ x, life: 6 })
@@ -901,8 +914,7 @@
     P.hp--
     P.hurt = 0.8
     stats.hits++
-    shake = 8
-    freeze = 0.09
+    feel(1, 0.09)
     snd(P.hp < 1 ? 'fall' : 'hurt')
     if (P.hp < 1) {
       drop(P, -P.dir)
@@ -936,6 +948,7 @@
     t += dt
     flash = Math.max(0, flash - dt)
     shake = Math.max(0, shake - dt * 22)
+    squash = Math.max(0, squash - dt * 7)
     if (mode === 'home') return homeStep(dt)
     if (mode === 'drive') return driveStep(dt)
     if (mode === 'ride') return rideStep(dt)
@@ -965,6 +978,7 @@
           P.h = P.on = f2
           P.vy = 0
           snd('land')
+          squash = 1
           puff(P.x, -f2, 7, 190)
           if (aid && aid.k === 'lynx') {
             // its paw prints land with him
@@ -1065,8 +1079,7 @@
         score('stomp', 'Stomped', e.x)
         snd('stomp')
         puff(e.x, -150, 10, 260)
-        freeze = 0.07
-        shake = 6
+        feel(1, 0.07)
         continue
       }
       if (!e.past && !P.dead && d > 70 && e.st === 'patrol' && !e.spotted && !(e.aware > 0.5)) {
@@ -1115,7 +1128,7 @@
           e.cool = 0.85
           shots.push({ x: e.x + e.dir * 58, y: -112, v: e.dir * 820, by: e })
           snd('shot')
-          shake = 3
+          feel(0)
           e.kick = 0.08
         }
         if (!sees && ad < 350 && !front && !cover && !P.dead) e.dir = Math.sign(d)
@@ -1254,7 +1267,7 @@
       if (wall) {
         wall.up = false
         B.broke = wall
-        shake = 14
+        feel(2)
         snd('wall')
         for (let i = 0; i < 34; i++)
           bits.push({
@@ -1333,10 +1346,10 @@
     const a = {
         jump: mode === 'ride' || mode === 'home' || open('jump'),
         shoot: open('shoot'),
-        boar: mode === 'ride' || LV.boar,
+        boar: mode === 'ride' ? !RD.water : LV.boar,
       },
       k = JSON.stringify(a)
-    palIcon(mode === 'ride' ? RD.beast : pal)
+    if (!(mode === 'ride' && RD.water)) palIcon(mode === 'ride' ? RD.beast : pal)
     if (k === shown) return
     const was = shown ? JSON.parse(shown) : {}
     shown = k
@@ -1380,7 +1393,13 @@
     const NAME = {
       gate: 'Inside the estate',
       wheat: 'Wheat reached',
-      out: RD.sun ? 'Outran the sunrise' : RD.clock ? 'Beat the gate' : 'Escaped together',
+      out: RD.water
+        ? 'Home by water'
+        : RD.sun
+          ? 'Outran the sunrise'
+          : RD.clock
+            ? 'Beat the gate'
+            : 'Escaped together',
       pen: 'Pen reached',
       ram: 'Cage reached',
       jar: 'Lantern reached',
@@ -1390,6 +1409,7 @@
       tank: 'Tank reached',
       ledger: 'Ledger taken',
       door: 'Out of the cellar',
+      boat: 'Boat reached',
       tower: 'Tower opened',
       kennel: 'Kennel reached',
       ghost: 'Never seen',
@@ -1522,7 +1542,7 @@
           e: k === 'guard' ? Object.assign(guard(x, x), { dir: -1 }) : null,
         })),
       mob:
-        L.sun || L.clock
+        L.sun || L.clock || L.water
           ? []
           : [0, 1, 2].map(i =>
               Object.assign(guard(0, 0), { gap: 205 + i * 95, ph: i * 2, v: 300 })
@@ -1593,7 +1613,8 @@
         note('The gate shut. Sprint more often.')
       }
     }
-    while (P.x - R.last > 38) {
+    // an animal leaves its colour behind it. A boat leaves only a wake, which is drawn, not kept
+    while (!RD.water && P.x - R.last > 38) {
       R.last += 38
       splat(R.last - 120)
       splats[splats.length - 1].life = 4
@@ -1625,7 +1646,7 @@
         q.off = 1
         smash(q, 34, 250)
         snd('wall')
-        shake = 14
+        feel(2)
         if (R.charge > 0) score('smash', 'Smashed', q.x)
         else hurt()
       }
@@ -1813,6 +1834,7 @@
     home.chap = Math.max(chap(), n)
     if (f.pal && !has(f.pal)) home.pals = [...(home.pals || []), f.pal]
     if (f.who) home[f.who] = 1
+    if (f.boat) home.boat = 1
     if (!rerun) home.ch = i + 1
     save()
     flow = -1
@@ -2576,10 +2598,9 @@
       dep = q => (Math.cos(q[0]) + Math.cos(q[1])) * L,
       air = Math.min(1, ((o.h || 0) - Math.max(0, o.on || 0)) / 45)
     if (o.sit) {
-      A[0] = 1.25
-      A[1] = -0.35
-      C[0] = 0.95
-      C[1] = -0.5
+      // astride: the near leg hangs down the saddle to its stirrup
+      A[0] = 0.62
+      A[1] = -0.2
     } else if (air) {
       for (const [q, u, w] of [
         [A, 0.95, -0.75],
@@ -2591,6 +2612,8 @@
     }
     const dy = o.sit ? 0 : gy - 28 - hy - (Math.max(dep(A), dep(C)) * (1 - air) + 2 * L * air)
     g.translate(0, dy)
+    // the far leg of a rider is on the other side of the animal
+    if (o.sit) return limb(hx, hy, A[0], A[1], L, L, w, w * 0.84, 'shoe')
     limb(
       hx + gap * (1 - go * 0.6),
       hy,
@@ -2621,6 +2644,11 @@
       const u = Math.min(1, o.dead / 0.42)
       g.rotate(o.fall * u * u * 1.5)
       g.translate(0, -u * 8)
+    }
+    if (o === P && !calm && !o.dead) {
+      // he flattens a little as he lands and stretches as he leaves the ground
+      const up = Math.max(0, Math.min(1, (o.vy || 0) / JUMP)) * 0.07
+      g.scale(1 + squash * 0.14 - up * 0.5, 1 - squash * 0.17 + up)
     }
     g.scale(o.dir * s, s)
     g.translate(-cx, -gy)
@@ -3022,11 +3050,34 @@
   }
   function far(vw, vh) {
     // parallax hills and the villa, after the War Bunny logo
-    g.fillStyle = '#ededed'
+    const my = -Math.min(vh * 0.72, 440)
+    // the moon in a pale ring, and long clouds that drift across it
+    g.fillStyle = '#f6f6f6'
     g.beginPath()
-    g.arc(vw * 0.74, -Math.min(vh * 0.72, 440), 46, 0, 7)
+    g.arc(vw * 0.74, my, 74, 0, 7)
     g.fill()
+    g.fillStyle = '#e9e9e9'
+    g.beginPath()
+    g.arc(vw * 0.74, my, 46, 0, 7)
+    g.fill()
+    g.fillStyle = '#f1f1f1'
+    const span = vw + 520
+    for (let i = 0; i < 6; i++) {
+      const w = 170 + rnd(i * 7.3) * 190,
+        x = ((((i * 331 - cam * 0.03 - (calm ? 0 : t * (4 + i))) % span) + span) % span) - 260,
+        y = my + (rnd(i * 3.9) - 0.45) * Math.min(220, vh * 0.3)
+      for (const [dx, dy, k] of [
+        [0, 0, 1],
+        [-0.22, 7, 0.62],
+        [0.27, 6, 0.5],
+      ]) {
+        g.beginPath()
+        g.ellipse(x + dx * w, y + dy, (w / 2) * k, 7 * k + 2, 0, 0, 7)
+        g.fill()
+      }
+    }
     for (const [p, c, h, l] of [
+      [0.05, '#f0f0f0', 235, 910],
       [0.12, '#e6e6e6', 150, 620],
       [0.3, '#cfcfcf', 74, 430],
     ]) {
@@ -3039,6 +3090,7 @@
       for (let x = 0; x <= vw + 20; x += 20) g.lineTo(x, y(x))
       g.lineTo(vw + 20, 2)
       g.fill()
+      if (p < 0.1) continue
       const st = p < 0.2 ? 173 : 260
       for (let i = Math.floor(o / st) - 1; i * st - o < vw + 60; i++) {
         const x = i * st - o + rnd(i + p * 99) * 80
@@ -3047,7 +3099,7 @@
         cypress(0, (p < 0.2 ? 52 : 92) * (0.7 + rnd(i) * 0.6), p < 0.2 ? 11 : 20)
         g.restore()
       }
-      if (p < 0.2) {
+      if (p > 0.1 && p < 0.2) {
         const x = 430 - o
         g.save()
         g.translate(x, y(x) + 10)
@@ -4223,25 +4275,87 @@
       g.restore()
     }
   }
+  // A splash of paint: a ragged blot with thrown spatters and runs that creep down the wall.
+  // Its shape comes from rnd() of where it landed, so drawing it never touches the seeded rand().
   function paint(s) {
-    const k = Math.min(1, s.age * 9),
-      f = Math.min(1, s.life / 2.5)
+    const k = calm ? 1 : Math.min(1, s.age * 9),
+      over = calm ? 1 : k < 1 ? k * 1.18 : 1 + 0.18 * Math.max(0, 1 - (s.age - 0.111) * 7),
+      f = Math.min(1, s.life / 2.5),
+      sd = s.x * 0.371 + s.r,
+      n = 13
     g.save()
     g.globalAlpha = f
     g.translate(s.x, s.y)
-    g.scale(k, k)
     g.fillStyle = s.c
+    // runs: they start under the blot and grow for a few seconds, never past the ground
+    for (let i = 0; i < 3; i++) {
+      const x = (rnd(sd + i * 3.1) - 0.5) * s.r * 1.3,
+        w = 3 + rnd(sd + i * 5.7) * 4,
+        l = Math.min(
+          -s.y - w,
+          (s.r * 0.5 + s.drip * (0.35 + rnd(sd + i * 7.3) * 0.65)) * Math.min(1, s.age * 0.7)
+        )
+      if (l <= 0) continue
+      g.fillRect(x - w / 2, 0, w, l)
+      g.beginPath()
+      g.arc(x, l, w * 0.85, 0, 7)
+      g.fill()
+    }
+    g.scale(over, over)
+    const at = i => {
+      const a = (i / n) * 6.2832,
+        r = s.r * (0.74 + rnd(sd + i * 1.7) * 0.42)
+      return [Math.cos(a) * r, Math.sin(a) * r * 0.92]
+    }
     g.beginPath()
-    g.arc(0, 0, s.r, 0, 7)
+    for (let i = 0; i <= n; i++) {
+      const [x0, y0] = at(i % n),
+        [x1, y1] = at((i + 1) % n)
+      if (!i) g.moveTo((x0 + x1) / 2, (y0 + y1) / 2)
+      else g.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
+    }
     g.fill()
+    // spatters: a thin neck out to each thrown drop
     for (const [x, y, r] of s.d) {
+      const l = Math.hypot(x, y) || 1,
+        nx = (-y / l) * r * 0.55,
+        ny = (x / l) * r * 0.55
+      g.beginPath()
+      g.moveTo(x * 0.45 + nx * 1.6, y * 0.45 + ny * 1.6)
+      g.lineTo(x + nx, y + ny)
+      g.lineTo(x - nx, y - ny)
+      g.lineTo(x * 0.45 - nx * 1.6, y * 0.45 - ny * 1.6)
+      g.fill()
       g.beginPath()
       g.arc(x, y, r, 0, 7)
       g.fill()
     }
-    g.fillRect(-4, 0, 8, Math.min(-s.y, s.r + s.drip * Math.min(1, s.age)))
     g.restore()
   }
+
+  // A score as it pops up: black words on a white plate, so they read over any shape.
+  // It jumps in a little too big, settles, and drifts up as it fades.
+  function plate(p) {
+    const u = Math.min(1, p.t / 0.16),
+      k = calm ? 1 : 1 + 0.35 * Math.sin(u * 3.1416) * (1 - u * 0.4),
+      w = g.measureText(p.s).width + 26,
+      y = Math.max(p.y, -gyTop + 150) - (1 - Math.pow(1 - Math.min(1, p.t / 1.3), 2)) * 46
+    g.save()
+    g.globalAlpha = Math.min(1, (1.3 - p.t) * 3)
+    g.translate(p.x, y)
+    g.scale(k, k)
+    g.fillStyle = '#fff'
+    g.strokeStyle = '#000'
+    g.lineWidth = 3
+    g.beginPath()
+    g.roundRect(-w / 2, -26, w, 36, 18)
+    g.fill()
+    g.stroke()
+    g.fillStyle = '#000'
+    g.fillText(p.s, 0, 0)
+    g.restore()
+  }
+  let gyTop = 560 // how far the top of the screen is above the ground, in world units
 
   // the black iris that opens at the start of each scene
   function veil(base) {
@@ -4277,6 +4391,7 @@
       vw = W / S,
       gy = base / S,
       k = calm ? 0 : shake
+    gyTop = gy
     const riding = LV === RD,
       mid =
         TK && TK.id === 'hired'
@@ -4357,6 +4472,18 @@
     }
     if (go && go.kind === 'kennel' && on(go.x - 150, go.x + 460))
       cage(go.x + 200, TK && TK.free, 'wolf')
+    if (go && go.kind === 'boat' && on(go.x - 100, go.x + 600)) {
+      // the launch at the countess's jetty, in black and white like everything of hers
+      jettyArt(go.x + 36, go.x + 150)
+      boatArt(
+        go.x + 290,
+        4 + (calm ? 0 : Math.sin(t * 1.3) * 1.6),
+        calm ? 0 : Math.sin(t * 1.1) * 0.012,
+        0,
+        false,
+        1.2
+      )
+    }
     if (riding && RD.sun && R.sun > cam - 100) {
       // everything the sunrise has passed is bleached white
       g.fillStyle = '#fff'
@@ -4388,8 +4515,9 @@
         if (on(q.x - 420, q.x + 100)) {
           if (q.e) {
             if (!q.off) sight(q.e)
+            if (RD.water) puntArt(q.x)
             guardArt(q.e)
-          } else if (!q.off) q.k === 'rail' ? rail(q.x) : brick(q.x, 56)
+          } else if (!q.off) q.k === 'rail' ? (RD.water ? buoyArt : rail)(q.x) : brick(q.x, 56)
         }
       if (mode === 'ride') for (const m of R.mob) guardArt(m)
       if (RD.clock && on(END - 500, END)) {
@@ -4412,25 +4540,46 @@
       const still = mode !== 'ride',
         q = still ? 0 : R.go * 15,
         b = still || P.h > 0 ? 0 : -Math.abs(Math.sin(q * 0.5)) * 14
-      beast(
-        RD.beast,
-        P.x,
-        -P.h + b,
-        1,
-        0.33,
-        q,
-        still ? 0 : 0.62,
-        still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
-      )
-      saddle(RD.beast, P.x, -P.h + b)
-      if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
-        const o = {
-          ...P,
-          h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat),
-          x: P.x - 8 - (BEAST[RD.beast].back || 0),
-          v: 0,
+      if (RD.water) {
+        // the home dock, at the far shore
+        jettyArt(END - 330, END + 200, 40)
+        g.fillStyle = '#fff'
+        for (let i = 0; i < 6 && !still && !P.dead && P.h < 30; i++) {
+          g.globalAlpha = (1 - i / 6) * 0.9
+          g.beginPath()
+          g.ellipse(P.x - 150 - i * 46, 6 + Math.sin(t * 6 + i) * 2, 30 - i * 3, 9 - i, 0, 0, 7)
+          g.fill()
         }
-        rabbit(o)
+        g.globalAlpha = 1
+        boatArt(
+          P.x,
+          4 - P.h + (calm ? 0 : Math.sin(R.go * 8) * 2),
+          P.dead ? 0.1 : P.h > 0 ? -0.14 - P.vy * 0.00012 : -0.045 + Math.sin(R.go * 8) * 0.012,
+          lake(),
+          !P.dead && !(P.hurt > 0 && Math.sin(t * 50) > 0.4),
+          1.2
+        )
+      } else {
+        beast(
+          RD.beast,
+          P.x,
+          -P.h + b,
+          1,
+          0.33,
+          q,
+          still ? 0 : 0.62,
+          still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
+        )
+        saddle(RD.beast, P.x, -P.h + b)
+        if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
+          const o = {
+            ...P,
+            h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat),
+            x: P.x - 8 - (BEAST[RD.beast].back || 0),
+            v: 0,
+          }
+          rabbit(o)
+        }
       }
     } else if (D) {
       // on the deer's back, in the air
@@ -4574,20 +4723,15 @@
     g.textAlign = 'center'
     g.font = '800 24px "Alegreya Sans",sans-serif'
     g.lineJoin = 'round'
-    for (const p of pops) {
-      g.globalAlpha = Math.min(1, (1.3 - p.t) * 3)
-      g.strokeStyle = '#fff'
-      g.lineWidth = 7
-      g.strokeText(p.s, p.x, p.y - p.t * 40)
-      g.fillStyle = '#000'
-      g.fillText(p.s, p.x, p.y - p.t * 40)
-    }
+    for (const p of pops) plate(p)
     g.globalAlpha = 1
     // short tufts of grass along the ground line
     g.fillStyle = '#000'
+    const shore = riding && RD.water ? -1e9 : go && go.kind === 'boat' ? go.x + 40 : 1e9
     for (let i = Math.floor(cam / 70); i * 70 < cam + vw + 70; i++) {
       const x = i * 70 + rnd(i * 3.7) * 50,
         h = 5 + rnd(i * 1.3) * 7
+      if (x > shore - 8) break
       g.beginPath()
       g.moveTo(x - 5, 0)
       g.lineTo(x - 7, -h * 0.7)
@@ -4600,7 +4744,9 @@
     }
     g.restore()
     g.fillStyle = '#000'
-    g.fillRect(-20, -3, vw + 40, H / S)
+    // water takes the place of the ground: all of a lake, or past the jetty at the boathouse
+    g.fillRect(-20, -3, Math.min(vw + 40, shore - cam + 20), H / S)
+    if (shore - cam < vw + 20) water(Math.max(-20, shore - cam), vw + 40, 0, H / S, cam, lake())
     if (riding && RD.clock && mode === 'ride') {
       // how long the gate stays open
       const u = Math.max(0, R.left / RD.clock),
@@ -4804,6 +4950,7 @@
   function purse() {
     $('score').innerHTML = COIN + home.wheat
     $('drive').hidden = !home.own.includes('car')
+    $('sail').hidden = !home.boat
     $('tip').textContent =
       home.floors < 2
         ? home.done
@@ -5325,6 +5472,7 @@
     g.globalAlpha = 1
     g.fillStyle = '#000'
     g.fillRect(-ox - 20, -3, vw + 40, H / S + camY + 20)
+    if (docked()) dockDraw(ox)
     veil(base)
   }
   // ---------- the wardrobe: things Joey wears. They change how he looks and nothing else ----------
@@ -5504,13 +5652,20 @@
   let panX = 30
   // where the house's left wall sits on screen. With a garage on a narrow screen, the view follows Joey
   function houseX(vw) {
-    const left = garden() ? 230 : 0,
+    const left = (garden() ? 230 : 0) + (docked() ? DOCK : 0),
       right = garage() ? GAR : 0,
       world = left + ROOM + right
     const want =
       vw >= world + 60
         ? (vw - world) / 2 + left
-        : Math.max(vw - ROOM - right - 30, Math.min(30 + left, vw * (left ? 0.52 : 0.38) - P.x))
+        : Math.max(
+            vw - ROOM - right - 30,
+            Math.min(
+              30 + left,
+              // near the left wall the view runs on ahead, far enough to bring the dock in
+              vw * (left ? 0.52 : 0.38) - P.x + (docked() ? Math.max(0, 200 - P.x) * 1.3 : 0)
+            )
+          )
     panX = left || right ? panX + (want - panX) * 0.12 : want
     return panX
   }
@@ -5568,22 +5723,234 @@
     if (home.own.includes('car')) car(x + GAR / 2 - 6, -3, 0, 0, 0.62)
     g.restore()
   }
+  // ---------- water and the boat ----------
+  const BLUE = ['#74bbef', '#3f9fe6', '#2c84cf', '#1c67af'],
+    GREY = ['#dedede', '#c2c2c2', '#a2a2a2', '#828282']
+  const mixc = (a, b, u) => {
+    const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)
+    return `rgb(${[0, 1, 2].map(i => Math.round(p(a, i) + (p(b, i) - p(a, i)) * u)).join(',')})`
+  }
+  // Water: bands of scalloped waves, each rolling its own way, each with a white crest.
+  // x1, w: its left edge and width. y: the surface. deep: how far down it is filled.
+  // sc: how far the view has scrolled. u: 0 grey, 1 blue. Grey is for the estate, where colour
+  // belongs to the animals. from, to: which bands, so a hull can sit between back and front.
+  function water(x1, w, y, deep, sc, u, from = 0, to = 4) {
+    g.save()
+    g.beginPath()
+    g.rect(x1, y - 30, w, deep + 30)
+    g.clip()
+    g.strokeStyle = '#fff'
+    g.lineWidth = 2
+    for (let i = from; i < to; i++) {
+      const top = y + i * 15,
+        L = 44 + i * 16,
+        amp = 3.5 + i * 1.2,
+        ph = sc + (calm ? 0 : t * (14 + i * 10) * (i % 2 ? -1 : 1)),
+        x0 = x1 - ((((x1 + ph) % L) + L) % L)
+      const crest = () => {
+        g.moveTo(x0, top - amp)
+        for (let x = x0; x < x1 + w + L; x += L)
+          g.quadraticCurveTo(x + L / 2, top + amp * 1.6, x + L, top - amp)
+      }
+      g.fillStyle = mixc(GREY[i], BLUE[i], u)
+      g.beginPath()
+      crest()
+      g.lineTo(x1 + w + L * 2, y + deep)
+      g.lineTo(x0, y + deep)
+      g.fill()
+      g.beginPath()
+      crest()
+      g.stroke()
+    }
+    g.restore()
+  }
+  // The countess's launch, the owner's picture, nose to the right. A black and white copy is
+  // made the first time it is wanted, for the estate.
+  let BOAT = null
+  function boatPic() {
+    if (BOAT) return BOAT.ok ? BOAT : null
+    const i = new Image()
+    BOAT = { i, ok: 0 }
+    i.onload = () => {
+      const c = document.createElement('canvas')
+      c.width = i.width
+      c.height = i.height
+      const x = c.getContext('2d')
+      x.drawImage(i, 0, 0)
+      try {
+        const d = x.getImageData(0, 0, c.width, c.height)
+        for (let k = 0; k < d.data.length; k += 4)
+          d.data[k] =
+            d.data[k + 1] =
+            d.data[k + 2] =
+              d.data[k] * 0.3 + d.data[k + 1] * 0.59 + d.data[k + 2] * 0.11
+        x.putImageData(d, 0, 0)
+      } catch {}
+      BOAT.grey = c
+      BOAT.ok = 1
+    }
+    i.src = IMGDIR + 'boat.png'
+    return null
+  }
+  const BW = 260, // the boat is 260 units long
+    BH = (BW * 302) / 1040,
+    SUNK = 9 // how much of the hull is under the water
+  // x, y: the water under its middle. u: 0 black and white, 1 in its own red.
+  // man: Joey is at the wheel. He is drawn behind the side of the boat.
+  function boatArt(x, y, tilt, u, man, k = 1) {
+    const b = boatPic()
+    g.save()
+    g.translate(x, y)
+    g.rotate(tilt)
+    g.scale(k, k)
+    if (b) {
+      g.drawImage(b.grey, -BW / 2, SUNK - BH, BW, BH)
+      if (u > 0) {
+        g.globalAlpha = u
+        g.drawImage(b.i, -BW / 2, SUNK - BH, BW, BH)
+        g.globalAlpha = 1
+      }
+    }
+    // the pennant on the stern: white on the estate, red away from it
+    const fx = -99,
+      fy = SUNK - 37,
+      f = calm ? 0 : Math.sin(t * 7) * 3
+    g.strokeStyle = '#000'
+    g.lineJoin = 'round'
+    g.lineWidth = 2
+    g.beginPath()
+    g.moveTo(fx, fy)
+    g.lineTo(fx - 7, fy - 30)
+    g.stroke()
+    g.fillStyle = mixc('#ffffff', RED, u)
+    g.lineWidth = 1.5
+    g.beginPath()
+    g.moveTo(fx - 7, fy - 30)
+    g.quadraticCurveTo(fx - 18, fy - 34 + f, fx - 31, fy - 28 - f)
+    g.lineTo(fx - 23, fy - 22)
+    g.lineTo(fx - 30, fy - 16 + f)
+    g.quadraticCurveTo(fx - 17, fy - 21 + f, fx - 4.6, fy - 19.5)
+    g.closePath()
+    g.fill()
+    g.stroke()
+    if (man) {
+      g.beginPath()
+      g.rect(-BW, -600, BW * 2, 600 + SUNK - 44)
+      g.clip()
+      rabbit({ ...P, x: -8, h: -47, dir: 1, sit: 1, v: 0, dead: 0, hurt: 0, aim: 0, vy: 0 })
+    }
+    g.restore()
+  }
+  // a channel buoy. On the lake it is what a fence is on land: something to jump
+  function buoyArt(x) {
+    g.save()
+    g.translate(x, calm ? 0 : Math.sin(t * 2.4 + x) * 2.5)
+    g.rotate(calm ? 0 : Math.sin(t * 1.7 + x) * 0.08)
+    g.fillStyle = '#000'
+    g.strokeStyle = '#fff'
+    g.lineWidth = 3
+    g.lineJoin = 'round'
+    g.beginPath()
+    g.moveTo(-24, 8)
+    g.lineTo(-9, -40)
+    g.lineTo(9, -40)
+    g.lineTo(24, 8)
+    g.closePath()
+    g.fill()
+    g.stroke()
+    g.fillStyle = '#fff'
+    g.beginPath()
+    g.moveTo(-17, -14)
+    g.lineTo(-13.5, -25)
+    g.lineTo(13.5, -25)
+    g.lineTo(17, -14)
+    g.fill()
+    g.fillStyle = '#000'
+    g.fillRect(-2, -54, 4, 14)
+    g.beginPath()
+    g.arc(0, -57, 5.5, 0, 7)
+    g.fill()
+    g.stroke()
+    g.restore()
+  }
+  // the punt a guard stands in, out on the water
+  function puntArt(x) {
+    g.save()
+    g.translate(x, calm ? 0 : Math.sin(t * 2 + x) * 1.5)
+    g.fillStyle = '#000'
+    g.strokeStyle = '#fff'
+    g.lineWidth = 3
+    g.lineJoin = 'round'
+    g.beginPath()
+    g.moveTo(-78, -12)
+    g.lineTo(78, -12)
+    g.lineTo(60, 12)
+    g.lineTo(-60, 12)
+    g.closePath()
+    g.fill()
+    g.stroke()
+    g.restore()
+  }
+  // a jetty on posts, from a to b, its deck h above the water
+  function jettyArt(a, b, h = 14) {
+    g.fillStyle = '#000'
+    for (let x = b - 10; x > a; x -= 58) g.fillRect(x - 5, -h, 10, h + 60)
+    g.fillRect(a, -h - 8, b - a, 9)
+    g.fillStyle = '#fff'
+    g.fillRect(a, -h - 8, b - a, 2)
+    g.fillStyle = '#000'
+  }
+  // how blue the lake is. Grey at the estate; the colour comes in as the estate drops behind
+  const lake = () => (LV === RD && RD.water ? Math.max(0, Math.min(1, (P.x - 1700) / 3000)) : 0)
+  // The dock at home, on the left of the grounds, once the boat has been brought back.
+  const docked = () => !!(home.boat || (TK && TK.id === 'moored'))
+  const DOCK = 300
+  function dockDraw(ox) {
+    const xr = -150 - (garden() ? 200 : 0),
+      left = -ox - 20,
+      deep = H / S + camY + 30
+    if (xr <= left) return
+    water(left, xr - left, 6, deep, 0, 1, 0, 1)
+    jettyArt(xr - 150, xr + 12, 40)
+    // a ladder down to the boat, and a lamp at the end
+    g.fillRect(xr - 146, -84, 5, 44)
+    g.beginPath()
+    g.arc(xr - 143.5, -90, 9, 0, 7)
+    g.fill()
+    g.fillStyle = '#fff'
+    g.beginPath()
+    g.arc(xr - 143.5, -90, 4.5, 0, 7)
+    g.fill()
+    boatArt(
+      xr - 150,
+      20 + (calm ? 0 : Math.sin(t * 1.3) * 1.8),
+      calm ? 0 : Math.sin(t * 1.1) * 0.012,
+      1
+    )
+    water(left, xr - left, 6, deep, 0, 1, 1, 4)
+  }
+
   // The drive. Nothing to win, nothing to lose, nobody to hide from.
   let DR = null
   const road = x => Math.sin(x / 310) * 30 + Math.sin(x / 113 + 1.3) * 12
-  function drive() {
-    if (!home.own.includes('car')) return
+  // sea: the same evening from the boat, out on blue water
+  function drive(sea) {
+    sea = sea === true
+    if (sea ? !home.boat : !home.own.includes('car')) return
     clear()
     size()
     mode = 'drive'
     document.body.classList.remove('home')
     document.body.classList.add('drive')
-    DR = { x: 0, v: 60, roll: 0, t: 0 }
+    DR = { x: 0, v: 60, roll: 0, t: 0, sea }
     key.left = key.right = 0
-    $('tip').textContent =
-      'Hold right to go faster, left to slow down. There is nothing to win here.'
+    $('park').textContent = sea ? 'Sail home' : 'Drive home'
+    $('tip').textContent = sea
+      ? 'Hold right to open her up, left to drift. There is nothing to win here.'
+      : 'Hold right to go faster, left to slow down. There is nothing to win here.'
     tune()
   }
+  const sail = () => drive(true)
   function park() {
     document.body.classList.remove('drive')
     DR = null
@@ -5635,8 +6002,8 @@
     for (let i = 0; i < 4; i++) g.fillRect(sx - r, hz - 8 - i * 15, r * 2, 2 + i * 1.2)
     // the sea
     const sea = g.createLinearGradient(0, hz, 0, vh)
-    sea.addColorStop(0, '#9c9c9c')
-    sea.addColorStop(1, '#5a5a5a')
+    sea.addColorStop(0, DR.sea ? '#8cc8f2' : '#9c9c9c')
+    sea.addColorStop(1, DR.sea ? '#2c84cf' : '#5a5a5a')
     g.fillStyle = sea
     g.fillRect(0, hz, vw, vh - hz)
     // the sun's path on the water, and glints either side of it
@@ -5677,6 +6044,34 @@
       g.quadraticCurveTo(gx - 4, gy - 5, gx, gy)
       g.quadraticCurveTo(gx + 4, gy - 5, gx + 9, gy - f)
       g.stroke()
+    }
+    if (DR.sea) {
+      // no road and no hills: waves, the boat among them, and its wake
+      const y = base - 44,
+        go = DR.v / 250,
+        bob = calm ? 0 : Math.sin(t * 1.6) * 2.5
+      water(0, vw, y, vh - y, x0, 1, 0, 2)
+      g.fillStyle = '#fff'
+      for (let i = 0; i < 7; i++) {
+        const u = i / 7
+        g.globalAlpha = (1 - u) * (0.35 + go * 0.6)
+        g.beginPath()
+        g.ellipse(
+          at - 150 - i * 44 * (0.5 + go),
+          y + 26 + Math.sin(t * 5 + i) * 2,
+          30 - i * 2.5,
+          5 + go * 5 * (1 - u),
+          0,
+          0,
+          7
+        )
+        g.fill()
+      }
+      g.globalAlpha = 1
+      boatArt(at, y + 26 + bob, (calm ? 0 : Math.sin(t * 1.3) * 0.015) - go * 0.07, 1, true, 1.2)
+      water(0, vw, y + 4, vh - y, x0 * 1.25, 1, 2, 4)
+      veil(H)
+      return
     }
     // hills behind the road
     for (const [p, c, h, l, up] of [
@@ -5892,6 +6287,7 @@
     if (b) dress(b.dataset.wear)
   }
   $('drive').onclick = drive
+  $('sail').onclick = sail
   $('park').onclick = park
   $('shut').onclick = () => {
     $('store').hidden = true
@@ -5914,6 +6310,7 @@
     mute = !mute
     A.setMute(mute)
     $('snd').textContent = mute ? 'Sound off' : 'Sound on'
+    $('snd').classList.toggle('off', mute)
     $('mus').hidden = mute
     $('snd').blur()
   }
@@ -5966,6 +6363,7 @@
   const music = () => {
     A.setMusic(!home.quiet)
     $('mus').textContent = home.quiet ? 'Music off' : 'Music on'
+    $('mus').classList.toggle('off', !!home.quiet)
   }
   $('mus').onclick = () => {
     wake()
@@ -5975,6 +6373,30 @@
     $('mus').blur()
   }
 
+  // Joey and the guards are both black rabbits in black coats. The guards get a white cross-belt
+  // and waist belt, painted once onto their coat, so the two never read as the same figure.
+  function uniform() {
+    const i = IMG.gtorso,
+      c = document.createElement('canvas')
+    c.width = i.width
+    c.height = i.height
+    const x = c.getContext('2d')
+    x.drawImage(i, 0, 0)
+    x.globalCompositeOperation = 'source-atop'
+    x.strokeStyle = '#fff'
+    x.lineCap = 'butt'
+    x.lineWidth = 15
+    x.beginPath()
+    x.moveTo(i.width * 0.2, i.height * 0.04)
+    x.lineTo(i.width * 0.98, i.height * 0.6)
+    x.stroke()
+    x.lineWidth = 12
+    x.beginPath()
+    x.moveTo(0, i.height * 0.57)
+    x.lineTo(i.width, i.height * 0.6)
+    x.stroke()
+    IMG.gtorso = c
+  }
   let ready = 0
   load(LEVELS.field)
   Promise.all(
@@ -5989,6 +6411,7 @@
     )
   )
     .then(() => {
+      if (!window.WB_HEADLESS) uniform()
       addEventListener('resize', size)
       size()
       reset(true)
@@ -6025,6 +6448,7 @@
           replay,
           dress,
           drive,
+          sail,
           park,
           get dr() {
             return DR

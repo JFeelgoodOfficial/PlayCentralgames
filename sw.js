@@ -2,7 +2,7 @@
 // It touches nothing but the two games' own files and the fonts. Accounts, the board
 // and the rest of the site always go to the network.
 // Change this name to make every device fetch the pictures again
-const CACHE = 'warbunny-v7'
+const CACHE = 'warbunny-v8'
 const SHELL = [
   '/warbunny',
   '/manifest.webmanifest',
@@ -15,7 +15,7 @@ const SHELL = [
 ]
 // every picture the game draws. tests/warbunny.e2e.ts fails if one is missing from this list
 const ART =
-  'armchair bear beari beetle beetlei bl1 bl2 bl3 bl4 boar brl1 brl2 brl3 brl4 cage canopy car carwheel chand counter crow crowhead crowi crowwing cupboards deer deeri diane dl1 dl2 dl3 dl4 dottop dtop ear1 ear2 falcon falconi fire fountain fourpost fox foxc gatling gbench gears ghead gram gtorso guest-fan guest-fox guest-glass guest-plain guest-stick gun hatbox head hob horse lady lamp2 lovers lowtable lynx lynxi nightstand octopus octopusi owl owli pangolin pangolini pantry petbed ram rami rifle rl1 rl2 rl3 rl4 screen sewing sofa stool torso towels vanity wear-cap wear-cape wear-collar wear-crown wear-knot wear-mono wear-ruff wear-saddle-boar wear-saddle-deer wear-saddle-wolf wear-tails wear-top wear-wings wheat wl1 wl2 wl3 wl4 wolf wolfi'
+  'armchair bear beari beetle beetlei bl1 bl2 bl3 bl4 boar boat brl1 brl2 brl3 brl4 cage canopy car carwheel chand counter crow crowhead crowi crowwing cupboards deer deeri diane dl1 dl2 dl3 dl4 dottop dtop ear1 ear2 falcon falconi fire fountain fourpost fox foxc gatling gbench gears ghead gram gtorso guest-fan guest-fox guest-glass guest-plain guest-stick gun hatbox head hob horse lady lamp2 lovers lowtable lynx lynxi nightstand octopus octopusi owl owli pangolin pangolini pantry petbed ram rami rifle rl1 rl2 rl3 rl4 screen sewing sofa stool torso towels vanity wear-cap wear-cape wear-collar wear-crown wear-knot wear-mono wear-ruff wear-saddle-boar wear-saddle-deer wear-saddle-wolf wear-tails wear-top wear-wings wheat wl1 wl2 wl3 wl4 wolf wolfi'
 for (const n of ART.split(' ')) SHELL.push(`/images/warbunny/${n}.png`)
 // Bunny Warren: its page, its code and every picture it draws.
 // tests/bunnywarren.e2e.ts fails if a picture is missing from this list

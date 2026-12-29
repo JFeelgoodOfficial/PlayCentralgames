@@ -106,6 +106,12 @@ test('every step of the chapter runs and draws without an error', async ({ page 
     'end', // the choice
     'home',
     'home', // Chapter 11
+    'home',
+    'play',
+    'talk',
+    'ride',
+    'home',
+    'home', // Chapter 12
   ])
   expect(errors).toEqual([])
 })
@@ -225,6 +231,7 @@ const LEVELS: [string, string][] = [
   ['The Bell Tower', 'w.go(42)'],
   ['The Convoy', 'w.go(47)'],
   ['The Gallery', 'w.go(51)'],
+  ['The Boathouse', 'w.go(57)'],
   ["Tonight's job with the boar", "w.job('boar')"],
   ["Tonight's job with the crow", "w.home.pals = ['crow']; w.job('crow')"],
 ]
@@ -243,7 +250,7 @@ for (const [name, start] of LEVELS)
     expect(r.tally.ghost).toBe(1)
   })
 
-for (const [name, start] of LEVELS.slice(2, 13))
+for (const [name, start] of LEVELS.slice(2, 14))
   test(`${name} can be finished untouchable`, async ({ page }) => {
     await bots(page)
     const r = await page.evaluate(start => {
@@ -1508,7 +1515,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v7')
+          const c = await caches.open('warbunny-v8')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -1851,6 +1858,182 @@ test('the second set of drawn furniture loads and is sold in its rooms', async (
   expect(r.own).toHaveLength(15)
   expect(r.sizes.every((n: number) => n > 100)).toBe(true)
   expect(r.spent).toBe(150 + 95 + 40 + 200 + 50 + 90 + 85 + 130 + 90 + 40 + 80 + 35 + 65 + 180 + 75)
+  expect(errors).toEqual([])
+})
+
+// ---------- polish, saddles and the boat ----------
+// counts pixels of the game's canvas that match a test, on a grid
+const count = (page: any, test: string, box = [0, 0, 1, 1]) =>
+  page.locator('#c').evaluate(
+    (c: HTMLCanvasElement, [test, box]: [string, number[]]) => {
+      const f = new Function('r', 'g', 'b', 'return ' + test)
+      const x0 = Math.floor(c.width * box[0]),
+        y0 = Math.floor(c.height * box[1]),
+        w = Math.floor(c.width * (box[2] - box[0])),
+        h = Math.floor(c.height * (box[3] - box[1]))
+      const d = c.getContext('2d')!.getImageData(x0, y0, w, h).data
+      let n = 0
+      for (let i = 0; i < d.length; i += 28) if (f(d[i], d[i + 1], d[i + 2])) n++
+      return n
+    },
+    [test, box] as [string, number[]]
+  )
+const BLUE = 'b > r + 40 && b > 150'
+const RED = 'r > 150 && g < 80 && b < 90'
+
+test('a fence is drawn where a level has one', async ({ page }) => {
+  await open(page)
+  // a fence is two rails 76 wide. Nothing else in the first level draws a bar that size
+  const rails = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.go(1)
+    w.s.P.x = 1500
+    for (let i = 0; i < 200; i++) {
+      w.s.P.x = 1500
+      w.step(1 / 60)
+      w.draw()
+    }
+    const g = (document.getElementById('c') as HTMLCanvasElement).getContext('2d')!
+    const fill = g.fillRect.bind(g)
+    let n = 0
+    g.fillRect = (x: number, y: number, a: number, b: number) => {
+      if (a === 76 && b === 7) n++
+      fill(x, y, a, b)
+    }
+    w.draw()
+    g.fillRect = fill
+    return n
+  })
+  expect(rails).toBeGreaterThanOrEqual(2)
+  expect(rails % 2).toBe(0)
+})
+
+test('score pops and tips sit on a white plate', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => (window as any).__wb.go(1))
+  const tip = page.locator('#tip')
+  await expect(tip).toBeVisible()
+  expect(await tip.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(255, 255, 255)')
+  // with nothing to say, the plate is gone
+  await page.evaluate(() => ((window as any).__stop = 1))
+  await tip.evaluate(e => (e.textContent = ''))
+  await expect(tip).toBeHidden()
+})
+
+test('Chapter 12: the boat is black and white at the boathouse and the lake turns blue', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await bots(page)
+  const F = await page.evaluate(() => (window as any).FLOW.map((f: any) => f.id || f.kind))
+  const at = F.indexOf('boathouse')
+  expect(F.slice(at - 1, at + 5)).toEqual([
+    'launch',
+    'boathouse',
+    'aboard',
+    'lake',
+    'moored',
+    'done',
+  ])
+  // the conversation at the jetty: nothing on the estate is in colour, the boat included
+  await page.evaluate(at => {
+    const w = (window as any).__wb
+    w.go(at + 1)
+    for (let i = 0; i < 30; i++) w.step(1 / 60)
+    w.unveil()
+    w.draw()
+  }, at)
+  await page.waitForFunction(() => {
+    const w = (window as any).__wb
+    w.draw()
+    return true
+  })
+  await page.waitForTimeout(400)
+  await page.evaluate(() => (window as any).__wb.draw())
+  expect(await count(page, 'Math.abs(r - g) > 14 || Math.abs(g - b) > 14')).toBe(0)
+  // the ride: grey water at the start
+  await page.evaluate(at => {
+    const w = (window as any).__wb
+    w.go(at + 2)
+    w.unveil()
+    w.draw()
+  }, at)
+  expect(await count(page, BLUE)).toBe(0)
+  // the automated rider crosses without a fall, and by then the water is blue and the boat red
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const half = () => {
+      for (let i = 0; i < 60 * 14 && w.s.mode === 'ride'; i++) {
+        const P = w.s.P
+        for (const q of w.s.R.things) {
+          const d = q.x - P.x
+          if (!q.off && P.h <= 0 && q.k === 'rail' && d > 0 && d < 62 + 43) w.jump()
+        }
+        for (const b of w.s.shots)
+          if (!b.gone && P.h <= 0 && b.x - P.x > 0 && b.x - P.x < 40 + (430 + 680) * 0.2) w.jump()
+        w.step(1 / 60)
+      }
+    }
+    half()
+    w.unveil()
+    w.draw()
+    return { x: w.s.P.x, hp: w.s.P.hp, splats: w.s.splats.length }
+  })
+  expect(r.x).toBeGreaterThan(5000)
+  expect(r.hp).toBe(3)
+  // a boat leaves no paint
+  expect(r.splats).toBe(0)
+  expect(await count(page, BLUE)).toBeGreaterThan(200)
+  expect(await count(page, RED)).toBeGreaterThan(2)
+  const done = await page.evaluate(() => (window as any).wbRide((window as any).__wb))
+  expect(done.done).toBe(true)
+  expect(done.stats.falls).toBe(0)
+  await expect(page.locator('#et')).toHaveText('You brought her home')
+  expect(errors).toEqual([])
+})
+
+test('finishing Chapter 12 builds a dock, moors the boat and offers a sail', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  // a save that had finished the story before Chapter 12 existed is offered it
+  await page.evaluate(() => {
+    const F = (window as any).FLOW
+    const end = F.findIndex((f: any) => f.kind === 'done' && /story is finished/.test(f.tip)) + 1
+    localStorage.setItem(
+      'warbunny-home',
+      JSON.stringify({ wheat: 0, floors: 1, own: [], ch: end, chap: 11, done: 1, boar: 'Biscuit' })
+    )
+  })
+  await page.reload()
+  await page.waitForFunction(() => (window as any).__wb)
+  await expect(page.locator('#go')).toHaveText(/Chapter 12/)
+  await page.evaluate(() => (window as any).__wb.goHome())
+  await expect(page.locator('#sail')).toBeHidden()
+  expect(await count(page, BLUE)).toBe(0)
+  await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.go((window as any).FLOW.findIndex((f: any) => f.boat))
+  })
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warbunny-home') || '{}'))
+  expect(saved.boat).toBe(1)
+  expect(saved.chap).toBe(12)
+  await expect(page.locator('#sail')).toBeVisible()
+  await expect(page.locator('#tip')).toHaveText(/dock/)
+  // blue water and a red boat at the left of the grounds. On a phone he walks left to see them
+  await page.evaluate(() => ((window as any).__wb.s.P.x = 40))
+  await page.waitForTimeout(1500)
+  expect(await count(page, BLUE, [0, 0.5, 0.5, 1])).toBeGreaterThan(50)
+  expect(await count(page, RED, [0, 0.4, 0.5, 1])).toBeGreaterThan(0)
+  await page.click('#sail')
+  expect(await page.evaluate(() => (window as any).__wb.s.mode)).toBe('drive')
+  await expect(page.locator('#park')).toHaveText('Sail home')
+  await page.waitForTimeout(900)
+  expect(await count(page, BLUE, [0, 0.5, 1, 1])).toBeGreaterThan(500)
+  await page.click('#park')
+  expect(await page.evaluate(() => (window as any).__wb.s.mode)).toBe('home')
   expect(errors).toEqual([])
 })
 

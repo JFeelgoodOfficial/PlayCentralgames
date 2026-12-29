@@ -190,7 +190,10 @@ test('after one visit Bunny Warren opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const keys = await (await caches.open('warbunny-v5')).keys()
+          // whatever the cache is called this week: sw.js renames it whenever a picture changes
+          const name = (await caches.keys()).find(k => k.startsWith('warbunny-v'))
+          if (!name) return 0
+          const keys = await (await caches.open(name)).keys()
           return keys.filter(k => k.url.includes('/images/bunnywarren/')).length
         }),
       { timeout: 20000 }
