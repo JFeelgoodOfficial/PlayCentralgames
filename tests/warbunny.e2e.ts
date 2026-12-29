@@ -1990,3 +1990,46 @@ test('the drawn ball guests and the saddles load and are used', async ({ page })
   expect(r.ball.filter((n: string) => n !== 'guest-fox').length).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })
+
+test('choosing Diane and the deer for the Waterworks does not freeze the game', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  // every level that asks who goes is drawn behind the card before it is reset
+  const plays = await page.evaluate(() => {
+    const w = (window as any).__wb
+    Object.assign(w.home, { diane: 1, dot: 1, done: 1, chap: 11 })
+    return (window as any).FLOW.map((f: any, i: number) => (f.kind === 'play' ? i : -1)).filter(
+      (i: number) => i > 0
+    )
+  })
+  for (const i of plays) {
+    await page.evaluate(i => {
+      const w = (window as any).__wb
+      w.go(i)
+      for (let j = 0; j < 80 && w.s.mode === 'talk'; j++) w.endTalk()
+    }, i)
+    await expect(page.locator('#pick')).toBeVisible()
+    await page.waitForTimeout(120)
+  }
+  expect(errors).toEqual([])
+  const works = await page.evaluate(() =>
+    (window as any).FLOW.findIndex((f: any) => f.id === 'works')
+  )
+  await page.evaluate(i => (window as any).__wb.go(i), works)
+  await page.click('#pk-diane')
+  await page.click('#pk-deer')
+  const from = await page.evaluate(() => {
+    const w = (window as any).__wb
+    w.key.right = 1
+    return { mode: w.s.mode, who: w.s.who, pal: w.s.pal, x: w.s.P.x }
+  })
+  expect(from).toMatchObject({ mode: 'play', who: 'diane', pal: 'deer' })
+  // the game's own loop is still running: she walks
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__wb.s.P.x))
+    .toBeGreaterThan(from.x + 30)
+  expect(errors).toEqual([])
+})

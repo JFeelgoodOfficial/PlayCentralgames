@@ -97,6 +97,10 @@
     rerun = false // replaying a finished chapter: progress is not moved back
   function load(l) {
     LV = l
+    // lamps put out and guests who have told: empty until the level is reset, but the level is
+    // already drawn behind the card that asks who goes
+    l.out = l.out || []
+    l.told = l.told || []
     END = l.end
     ZONES = l.zones
     TIPS = l.tips
@@ -5638,19 +5642,23 @@
       const loop = n => {
         acc += Math.min(0.1, (n - last) / 1000)
         last = n
-        if (!window.__stop) {
-          // the rules always advance in the same 1/60 s steps, whatever the screen's refresh rate
-          for (let i = 0; acc >= TICK && i < 5; i++) {
-            acc -= TICK
-            iris = Math.max(0, iris - TICK * 1.9)
-            if (freeze > 0) freeze -= TICK
-            else step(TICK)
-          }
-          tune()
-          draw()
-          mirrorDraw()
-        } else acc = 0
-        requestAnimationFrame(loop)
+        // whatever goes wrong in one frame, the next one is still asked for, so the game cannot freeze
+        try {
+          if (!window.__stop) {
+            // the rules always advance in the same 1/60 s steps, whatever the screen's refresh rate
+            for (let i = 0; acc >= TICK && i < 5; i++) {
+              acc -= TICK
+              iris = Math.max(0, iris - TICK * 1.9)
+              if (freeze > 0) freeze -= TICK
+              else step(TICK)
+            }
+            tune()
+            draw()
+            mirrorDraw()
+          } else acc = 0
+        } finally {
+          requestAnimationFrame(loop)
+        }
       }
       requestAnimationFrame(loop)
       if (location.hash === '#test' || window.WB_HEADLESS)
