@@ -5511,14 +5511,18 @@
   }
   // Red is allowed at home. On a job color still belongs to the animals, so red cloth goes white there
   const RED = '#c8102d'
-  const cloth = () => (g.fillStyle = mode === 'home' || mode === 'drive' ? RED : '#fff')
+  // Where red may show: at home, on the drive, and, by the owner's word, on what Joey wears in a
+  // chase. In a level and on tonight's job red cloth still goes white. plain: the saddle keeps to white
+  let plain = 0
+  const redOk = () => !plain && (mode === 'home' || mode === 'drive' || LV === RD)
+  const cloth = () => (g.fillStyle = redOk() ? RED : '#fff')
   // behind his body
   // The owner's drawn clothes. On a job the red in a picture is turned white, once, and kept
   function wimg(name) {
     const k = 'wear-' + name,
       i = IMG[k] || (IMG[k] = Object.assign(new Image(), { src: IMGDIR + k + '.png' }))
     if (!i.complete || !i.naturalWidth) return null
-    if (mode === 'home' || mode === 'drive') return i
+    if (redOk()) return i
     if (!i.pale) {
       const c = document.createElement('canvas'),
         x = c.getContext('2d')
@@ -5641,7 +5645,9 @@
     g.save()
     g.translate(x, y)
     g.scale(dir, 1)
+    plain = 1
     wput('saddle-' + kind, -q[0] - q[2] / 2, -q[1], q[2])
+    plain = 0
     g.restore()
   }
   // behind him: the body of the cape, pinned at the neck. It hangs when he stands and flies when he runs

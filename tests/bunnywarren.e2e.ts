@@ -47,6 +47,9 @@ test('a game half played is kept, and leaving it for a new one is a loss', async
   await page.click('#draw')
   // whatever the first card asked, the game has moved on from its first line
   await expect(page.locator('#say')).not.toHaveText('Your turn. Draw a card.')
+  // the computer answers a moment after the player's card. Read the count once it is the
+  // player's turn again, or the count read here can be one card ahead of the game that is kept
+  await expect.poll(async () => (await kept(page, 'bw-game')).s.turn).toBe(0)
   const left = await page.locator('#left').textContent()
   await open(page)
   await expect(page.locator('#go-resume')).toBeVisible()

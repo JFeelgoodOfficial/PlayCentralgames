@@ -2447,3 +2447,51 @@ test('the riding pictures are the size the game cuts them to', async ({ page }) 
   })
   expect(errors).toEqual([])
 })
+
+test('in a chase Joey wears his red, and nothing else there is red', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.goto('/warbunny#test')
+  await page.waitForFunction(() => (window as any).__wb)
+  const r = await page.evaluate(async () => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const c = document.getElementById('c') as HTMLCanvasElement
+    // the wardrobe's red, and not the pink or purple of an animal or its paint
+    const red = () => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let n = 0
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 70 && d[i + 2] < 90) n++
+      return n
+    }
+    const chase = async (on: object) => {
+      w.home.wear = { own: ['scarf', 'bow', 'cape', 'crown'], on }
+      w.go((window as any).FLOW.findIndex((f: any) => f.kind === 'ride'))
+      w.unveil()
+      for (let i = 0; i < 40; i++) w.step(1 / 60)
+      // the first draw asks for the pictures, a later one has them
+      for (let k = 0; k < 6; k++) {
+        w.draw()
+        await new Promise(done => setTimeout(done, 300))
+      }
+      w.draw()
+      return red()
+    }
+    const bare = await chase({})
+    const dressed = await chase({ neck: 'scarf' })
+    // in a level the same scarf is white
+    w.go(1)
+    w.unveil()
+    w.endTalk && w.s.mode === 'talk' && w.endTalk()
+    for (let k = 0; k < 4; k++) {
+      w.draw()
+      await new Promise(done => setTimeout(done, 300))
+    }
+    return { bare, dressed, level: red(), mode: w.s.mode }
+  })
+  // a stray pixel or two where colours meet at an edge is not cloth
+  expect(r.bare).toBeLessThan(12)
+  expect(r.dressed).toBeGreaterThan(r.bare + 30)
+  expect(r.level).toBeLessThan(12)
+  expect(errors).toEqual([])
+})
