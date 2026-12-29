@@ -215,7 +215,7 @@ The outline's "hide while walking slowly" became the soft-step mask, because the
 
 ## The house (built)
 
-Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge. Building one costs 40, 90, 150, 220, 300, then 400 coins. Each room has its own furniture in the shop, 9 pieces in all, every one the owner's picture, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
+Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge. Building one costs 45 coins, whichever room it is (the owner's price; they used to cost 40, 90, 150, 220, 300, then 400). Each room has its own furniture in the shop, 9 pieces in all, every one the owner's picture, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
 
 ## Known weak spots
 

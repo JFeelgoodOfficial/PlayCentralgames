@@ -97,6 +97,10 @@
     rerun = false // replaying a finished chapter: progress is not moved back
   function load(l) {
     LV = l
+    // lamps put out and guests who have told: empty until the level is reset, but the level is
+    // already drawn behind the card that asks who goes
+    l.out = l.out || []
+    l.told = l.told || []
     END = l.end
     ZONES = l.zones
     TIPS = l.tips
@@ -4280,7 +4284,8 @@
     S0 = 230,
     S1 = 392 // room width, floor height, stairs run from S0 up to S1
   // what each floor costs, and the room it holds. New rooms stack on top
-  const FLOOR = [0, 40, 90, 150, 220, 300, 400]
+  // what each room costs to build. The owner set every new room at 45
+  const FLOOR = [0, 45, 45, 45, 45, 45, 45]
   const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Lounge']
   // decor covers every room: id, name, note, price
   const DECOR = [
@@ -5638,19 +5643,23 @@
       const loop = n => {
         acc += Math.min(0.1, (n - last) / 1000)
         last = n
-        if (!window.__stop) {
-          // the rules always advance in the same 1/60 s steps, whatever the screen's refresh rate
-          for (let i = 0; acc >= TICK && i < 5; i++) {
-            acc -= TICK
-            iris = Math.max(0, iris - TICK * 1.9)
-            if (freeze > 0) freeze -= TICK
-            else step(TICK)
-          }
-          tune()
-          draw()
-          mirrorDraw()
-        } else acc = 0
-        requestAnimationFrame(loop)
+        // whatever goes wrong in one frame, the next one is still asked for, so the game cannot freeze
+        try {
+          if (!window.__stop) {
+            // the rules always advance in the same 1/60 s steps, whatever the screen's refresh rate
+            for (let i = 0; acc >= TICK && i < 5; i++) {
+              acc -= TICK
+              iris = Math.max(0, iris - TICK * 1.9)
+              if (freeze > 0) freeze -= TICK
+              else step(TICK)
+            }
+            tune()
+            draw()
+            mirrorDraw()
+          } else acc = 0
+        } finally {
+          requestAnimationFrame(loop)
+        }
       }
       requestAnimationFrame(loop)
       if (location.hash === '#test' || window.WB_HEADLESS)
