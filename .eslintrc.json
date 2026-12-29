@@ -45,7 +45,7 @@
       }
     },
     {
-      "files": ["warbunny-game/**/*.js"],
+      "files": ["warbunny-game/**/*.js", "bunnywarren-game/**/*.js"],
       "parserOptions": {
         "sourceType": "script"
       }

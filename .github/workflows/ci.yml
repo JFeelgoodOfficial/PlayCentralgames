@@ -72,6 +72,10 @@ jobs:
       - name: Server replay tests
         run: node --test tests/server/replay.test.js
 
+      # Bunny Warren's rules, played by the rules file itself with no browser.
+      - name: Bunny Warren rules tests
+        run: node --test tests/server/bunnywarren.test.js
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
 
