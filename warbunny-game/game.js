@@ -2436,10 +2436,9 @@
       dep = q => (Math.cos(q[0]) + Math.cos(q[1])) * L,
       air = Math.min(1, ((o.h || 0) - Math.max(0, o.on || 0)) / 45)
     if (o.sit) {
-      A[0] = 1.25
-      A[1] = -0.35
-      C[0] = 0.95
-      C[1] = -0.5
+      // astride: the near leg hangs down the saddle to its stirrup
+      A[0] = 0.62
+      A[1] = -0.2
     } else if (air) {
       for (const [q, u, w] of [
         [A, 0.95, -0.75],
@@ -2451,6 +2450,8 @@
     }
     const dy = o.sit ? 0 : gy - 28 - hy - (Math.max(dep(A), dep(C)) * (1 - air) + 2 * L * air)
     g.translate(0, dy)
+    // the far leg of a rider is on the other side of the animal
+    if (o.sit) return limb(hx, hy, A[0], A[1], L, L, w, w * 0.84, 'shoe')
     limb(
       hx + gap * (1 - go * 0.6),
       hy,
@@ -2579,7 +2580,8 @@
       ox: 440,
       oy: 760,
       k: 1,
-      seat: 52,
+      seat: 64,
+      girth: 46,
       legs: [
         ['bl1', 518, 620, 0],
         ['bl3', 300, 640, 2.6],
@@ -2591,7 +2593,10 @@
       ox: 700,
       oy: 1240,
       k: 0.62,
-      seat: 56,
+      // the blanket's top edge lies along the top line of his back, just behind the mane
+      seat: 108,
+      fwd: 14,
+      girth: 46,
       legs: [
         ['wl2', 835, 750, 0],
         ['wl4', 320, 940, 2.6],
@@ -2605,6 +2610,8 @@
       oy: 1566,
       k: 0.6,
       seat: 78,
+      big: 1,
+      girth: 34,
       legs: [
         ['dl2', 508, 1150, 0],
         ['dl4', 178, 1100, 2.6],
@@ -2678,72 +2685,139 @@
     if (!lie) b.legs.filter(l => l[4]).forEach(leg)
     g.restore()
   }
-  // Anyone who rides sits on a saddle: a white blanket, a black seat, a girth under the belly
-  // and a stirrup. It is black and white, so on a job the colour stays the animal's.
-  // Drawn in the animal's own space, under the rider's hips, and the same size on every animal.
-  const SEAT = 6 // how far the saddle lifts its rider
+  // Anyone who rides sits in a saddle, drawn after the owner's two pictures of one: a blanket
+  // with a scalloped edge, a skirt, a deep seat between a horn in front and a cantle behind, a
+  // cinch under the belly and a stirrup on its fender. It takes the animals' own four colours,
+  // so on a job the colour is still all on the animal.
+  // It is drawn in the animal's space but in the game's units: 0,0 is the seat, under the
+  // rider's hip, x runs towards the animal's head. The rider's foot comes down at STIRRUP.
+  const SEAT = -2 // he sits down into the seat, between the horn and the cantle
+  const HIP = 58 // from the rider's feet up to the seat he sits on
+  const STIRRUP = [11, 43]
+  const INK = '#3b2a80'
   function saddle(b, s, dx) {
+    // `big` in the BEAST table is the saddle's size on that animal. The seat and the stirrup
+    // stay where the rider needs them whatever it is
+    const k = 1 / (s * b.k),
+      BIG = b.big || 1.25,
+      [plum, pink, blue, gold] = COL
     g.save()
-    g.translate(b.ox + (dx + 14) / (s * b.k), b.oy - (b.seat + 62) / (s * b.k))
-    g.scale(0.25 / (s * b.k), 0.25 / (s * b.k))
+    g.translate(b.ox + (dx + 1.4 + (b.fwd || 0)) * k, b.oy - (b.seat + SEAT + HIP) * k)
+    g.scale(k * BIG, k * BIG)
     g.lineJoin = g.lineCap = 'round'
-    // the girth, down the flank and out of sight under the belly
-    const belly = (b.girth || 60) / 0.25
-    g.strokeStyle = '#fff'
-    g.lineWidth = 34
+    const shape = (fill, w, f) => {
+      g.beginPath()
+      f()
+      g.fillStyle = fill
+      g.fill()
+      if (w) {
+        g.lineWidth = w
+        g.strokeStyle = INK
+        g.stroke()
+      }
+    }
+    // the cinch, down the flank and out of sight under the belly
+    const belly = (b.girth || 54) / BIG
+    g.strokeStyle = INK
+    g.lineWidth = 6.5
     g.beginPath()
-    g.moveTo(-6, 40)
+    g.moveTo(-13, 15)
     g.lineTo(-14, belly)
     g.stroke()
-    g.strokeStyle = '#000'
-    g.lineWidth = 22
+    g.strokeStyle = plum
+    g.lineWidth = 4
     g.stroke()
-    // the blanket
-    g.fillStyle = '#fff'
-    g.strokeStyle = '#000'
-    g.lineWidth = 9
+    shape(gold, 1, () => g.rect(-17, 23, 6, 5))
+    // the blanket: white scallops along its lower edge, then the blue cloth
+    shape('#fff', 1.2, () => {
+      g.moveTo(-31, 1)
+      g.lineTo(-30, 27)
+      for (let x = -30; x < 26; x += 7) g.arc(x + 3.5, 27, 3.5, Math.PI, 0, true)
+      g.lineTo(27, 0)
+      g.quadraticCurveTo(-2, -5, -31, 1)
+      g.closePath()
+    })
+    shape(blue, 0, () => {
+      g.moveTo(-30, 1.5)
+      g.lineTo(-29, 25)
+      g.lineTo(25, 25)
+      g.lineTo(26, 0.5)
+      g.quadraticCurveTo(-2, -4.5, -30, 1.5)
+      g.closePath()
+    })
+    g.strokeStyle = pink
+    g.lineWidth = 1.2
     g.beginPath()
-    g.moveTo(-118, -6)
-    g.quadraticCurveTo(0, -30, 112, -8)
-    g.lineTo(104, 92)
-    g.quadraticCurveTo(0, 112, -110, 92)
-    g.closePath()
-    g.fill()
+    for (let x = -27; x < 23; x += 8) {
+      g.moveTo(x, 21.5)
+      g.lineTo(x + 4, 18.5)
+      g.lineTo(x + 8, 21.5)
+    }
     g.stroke()
+    // the skirt
+    shape(plum, 1.5, () => {
+      g.moveTo(-25, -2)
+      g.quadraticCurveTo(-27, 14, -19, 17)
+      g.lineTo(14, 17)
+      g.quadraticCurveTo(23, 14, 21, -3)
+      g.closePath()
+    })
+    shape(gold, 0.8, () => g.arc(-19, 10, 2, 0, 7))
+    // the fender and its stirrup
+    const fx = STIRRUP[0] / BIG,
+      fy = STIRRUP[1] / BIG
+    shape(plum, 1.5, () => {
+      g.moveTo(-5, 3)
+      g.quadraticCurveTo(-7, 22, fx - 8, fy - 12)
+      g.lineTo(fx + 6, fy - 12)
+      g.quadraticCurveTo(12, 20, 8, 3)
+      g.closePath()
+    })
+    g.strokeStyle = pink
+    g.lineWidth = 1.2
+    g.beginPath()
+    g.moveTo(1, 8)
+    g.quadraticCurveTo(0, 20, fx - 2, fy - 16)
+    g.stroke()
+    shape(blue, 1.2, () => g.rect(fx - 4.5, fy - 12, 7, 5))
+    g.strokeStyle = INK
     g.lineWidth = 5
     g.beginPath()
-    g.moveTo(-96, 74)
-    g.quadraticCurveTo(0, 92, 90, 74)
-    g.stroke()
-    // the stirrup, on its leather
-    g.lineWidth = 9
-    g.beginPath()
-    g.moveTo(34, 30)
-    g.lineTo(40, 168)
-    g.stroke()
-    g.fillStyle = '#fff'
-    g.lineWidth = 8
-    g.beginPath()
-    g.moveTo(18, 204)
-    g.quadraticCurveTo(40, 150, 62, 204)
-    g.closePath()
-    g.fill()
-    g.stroke()
-    // the seat: a high cantle behind, a pommel in front
-    g.fillStyle = '#000'
-    g.strokeStyle = '#fff'
-    g.lineWidth = 7
-    g.beginPath()
-    g.moveTo(-104, -62)
-    g.quadraticCurveTo(-74, -4, 0, -4)
-    g.quadraticCurveTo(58, -4, 82, -56)
-    g.quadraticCurveTo(104, -40, 96, 14)
-    g.quadraticCurveTo(60, 50, 0, 50)
-    g.quadraticCurveTo(-76, 50, -110, 14)
-    g.quadraticCurveTo(-124, -24, -104, -62)
+    g.moveTo(fx - 7, fy + 6)
+    g.quadraticCurveTo(fx - 1, fy - 14, fx + 6, fy + 6)
     g.closePath()
     g.stroke()
-    g.fill()
+    g.strokeStyle = gold
+    g.lineWidth = 2.6
+    g.stroke()
+    // the seat: the cantle stands up behind him, the swell and the horn in front
+    shape(plum, 1.5, () => {
+      g.moveTo(-27, -16)
+      g.quadraticCurveTo(-20, -18, -15, -5)
+      g.quadraticCurveTo(-4, 1.5, 7, -2)
+      g.quadraticCurveTo(12, -5, 13, -12)
+      g.lineTo(18, -12)
+      g.quadraticCurveTo(24, -4, 22, 4)
+      g.quadraticCurveTo(0, 9, -24, 5)
+      g.quadraticCurveTo(-31, -4, -27, -16)
+      g.closePath()
+    })
+    shape(blue, 0, () => {
+      g.moveTo(-14, -2)
+      g.quadraticCurveTo(-4, 3.5, 7, 0)
+      g.quadraticCurveTo(-3, 6, -14, -2)
+      g.closePath()
+    })
+    shape(pink, 0, () => g.ellipse(-24.5, -7, 1.6, 6, -0.25, 0, 7))
+    // the horn
+    shape(plum, 1.5, () => {
+      g.moveTo(14, -11)
+      g.lineTo(17, -23)
+      g.lineTo(21.5, -23)
+      g.lineTo(19.5, -11)
+      g.closePath()
+    })
+    shape(pink, 1.3, () => g.ellipse(19.5, -24.5, 5, 2.4, -0.25, 0, 7))
     g.restore()
   }
   // The crow: body, one wing that beats, and a head that nods. tilt leans it forward to fly.
@@ -4264,7 +4338,7 @@
           const o = {
             ...P,
             h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat + SEAT),
-            x: P.x - 8,
+            x: P.x - 8 + (BEAST[RD.beast].fwd || 0),
             v: 0,
           }
           rabbit(o)

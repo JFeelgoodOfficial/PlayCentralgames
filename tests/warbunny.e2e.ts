@@ -1922,37 +1922,47 @@ test('score pops and tips sit on a white plate', async ({ page }) => {
   await expect(tip).toBeHidden()
 })
 
-test('whoever rides sits on a saddle, and it is black and white', async ({ page }) => {
+test("whoever rides sits in a saddle, in the animals' colours", async ({ page }) => {
   await open(page)
   const r = await page.evaluate(() => {
     const w = (window as any).__wb
     ;(window as any).__stop = 1
-    const seen: Record<string, number> = {}
-    const c = document.getElementById('c') as HTMLCanvasElement
-    const g = c.getContext('2d')!
-    const real = g.roundRect
+    const g = (document.getElementById('c') as HTMLCanvasElement).getContext('2d')!
+    const seen: Record<string, { horns: number; fill: string }> = {}
     for (const [i, name] of [
       [4, 'boar'],
       [15, 'wolf'],
     ] as [number, string][]) {
       w.go(i)
-      let n = 0
-      // the saddle is the only thing that strokes a white line 7 wide round a black shape
-      const stroke = g.stroke.bind(g)
-      g.stroke = function (...a: any[]) {
-        if (g.lineWidth === 7 && g.strokeStyle === '#ffffff' && g.fillStyle === '#000000') n++
-        return (stroke as any)(...a)
+      // the horn's cap is the only ellipse of this size in the game
+      let horns = 0,
+        fill = ''
+      const ell = g.ellipse.bind(g),
+        paint = g.fill.bind(g)
+      let cap = false
+      g.ellipse = (x: number, y: number, a: number, b: number, ...rest: any[]) => {
+        if (a === 5 && b === 2.4) {
+          horns++
+          cap = true
+        }
+        return (ell as any)(x, y, a, b, ...rest)
+      }
+      g.fill = (...a: any[]) => {
+        if (cap) fill = String(g.fillStyle)
+        cap = false
+        return (paint as any)(...a)
       }
       w.unveil()
       w.draw()
-      g.stroke = stroke
-      seen[name] = n
+      g.ellipse = ell
+      g.fill = paint
+      seen[name] = { horns, fill }
     }
-    void real
     return seen
   })
-  expect(r.boar).toBe(1)
-  expect(r.wolf).toBe(1)
+  // one saddle each, and its horn is the pink the animals are painted with
+  expect(r.boar).toEqual({ horns: 1, fill: '#f3a6c4' })
+  expect(r.wolf).toEqual({ horns: 1, fill: '#f3a6c4' })
 })
 
 test('Chapter 12: the boat is black and white at the boathouse and the lake turns blue', async ({
