@@ -1585,11 +1585,10 @@ test('the wardrobe sells clothes that change how Joey looks and nothing else', a
   // too dear for now
   await expect(page.locator('[data-wear=cape]')).toBeDisabled()
   await page.evaluate(() => (window as any).__wb.dress('scarf'))
-  await page.waitForTimeout(200)
+  // red is allowed at home: the scarf is red in the mirror, once its picture has come
+  await expect.poll(async () => (await ink()).color, { timeout: 8000 }).toBeGreaterThan(200)
   const dressed = await ink()
   expect(dressed.dark).not.toBe(bare.dark)
-  // red is allowed at home: the scarf is red in the mirror
-  expect(dressed.color).toBeGreaterThan(200)
   // one piece in each place: a second hat replaces the first, and both stay owned
   await page.click('[data-wear=cap]')
   await expect(page.locator('[data-wear=cap]')).toHaveText('Take off')
@@ -1917,10 +1916,16 @@ test('a fence Joey has to jump is drawn where it stops him', async ({ page }) =>
     }
     w.s.P.x = lv.fences[0] - 120
     for (const e of w.s.G) e.x = -9999
-    await new Promise(done => setTimeout(done, 500))
+    // frames drawn here, so the test does not wait on the browser's own timing.
+    // A second and a half of them, for the view to slide over to where he now stands
+    for (let i = 0; i < 90; i++) {
+      w.step(1 / 60)
+      w.draw()
+    }
     CanvasRenderingContext2D.prototype.fillRect = real
+    ;(window as any).__stop = 1
     w.key.right = 1
-    await new Promise(done => setTimeout(done, 1500))
+    for (let i = 0; i < 120; i++) w.step(1 / 60)
     w.key.right = 0
     return { mode: w.s.mode, fence: lv.fences[0], posts: [...new Set(calls)], x: w.s.P.x }
   })
