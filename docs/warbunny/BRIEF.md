@@ -5,7 +5,7 @@ Chapter 1 is finished and playable. This file explains how it works, which rules
 ## Rules of the game that must hold
 
 1. Black hides, white exposes. Joey is hidden only when he stands still against a black shape that has no fresh paint on it.
-2. On a job, the animals are the only color on screen. No red alerts or colored buttons. Paint and the boar button count as the animal's color. The owner allows one more color, red, at home: in the house, the wardrobe, the garage and on the drive. Red never appears in a chapter or on tonight's job, so clothes that are red at home are drawn white there.
+2. On a job, the animals are the only color on screen. No red alerts or colored buttons. Paint and the boar button count as the animal's color. The owner allows one more color, red, at home: in the house, the wardrobe, the garage and on the drive. Red never appears in a chapter or on tonight's job, so clothes that are red at home are drawn white there. The owner also allows blue, for water away from the estate: at the dock, on a sail, and on the lake once the estate is behind him. At the boathouse the water is grey and the boat is black and white.
 3. An animal's power always costs cover: it leaves paint that nobody can hide against until it fades.
 4. A perfect unseen run and a perfect daring run must tie in every level that has a score.
 5. Nothing bought with real money may affect a mission. No energy timers, paid random boxes or player marketplace.
@@ -31,7 +31,7 @@ Inside `game.js`:
 - Progress is in `localStorage` under `warbunny-home`: `wheat`, `floors`, `own`, `ch` (step reached), `done`, `boar` (his name). Keep old saves working when you change this.
 - Opening `warbunny.html#test` exposes `window.__wb` for the automated tests only.
 - The rules advance in fixed 1/60 second steps and use the seeded `rand()`, never `Math.random()`. The same inputs must always give the same run, because the leaderboard will check scores by replaying them. `Math.random()` is allowed only for things that cannot change a result, such as screen shake.
-- Effects that add feel without changing rules: `puff()` dust, `freeze` (a short pause on a big hit), `veil()` (the iris at the start of a scene). All are skipped when the player asks for reduced motion.
+- Effects that add feel without changing rules: `puff()` dust, `freeze` (a short pause on a big hit), `veil()` (the iris at the start of a scene). All are skipped when the player asks for reduced motion. Every jolt goes through `feel(tier)`, from 0 (a shot) to 3 (an explosion), so shake and pause stay in proportion. None of these may call the seeded `rand()`: the server replays a run with reduced motion on, so an effect that used it would give the server a different run from the player's.
 
 ## How conversations are written
 
@@ -217,7 +217,29 @@ The outline's "hide while walking slowly" became the soft-step mask, because the
 
 Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge. Building one costs 40, 90, 150, 220, 300, then 400 coins. Each room has its own furniture in the shop, 9 pieces in all, every one the owner's picture, and a piece stays locked until its room is built. Three decor items (striped wallpaper, checkered floors, curtains) cover every room at once. All of it is black, white and grey, and none of it changes a mission. Saves made with four floors load as they were.
 
+## Polish, saddles and the boat (built)
+
+- **Reading the screen.** Tips and score pops sit on a white plate with a black edge (`plate()`, and `#tip` in the page), so they read over black shapes. Health and score have plates too. Music and sound are round icon buttons; their words are kept for screen readers and the tests.
+- **Guards.** `uniform()` paints a white cross-belt and waist belt on the guard's coat when the pictures load, so a guard and Joey are never the same figure.
+- **Fences.** They were not being drawn: the wardrobe's list was also called `rail` and replaced the fence drawing. The wardrobe's is now `rack`. A test counts the rails.
+- **Paint.** `paint()` draws a ragged blot, thrown spatters on thin necks and three runs that creep down. Its shape comes from `rnd()` of where it landed. `splat()` still makes the same calls to `rand()`, so no run changes.
+- **Sky.** `far()` has a third, farthest line of hills, a ring round the moon and long clouds that drift. Nothing black was added above the ground, because black means cover.
+- **Saddles.** `beast()` takes a last value, `sad`. Given, the animal wears `saddle()`: white blanket, black seat, girth and stirrup, the same size on every animal. Both rides and the deer's leap pass it. Add `girth` to a `BEAST` row if the strap should reach lower.
+- **Phone.** In the house on a narrow screen the buttons sit in one sliding row on the ground under the house, so they no longer cover the top floors. The Done button of the shop and wardrobe no longer shows rows round it.
+- **Chapter 12, The Boathouse.** After the story. Level `boathouse` (goal kind `boat`), then ride `lake`, then the step with `boat: true` sets `home.boat`. A save that had finished the story is offered the chapter.
+- **A ride by water.** A ride with `water: true` has no pursuers and leaves no paint. A `rail` is drawn as a buoy and a guard stands in a punt; the rules for both are the ride's own. `lake()` gives how blue the water is: grey until 1,700 units out, blue by 4,700. The boat fades from a black and white copy to its own red at the same rate.
+- **Water.** `water()` draws four bands of scalloped waves with white crests. Its sixth value is 0 for grey and 1 for blue. It is used for the lake, the boathouse, the dock and the sail.
+- **The boat.** `images/warbunny/boat.png` is the owner's picture, cut from its background and turned nose to the right. `boatArt()` draws it, a pennant drawn in code, and Joey behind the side of the boat.
+- **The dock.** With `home.boat`, a jetty, blue water and the moored boat are drawn at the left of the grounds, past the garden (`dockDraw`). Near the left wall the view runs ahead to bring it in. A "Sail" button opens the drive scene with `DR.sea`: no road, blue waves, the boat and its wake. Nothing is won or lost.
+- **To look at every screen.** `node scripts/warbunny-shots.js` saves two sheets of screenshots, desktop and phone, to `test-results/`. Run `npx serve . -l 3000` first.
+
 ## Known weak spots
+
+- Firefox and Safari were not run on the polish and boat changes, only Chrome at desktop and phone sizes. The black and white copy of the boat is made with `getImageData`; if a browser refuses, the boat is not drawn at the boathouse.
+- The boathouse level uses the walls and guards of earlier levels. It has no puzzle of its own.
+- The boat hops buoys the way the wolf jumps fences. It reads as a game rule more than as a boat.
+- The pennant on the boat is drawn in code. The flag in the owner's picture was too thin to cut out cleanly.
+- On a phone the boat at the dock is seen only when Joey stands at the left wall of the Hall.
 
 - Nobody has tested it on a real phone yet. Check frame rate, button size and sound on an iPhone and an Android phone.
 - An automated player finished both break-in levels in under two minutes each. Guards may need to be harder.
