@@ -4284,7 +4284,8 @@
     S0 = 230,
     S1 = 392 // room width, floor height, stairs run from S0 up to S1
   // what each floor costs, and the room it holds. New rooms stack on top
-  const FLOOR = [0, 40, 90, 150, 220, 300, 400]
+  // what each room costs to build. The owner set every new room at 45
+  const FLOOR = [0, 45, 45, 45, 45, 45, 45]
   const ROOMS = ['Hall', 'Washroom', 'Bedroom', 'Attic', 'Kitchen', 'Workshop', 'Lounge']
   // decor covers every room: id, name, note, price
   const DECOR = [

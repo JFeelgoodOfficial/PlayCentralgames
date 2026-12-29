@@ -1003,7 +1003,7 @@ test('the house grows to seven rooms, and furniture waits for its room', async (
   expect(r.own).toEqual(expect.arrayContaining(['gatling', 'sofa', 'stripe', 'check', 'drape']))
   expect(r.own.filter((k: string) => k === 'drape')).toHaveLength(1)
   // the rug and the bathtub were drawn in code: their 19 coins come back
-  expect(r.wheat).toBe(2000 + 19 - 220 - 300 - 400 - 305 - 60)
+  expect(r.wheat).toBe(2000 + 19 - 45 * 3 - 305 - 60)
   for (const k of [
     'Hall',
     'Washroom',
