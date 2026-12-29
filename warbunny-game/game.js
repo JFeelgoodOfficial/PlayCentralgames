@@ -2547,6 +2547,7 @@
     })
   }
   // An animal cut into a body and four legs. ox, oy: the point between its feet. k: its size next to the boar.
+  // seat: how high its rider sits. back: how far behind its middle
   const BEAST = {
     boar: {
       ox: 440,
@@ -2564,7 +2565,8 @@
       ox: 700,
       oy: 1240,
       k: 0.62,
-      seat: 56,
+      seat: 102,
+      back: 30,
       legs: [
         ['wl2', 835, 750, 0],
         ['wl4', 320, 940, 2.6],
@@ -4042,7 +4044,12 @@
         still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
       )
       if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
-        const o = { ...P, h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat), x: P.x - 8, v: 0 }
+        const o = {
+          ...P,
+          h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat),
+          x: P.x - 8 - (BEAST[RD.beast].back || 0),
+          v: 0,
+        }
         rabbit(o)
       }
     } else if (D) {
@@ -5061,9 +5068,9 @@
     } else w.on[it[4]] = w.on[it[4]] === id ? '' : id
     save()
     purse()
-    rail()
+    hangers()
   }
-  function rail() {
+  function hangers() {
     const w = closet()
     $('wpurse').textContent =
       `You have ${coins(home.wheat)}. Clothes change how Joey looks, nothing else.`
@@ -5479,7 +5486,7 @@
   }
   $('wear').onclick = () => {
     key.left = key.right = 0
-    rail()
+    hangers()
     $('closet').hidden = false
     $('wshut').focus()
   }
