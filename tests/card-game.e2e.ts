@@ -11,9 +11,7 @@ test.describe('Bunny Warren — Online Card Game', () => {
 
   test('online game UI renders on desktop', async ({ page }) => {
     await page.locator('#play').scrollIntoViewIfNeeded()
-    await expect(
-      page.getByRole('heading', { name: /Bunny Warren.*Online/i })
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Bunny Warren.*Online/i })).toBeVisible()
   })
 
   test('online game UI renders on mobile touch viewport', async ({ page, isMobile }) => {
@@ -29,5 +27,14 @@ test.describe('Bunny Warren — Online Card Game', () => {
       const href = await anchors.nth(i).getAttribute('href')
       expect(href).not.toBe('#')
     }
+  })
+
+  test('the homepage sends players to /game and runs no game itself', async ({ page }) => {
+    const play = page.locator('#play a.play-btn')
+    await expect(play).toHaveAttribute('href', '/game')
+    await expect(page.locator('#game-root')).toHaveCount(0)
+    expect(await page.evaluate(() => typeof (window as any).startGame)).toBe('undefined')
+    await play.click()
+    await expect(page).toHaveURL(/\/game/)
   })
 })
