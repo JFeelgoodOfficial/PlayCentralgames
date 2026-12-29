@@ -5,7 +5,7 @@ Chapter 1 is finished and playable. This file explains how it works, which rules
 ## Rules of the game that must hold
 
 1. Black hides, white exposes. Joey is hidden only when he stands still against a black shape that has no fresh paint on it.
-2. On a job, the animals are the only color on screen. No red alerts or colored buttons. Paint and the boar button count as the animal's color. The owner allows one more color, red, at home: in the house, the wardrobe, the garage and on the drive. Red never appears in a chapter or on tonight's job, so clothes that are red at home are drawn white there. The owner also allows blue, for water away from the estate: at the dock, on a sail, and on the lake once the estate is behind him. At the boathouse the water is grey and the boat is black and white.
+2. On a job, the animals are the only color on screen. No red alerts or colored buttons. Paint and the boar button count as the animal's color. The owner allows one more color, red, at home: in the house, the wardrobe, the garage and on the drive. Red never appears in a chapter or on tonight's job, so clothes that are red at home are drawn white there. The owner also allows blue, for water away from the estate: at the dock, on a sail, and on the lake once the estate is behind him. At the boathouse the water is grey and the boat is black and white. In a chase, what Joey wears may also show its red (the owner's later word); the saddle may not.
 3. An animal's power always costs cover: it leaves paint that nobody can hide against until it fades.
 4. A perfect unseen run and a perfect daring run must tie in every level that has a score.
 5. Nothing bought with real money may affect a mission. No energy timers, paid random boxes or player marketplace.
@@ -297,7 +297,9 @@ Both were asked for by the owner. Both keep rule 4: neither adds or removes poin
   frames in `images/warbunny/run-wolf.png` and `run-boar.png`. The deer's leap uses `run-deer.png`.
   The table `RUN` in `game.js` holds each strip's frame count and size; a test checks it against
   the files.
-- The red blanket is white in these files, because they are only drawn on a job.
+- By the owner's word, what Joey wears keeps its red in a chase (`redOk()` in `game.js`). In a level
+  and on tonight's job it is still white. A test checks all three.
+- The red blanket is white in these files. The owner's word covered the clothes, not the saddle.
 - Until a strip has loaded, the jointed animal, the saddle picture and the puppet are drawn as before.
 - Clothes from the wardrobe are drawn over the picture. `RUN` holds where Joey's eye is in every
   frame, and the hat, face and neck pieces hang from it. The cape lies over his back, not behind it.
