@@ -290,3 +290,15 @@ Both were asked for by the owner. Both keep rule 4: neither adds or removes poin
 **The countess.** Where a level has `lady`, Wrena stands in her lamplight and looks down the road for 2.2 seconds, then turns to her shadow for 3. Her light runs from 130 before her wall's mark to 140 past it. Joey inside it for a quarter of a second while she watches is seen: the unseen bonus is lost and guards within 900 come looking. She never shoots and cannot be shot. Hiding does not help in her light. The eye above her fills during the last 0.9 seconds before she turns back. Her timing comes from the level clock, so it is the same in the browser and in the server's replay of tonight's job. Her light must stop short of any wall Joey has to wait at; in tonight's job it ends 90 before the wall.
 
 **Rooms.** A level's `rooms` says which unlit doorways (`arch` zones) can be entered and what is inside: `none`, `guest`, `purse` or `guard`. Standing still in one and pressing up goes in; walking out the left side leaves. Nothing outside moves meanwhile, so a room cannot be entered while a guard is alert. A purse pays coins at the end of the level and no points. A sleeping guard opens his eye for 1.2 seconds in every 3.4; walking then wakes him, which counts as being seen and locks the room. A door that has been robbed or woken is shut for the rest of the level. Rooms are in nine chapters and in tonight's job. In the job, every doorway has a room and what is inside comes from the date, drawn after the road is laid out so the road itself did not change. Steps inside a room are recorded with the rest of the run, and the server walks the room again when it checks a score.
+
+## Joey riding, from the owner's pictures (built)
+
+- In a chase the wolf or boar, its saddle and Joey are one picture from the owner, a strip of
+  frames in `images/warbunny/run-wolf.png` and `run-boar.png`. The deer's leap uses `run-deer.png`.
+  The table `RUN` in `game.js` holds each strip's frame count and size; a test checks it against
+  the files.
+- The red blanket is white in these files, because they are only drawn on a job.
+- Until a strip has loaded, the jointed animal, the saddle picture and the puppet are drawn as before.
+- Clothes from the wardrobe do not show while he rides: Joey is part of the picture.
+- Before and after a chase the wolf stands, from `ride-wolf.png`. The boar holds its first frame,
+  because the owner's standing boar is a different drawing from the running one.

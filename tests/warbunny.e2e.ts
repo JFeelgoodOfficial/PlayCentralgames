@@ -1515,7 +1515,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v8')
+          const c = await caches.open('warbunny-v9')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -2399,4 +2399,49 @@ test("a room visited on tonight's job plays back the same way", async ({ page })
   expect(r.inside).toBe('room')
   expect(r.was.loot).toBe(6)
   expect(r.now).toEqual(r.was)
+})
+
+test('the riding pictures are the size the game cuts them to', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/warbunny#test')
+  await page.waitForFunction(() => (window as any).__wb)
+  // frames, frame width and frame height, as in the RUN table in game.js
+  const want: Record<string, number[]> = {
+    wolf: [9, 441, 306],
+    boar: [9, 403, 305],
+    deer: [14, 350, 341],
+  }
+  const got = await page.evaluate(
+    names =>
+      Promise.all(
+        names.map(
+          n =>
+            new Promise<number[]>(res => {
+              const i = new Image()
+              i.onload = () => res([i.naturalWidth, i.naturalHeight])
+              i.onerror = () => res([0, 0])
+              i.src = `images/warbunny/run-${n}.png`
+            })
+        )
+      ),
+    Object.keys(want)
+  )
+  Object.values(want).forEach((q, k) => expect(got[k]).toEqual([q[0] * q[1], q[2]]))
+  // a chase and a leap both draw with them and throw nothing
+  await page.evaluate(async () => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    w.go((window as any).FLOW.findIndex((f: any) => f.kind === 'ride'))
+    w.unveil()
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < 20; i++) w.step(1 / 60)
+      w.draw()
+      await new Promise(r => setTimeout(r, 150))
+    }
+    w.jump()
+    for (let i = 0; i < 10; i++) w.step(1 / 60)
+    w.draw()
+  })
+  expect(errors).toEqual([])
 })

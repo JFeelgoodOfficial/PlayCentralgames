@@ -4560,18 +4560,23 @@
           1.2
         )
       } else {
-        beast(
-          RD.beast,
-          P.x,
-          -P.h + b,
-          1,
-          0.33,
-          q,
-          still ? 0 : 0.62,
-          still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
-        )
-        saddle(RD.beast, P.x, -P.h + b)
-        if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
+        const lean = still || P.dead ? 0 : P.h > 0 ? -0.1 : R.charge > 0 ? 0.06 : 0
+        if (riderArt(RD.beast, P.x, -P.h, 1, still ? -1 : P.dead ? 0 : q / 6.283, lean)) {
+          // the owner's picture is the animal, the saddle and Joey in one
+        } else {
+          beast(
+            RD.beast,
+            P.x,
+            -P.h + b,
+            1,
+            0.33,
+            q,
+            still ? 0 : 0.62,
+            still ? 0 : P.h > 0 ? -0.1 : Math.sin(q * 0.5) * 0.05 + (R.charge > 0 ? 0.1 : 0)
+          )
+          saddle(RD.beast, P.x, -P.h + b)
+        }
+        if (!(RUN[RD.beast] || {}).on && !(P.hurt > 0 && Math.sin(t * 50) > 0.4)) {
           const o = {
             ...P,
             h: P.h - b + (P.dead ? 0 : BEAST[RD.beast].seat),
@@ -4583,9 +4588,11 @@
       }
     } else if (D) {
       // on the deer's back, in the air
-      beast('deer', P.x, -P.h, P.dir, 0.33, D.t * 16, 0.5, -0.2 + D.t * 0.45)
-      saddle('deer', P.x, -P.h, P.dir)
-      rabbit({ ...P, sit: 1, v: 0, h: P.h + BEAST.deer.seat, x: P.x - P.dir * 10 })
+      if (!riderArt('deer', P.x, -P.h, P.dir, D.t * 1.6, -0.16 + D.t * 0.34)) {
+        beast('deer', P.x, -P.h, P.dir, 0.33, D.t * 16, 0.5, -0.2 + D.t * 0.45)
+        saddle('deer', P.x, -P.h, P.dir)
+        rabbit({ ...P, sit: 1, v: 0, h: P.h + BEAST.deer.seat, x: P.x - P.dir * 10 })
+      }
     } else if (!(P.hurt > 0 && Math.sin(t * 50) > 0.4)) hero(P)
     if (TK && TK.id === 'hired') {
       g.save()
@@ -5540,6 +5547,39 @@
     g.rotate(turn)
     g.drawImage(i, -w * px, -h * py, w, h)
     g.restore()
+  }
+  // The owner's pictures of Joey riding. Each is the animal, its saddle and Joey in one, so the
+  // jointed animal, the saddle picture and the puppet are not drawn with it. The red blanket is
+  // already white in these files: they are only used on a job, where red is not allowed.
+  // run-<animal>.png is a strip of frames at the run:
+  //   [frames, frame width, frame height, the ground line, Joey's middle, how big to draw it]
+  // STAND is one picture of the animal standing: [the ground line, Joey's middle]
+  const RUN = {
+    wolf: [9, 441, 306, 303, 241, 0.9],
+    boar: [9, 403, 305, 302, 194, 0.9],
+    deer: [14, 350, 341, 337, 160, 0.9],
+  }
+  const STAND = { wolf: [282, 130] }
+  // turns: how far through the run he is, in whole strides. Below 0 he stands.
+  // Answers false until the picture has loaded, and the old drawing is used for that moment.
+  function riderArt(kind, x, y, dir, turns, tilt) {
+    const q = RUN[kind]
+    if (!q) return false
+    const st = turns < 0 && STAND[kind],
+      name = st ? 'ride-' + kind : 'run-' + kind,
+      i = IMG[name] || (IMG[name] = Object.assign(new Image(), { src: IMGDIR + name + '.png' }))
+    q.on = !!(i.complete && i.naturalWidth)
+    if (!q.on) return false
+    const n = Math.floor((Math.max(0, turns) % 1) * q[0])
+    g.save()
+    g.translate(x, y)
+    g.scale(dir * q[5], q[5])
+    g.rotate(tilt)
+    if (P.hurt > 0 && Math.sin(t * 50) > 0.4) g.globalAlpha = 0.35
+    if (st) g.drawImage(i, -st[1], -st[0])
+    else g.drawImage(i, n * q[1], 0, q[1], q[2], -q[4], -q[3], q[1], q[2])
+    g.restore()
+    return true
   }
   // The saddle on the animal he rides: [how far behind its middle, how high, how wide]
   const SADDLE = { boar: [0, 128, 78], wolf: [40, 172, 84], deer: [12, 178, 70] }
