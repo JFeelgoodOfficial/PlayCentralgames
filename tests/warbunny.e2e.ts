@@ -145,17 +145,17 @@ test('conversations show one line at a time, with a speaker, Back and a goal', a
   await open(page)
   await page.click('#go')
   await page.click('#skip')
-  await expect(page.locator('#count')).toHaveText('1 of 14')
+  await expect(page.locator('#count')).toHaveText('1 of 15')
   await expect(page.locator('#back')).toBeDisabled()
   await page.click('#next')
   await expect(page.locator('#who')).toHaveText('Florian')
   await expect(page.locator('#face')).toBeVisible()
   await page.click('#back')
-  await expect(page.locator('#count')).toHaveText('1 of 14')
+  await expect(page.locator('#count')).toHaveText('1 of 15')
   // one of the lines says what Joey is paid in
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 13; i++) {
     await page.click('#next')
-    if (i === 9)
+    if (i === 10)
       await expect(page.locator('#say')).toHaveText('We pay in coin. A cleaner job pays more.')
   }
   await page.click('#next')
@@ -1035,7 +1035,7 @@ test('a film plays before Chapter 1, one picture to a line, and leads into the f
   await page.click('#go')
   await expect(page.locator('#talk')).toBeVisible()
   const lines = await page.evaluate(() => (window as any).TALKS.before)
-  expect(lines).toHaveLength(8)
+  expect(lines).toHaveLength(5)
   for (const [who, text] of lines) {
     expect(who).toBe('')
     expect(text.length).toBeLessThan(80)
@@ -1045,9 +1045,9 @@ test('a film plays before Chapter 1, one picture to a line, and leads into the f
   expect(lines[0][1]).toContain('Parlaupar')
   expect(lines[0][1]).toContain('Venholm')
   const inked: number[] = []
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     await expect(page.locator('#say')).toHaveText(lines[i][1])
-    await expect(page.locator('#count')).toHaveText(`${i + 1} of 8`)
+    await expect(page.locator('#count')).toHaveText(`${i + 1} of 5`)
     // each picture draws at its start, its middle and its end. Count the ink above the text box
     inked.push(
       await page.evaluate(() => {
@@ -1070,7 +1070,10 @@ test('a film plays before Chapter 1, one picture to a line, and leads into the f
   }
   for (const n of inked) expect(n).toBeGreaterThan(50)
   // every picture is different from the one before it
-  expect(new Set(inked).size).toBeGreaterThan(5)
+  expect(new Set(inked).size).toBe(5)
+  // the film does not say who took the grain. The player learns that with Joey
+  const told = lines.map((l: string[]) => l[1]).join(' ')
+  for (const word of ['Wrena', 'Joey', 'grain', 'blame']) expect(told).not.toContain(word)
   // then the hill, and the first conversation
   await expect(page.locator('#say')).toHaveText(/A hill above the estate/)
   expect(errors).toEqual([])
@@ -1409,7 +1412,15 @@ test('13 and up can make an account, gets a made-up name, and a finished job is 
   expect(sent.length).toBe(1)
   expect(sent[0].auth).toBe('Bearer token-u1')
   expect(Object.keys(sent[0].body)).toEqual(['run'])
-  expect(Object.keys(sent[0].body.run).sort()).toEqual(['date', 'ev', 'n', 'pal', 'v', 'who'])
+  expect(Object.keys(sent[0].body.run).sort()).toEqual([
+    'date',
+    'ev',
+    'feat',
+    'n',
+    'pal',
+    'v',
+    'who',
+  ])
   // a chapter of the story is never sent
   await page.evaluate(() => {
     const w = (window as any).__wb
@@ -1515,7 +1526,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v9')
+          const c = await caches.open('warbunny-v10')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -2493,5 +2504,437 @@ test('in a chase Joey wears his red, and nothing else there is red', async ({ pa
   expect(r.bare).toBeLessThan(12)
   expect(r.dressed).toBeGreaterThan(r.bare + 30)
   expect(r.level).toBeLessThan(12)
+  expect(errors).toEqual([])
+})
+
+test('every animal in the house can be petted, and each one visits every floor', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  const all = [
+    'crow',
+    'wolf',
+    'deer',
+    'octopus',
+    'bear',
+    'ram',
+    'beetle',
+    'falcon',
+    'pangolin',
+    'owl',
+    'lynx',
+  ]
+  const r = await page.evaluate(pals => {
+    const w = (window as any).__wb
+    Object.assign(w.home, { floors: 4, done: 1, chap: 11, fox: 'home', pals, own: ['petbed'] })
+    w.goHome()
+    ;(window as any).__stop = 1
+    const tip = document.getElementById('tip')!.textContent
+    const kinds = w.mates.map((o: any) => o.k || 'crow').sort()
+    // twelve minutes of the house. Note the floor each one is on
+    const seen: Record<string, Set<number>> = {}
+    for (let i = 0; i < 60 * 720; i++) {
+      w.step(1 / 60)
+      for (const o of w.mates) {
+        const f = o.f !== undefined ? o.f : Math.max(0, Math.min(3, Math.floor(-(o.y - 30) / 250)))
+        ;(seen[o.k || 'crow'] = seen[o.k || 'crow'] || new Set()).add(f)
+      }
+    }
+    // pet each of them where it stands
+    const liked: Record<string, number> = {}
+    for (const o of w.mates) {
+      // move the others out of the way, so the tap can only land on this one
+      const rest = w.mates.filter((m: any) => m !== o),
+        xs = rest.map((m: any) => m.x)
+      for (const m of rest) m.x = -5000
+      const [, x, y] = w.reach.find((q: any) => q[0] === o)
+      liked[o.k || 'crow'] = w.petAt(x, y - 20) === o ? o.hop : 0
+      rest.forEach((m: any, i: number) => (m.x = xs[i]))
+    }
+    return {
+      tip,
+      kinds,
+      floors: Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, v.size])),
+      liked,
+      miss: w.petAt(-900, -40),
+    }
+  }, all)
+  expect(r.tip).toBe('Tap any animal to pet it.')
+  expect(r.kinds).toEqual([...all, 'boar', 'foxc'].sort())
+  for (const k of r.kinds) {
+    expect(r.floors[k], k + ' floors').toBe(4)
+    expect(r.liked[k], k + ' petted').toBeCloseTo(0.4, 5)
+  }
+  // a tap where nobody stands pets nobody
+  expect(r.miss).toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('a tap on the screen pets the animal under it and hearts rise', async ({ page }) => {
+  await open(page)
+  const at = await page.evaluate(() => {
+    const w = (window as any).__wb
+    Object.assign(w.home, { floors: 1, done: 1, chap: 3, pals: ['crow', 'wolf'] })
+    w.goHome()
+    for (let i = 0; i < 30; i++) w.step(1 / 60)
+    w.draw()
+    const wolf = w.mates.find((o: any) => o.k === 'wolf')
+    return w.spot(wolf.x, -50)
+  })
+  await page.mouse.click(at[0], at[1])
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const by = (k: string) => w.mates.find((o: any) => o.k === k)
+    return { wolf: by('wolf').hop, boar: by('boar').hop }
+  })
+  expect(r.wolf).toBeGreaterThan(0)
+  expect(r.boar).toBeFalsy()
+})
+
+test("tonight's job can be done with the deer, octopus, bear, ram or beetle", async ({ page }) => {
+  test.setTimeout(120000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const want: Record<string, string> = {
+      octopus: 'vault',
+      bear: 'heavy',
+      ram: 'rock',
+      beetle: 'chain',
+    }
+    const out: any[] = []
+    for (const pal of ['deer', 'octopus', 'bear', 'ram', 'beetle'])
+      for (let i = 0; i < 12; i++) {
+        const date = new Date(Date.UTC(2027, 2, 1) + i * 864e5).toISOString().slice(0, 10)
+        for (const bot of ['wbGhost', 'wbDare']) {
+          w.home.pals = [pal]
+          w.job(pal, date)
+          const L = w.s.LV
+          // the one wall is the kind this animal gets him past, where the brick wall stands
+          const built =
+            pal === 'deer'
+              ? L.roofs.length === 1 && L.roofs[0][0] < L.wall && w.s.walls.length === 0
+              : w.s.walls.length === 1 &&
+                w.s.walls[0].kind === want[pal] &&
+                w.s.walls[0].x === L.wall
+          const b = (window as any)[bot](w)
+          const rec = JSON.parse(JSON.stringify(w.rec))
+          const score = w.total()
+          // each run is played again from its inputs, as the server does
+          const again = w.replay(rec)
+          out.push({
+            id: `${pal} ${date} ${bot}`,
+            ok:
+              built &&
+              b.done &&
+              (bot === 'wbGhost' ? b.stats.seen === 0 : b.stats.hits === 0) &&
+              again.done &&
+              again.score === score,
+          })
+        }
+      }
+    // with the boar again, the wall is brick and no building is left standing
+    w.job('boar', '2027-03-01')
+    const boar = { roofs: w.s.LV.roofs, brick: w.s.walls.length === 1 && w.s.walls[0].brick }
+    // everyone freed: the card offers all eleven
+    w.home.pals = [
+      'crow',
+      'wolf',
+      'deer',
+      'octopus',
+      'bear',
+      'ram',
+      'beetle',
+      'falcon',
+      'pangolin',
+      'owl',
+      'lynx',
+    ]
+    w.job()
+    const card = [...document.querySelectorAll('#pa button')].map(b => (b as HTMLElement).dataset.k)
+    return { bad: out.filter(o => !o.ok).map(o => o.id), n: out.length, boar, card }
+  })
+  expect(r.n).toBe(120)
+  expect(r.bad).toEqual([])
+  expect(r.boar).toEqual({ roofs: null, brick: true })
+  expect(r.card).toEqual([
+    'boar',
+    'crow',
+    'deer',
+    'octopus',
+    'bear',
+    'ram',
+    'beetle',
+    'falcon',
+    'pangolin',
+    'owl',
+    'lynx',
+  ])
+  expect(errors).toEqual([])
+})
+
+test('a night with the newer pieces has lamps, a cart road and spring guns, and one without is as it was', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const night = (window as any).nightly
+    ;(window as any).__stop = 1
+    const FROM = '2027-01-08'
+    const day = (from: string, i: number) =>
+      new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10)
+    // a night built for a copy of the game that names no pieces has none of them
+    const old = night(day(FROM, 3))
+    let lamps = 0,
+      carts = 0
+    const unfair: string[] = []
+    for (let i = 0; i < 200; i++) {
+      const d = day(FROM, i),
+        L = night(d, 'n')
+      lamps += L.lamps.length ? 1 : 0
+      carts += L.carts.length
+      const ends = L.guards.flatMap((g: number[]) =>
+        L.zones.map((z: any[], k: number) => (z[1] > g[0] - 60 && z[0] < g[1] ? k : -1))
+      )
+      const wallAt = L.zones.findIndex((z: any[]) => z[1] === L.wall - 430)
+      // a lamp is in a doorway, away from every guard's road and from the wall
+      if (
+        L.lamps.length > 2 ||
+        L.lamps.some(
+          (k: number) =>
+            L.zones[k][2] !== 'arch' || ends.includes(k) || k === wallAt || k === wallAt + 1
+        )
+      )
+        unfair.push(d + ' lamp')
+      // a cart stands on a long road, has room to roll, and a guard walks that road
+      for (const [x, max] of L.carts) {
+        const k = L.zones.findIndex((z: any[]) => z[1] === x - 110),
+          road = L.zones[k + 1][0] - L.zones[k][1]
+        if (road !== 700 || max - x < 300 || !L.guards.some((g: number[]) => g[0] === x - 80))
+          unfair.push(d + ' cart')
+      }
+    }
+    // both players, every animal, on nights that between them have every new piece
+    const out: any[] = []
+    let withLamp = 0,
+      withCart = 0
+    for (let i = 53; i < 63; i++) {
+      const date = day(FROM, i),
+        L0 = night(date, 'n')
+      withLamp += L0.lamps.length ? 1 : 0
+      withCart += L0.carts.length
+      for (const pal of w.NIGHT)
+        for (const bot of ['wbGhost', 'wbDare']) {
+          w.home.pals = [pal]
+          w.job(pal, date, 'n')
+          const b = (window as any)[bot](w)
+          const rec = JSON.parse(JSON.stringify(w.rec))
+          const score = w.total()
+          const again = w.replay(rec)
+          const ok =
+            b.done &&
+            (bot === 'wbGhost' ? b.stats.seen === 0 : b.stats.hits === 0) &&
+            again.done &&
+            again.score === score
+          if (!ok) out.push(`${pal} ${date} ${bot}`)
+        }
+    }
+    // the pangolin: spring guns at the wall on a newer night, no wall on an older one
+    w.home.pals = ['pangolin']
+    w.job('pangolin', day(FROM, 5), 'n')
+    const guns = w.s.walls.map((q: any) => q.kind)
+    w.job('pangolin', day(FROM, 5), '')
+    const before = w.s.walls.length
+    return {
+      old: { v2: old.v2, lamps: old.lamps, carts: old.carts, tips: old.tips.length },
+      lamps,
+      carts,
+      unfair,
+      out,
+      withLamp,
+      withCart,
+      guns,
+      before,
+      pals: w.NIGHT.length,
+    }
+  })
+  expect(r.old).toEqual({ v2: false, lamps: [], carts: [], tips: 4 })
+  // most nights have a cart road, and a good share have a lamp
+  expect(r.carts).toBeGreaterThan(90)
+  expect(r.lamps).toBeGreaterThan(50)
+  expect(r.unfair).toEqual([])
+  expect(r.pals).toBe(11)
+  expect(r.withLamp).toBeGreaterThan(0)
+  expect(r.withCart).toBeGreaterThan(0)
+  expect(r.out).toEqual([])
+  expect(r.guns).toEqual(['fire'])
+  expect(r.before).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test("the ballroom and a second wall come to tonight's job only once their chapters are finished", async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const night = (window as any).nightly
+    const FLOW = (window as any).FLOW,
+      CH = (window as any).CHAPTERS
+    ;(window as any).__stop = 1
+    const day = (i: number) => new Date(Date.UTC(2027, 4, 1) + i * 864e5).toISOString().slice(0, 10)
+    // the number of the chapter a level is played in
+    const chapter = (id: string) => {
+      const at = FLOW.findIndex((f: any) => f.kind === 'play' && f.id === id)
+      return CH.filter((c: any) => c.at <= at).length
+    }
+    // what the player's own game asks for at each point in the story
+    const asked: Record<string, string> = {}
+    const ask = (name: string, chap: number) => {
+      w.home.chap = chap
+      w.home.pals = ['boar']
+      w.job('boar', day(0))
+      asked[name] = w.rec.feat
+    }
+    ask('new', 1)
+    ask('before tower', chapter('tower') - 1)
+    ask('after tower', chapter('tower'))
+    ask('before ball', chapter('ball') - 1)
+    ask('after ball', chapter('ball'))
+    // the nights themselves
+    let two = 0,
+      halls = 0
+    const unfair: string[] = []
+    for (let i = 0; i < 200; i++) {
+      const d = day(i),
+        base = night(d, 'n'),
+        L = night(d, 'nwb')
+      if (L.walls.length === 2) two++
+      if (L.hall) halls++
+      // as many guards as the same night without them, so no more points to be had
+      if (L.guards.length !== base.guards.length) unfair.push(d + ' guards')
+      // walls well apart, so the animal has rested
+      if (L.walls[1] - L.walls[0] < 1000) unfair.push(d + ' walls')
+      if (L.hall) {
+        const guests = L.zones
+          .map((z: any[], k: number) => [z, k])
+          .filter(([z]: any) => z[2] === 'guest')
+        // seven guests in the room, two of them foxes, and no wall, cart or lamp inside it
+        if (
+          guests.length !== 7 ||
+          L.foxes.length !== 2 ||
+          guests.some(([z]: any) => z[0] < L.hall[0] || z[1] > L.hall[1]) ||
+          L.foxes.some((k: number) => L.zones[k][2] !== 'guest') ||
+          L.walls.some((q: number) => q > L.hall[0] - 60 && q < L.hall[1] + 60) ||
+          L.carts.some((c: number[]) => c[1] + 150 > L.hall[0] && c[0] < L.hall[1]) ||
+          L.lamps.some((k: number) => L.zones[k][2] !== 'arch') ||
+          Object.keys(L.rooms).some(k => L.zones[+k][2] !== 'arch')
+        )
+          unfair.push(d + ' hall')
+        // every cover the road had is still a cover: the foxes are extra guests
+        if (L.zones.length - L.foxes.length < base.zones.length + 1) unfair.push(d + ' cover')
+      }
+    }
+    // both players, every animal, on nights with everything
+    const out: string[] = []
+    let played = 0,
+      sum = 0,
+      plain = 0
+    for (let i = 0; i < 6; i++)
+      for (const pal of w.NIGHT)
+        for (const bot of ['wbGhost', 'wbDare']) {
+          w.home.pals = [pal]
+          w.job(pal, day(i), 'nwb')
+          const doors = w.s.walls.length,
+            roofs = (w.s.LV.roofs || []).length
+          const b = (window as any)[bot](w)
+          const rec = JSON.parse(JSON.stringify(w.rec))
+          const score = w.total()
+          const again = w.replay(rec)
+          // the same inputs on the night without the pieces are a different night
+          const ok =
+            rec.feat === 'nwb' &&
+            (pal === 'deer'
+              ? roofs === 2
+              : ['falcon', 'owl', 'lynx'].includes(pal) || doors === 2) &&
+            b.done &&
+            (bot === 'wbGhost' ? b.stats.seen === 0 : b.stats.hits === 0) &&
+            again.done &&
+            again.score === score
+          if (!ok) out.push(`${pal} ${day(i)} ${bot}`)
+          played++
+          if (pal === 'boar' && bot === 'wbGhost') {
+            sum += score
+            w.job(pal, day(i), 'n')
+            ;(window as any).wbGhost(w)
+            plain += w.total()
+          }
+        }
+    // a fox in the ballroom gives him away, a rabbit does not
+    let d = 0
+    while (!night(day(d), 'nwb').hall) d++
+    const stand = (fox: boolean) => {
+      w.home.pals = ['boar']
+      w.job('boar', day(d), 'nwb')
+      const L = w.s.LV,
+        k = L.zones.findIndex(
+          (z: any[], i: number) => z[2] === 'guest' && L.foxes.includes(i) === fox
+        )
+      w.s.G.forEach((g: any) => (g.dead = 1))
+      w.s.P.x = (L.zones[k][0] + L.zones[k][1]) / 2
+      for (let i = 0; i < 90; i++) w.step(1 / 60)
+      return L.told.length
+    }
+    // a run that names pieces the game does not know is refused
+    w.job('boar', day(0), 'nwb')
+    ;(window as any).wbGhost(w)
+    const rec = JSON.parse(JSON.stringify(w.rec))
+    const odd = w.replay({ ...rec, feat: 'x' }).why
+    return {
+      asked,
+      two,
+      halls,
+      unfair,
+      out,
+      played,
+      sum,
+      plain,
+      fox: stand(true),
+      rabbit: stand(false),
+      odd,
+    }
+  })
+  expect(r.asked).toEqual({
+    new: 'n',
+    'before tower': 'n',
+    'after tower': 'nw',
+    'before ball': 'nw',
+    'after ball': 'nwb',
+  })
+  expect(r.two).toBe(200)
+  expect(r.halls).toBeGreaterThan(90)
+  expect(r.unfair).toEqual([])
+  expect(r.played).toBe(132)
+  expect(r.out).toEqual([])
+  // the unseen player scores the same with the pieces as without, to within a lamp or two
+  expect(Math.abs(r.sum - r.plain)).toBeLessThanOrEqual(600)
+  expect(r.fox).toBe(1)
+  expect(r.rabbit).toBe(0)
+  expect(r.odd).toBe('bad')
   expect(errors).toEqual([])
 })

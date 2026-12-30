@@ -222,9 +222,21 @@
       LV.told = []
       // bringing the crow to a level built for it swaps brick walls for locked gates
       // an animal that opens nothing finds the night's wall already down
+      // On tonight's job the one wall is whatever the animal he brought gets him past: a vault for
+      // the octopus, a gate for the bear, a boulder for the ram, a chained bridge for the beetle,
+      // and a building for the deer to leap. Nothing else about the night changes.
       const alt = pal === 'crow' && LV.crow,
-        none = flow < 0 && AID[pal],
-        brick = alt || none ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
+        // the pangolin used to find no wall. On the newer nights spring guns stand there for it
+        guns = flow < 0 && LV.v2 && pal === 'pangolin',
+        none = flow < 0 && AID[pal] && !guns,
+        night = flow < 0 && LV.wall,
+        // every wall of the night is the kind this animal gets him past
+        all = night ? LV.walls || [LV.wall] : [],
+        swap = night && HELP[pal] && (!AID[pal] || guns) ? HELP[pal].kind : '',
+        leap = night && pal === 'deer',
+        door = (k, list) => (swap === k ? all : list || []),
+        brick = alt || none || swap || leap ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
+      if (flow < 0) LV.roofs = leap ? all.map(q => [q - 80, q + 90, 240]) : null
       walls = [
         ...brick.map((x, i) => ({
           x,
@@ -240,11 +252,11 @@
           bars: true,
           see: true,
         })),
-        ...(LV.vaults || []).map(x => ({ x, w: 70, up: true, kind: 'vault' })),
-        ...(LV.heavy || []).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
-        ...(LV.rocks || []).map(x => ({ x, w: 110, up: true, kind: 'rock' })),
-        ...(LV.chains || []).map(x => ({ x, w: 30, up: true, kind: 'chain' })),
-        ...(LV.guns || []).map(x => ({ x, w: 40, up: true, kind: 'fire', see: true })),
+        ...door('vault', LV.vaults).map(x => ({ x, w: 70, up: true, kind: 'vault' })),
+        ...door('heavy', LV.heavy).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
+        ...door('rock', LV.rocks).map(x => ({ x, w: 110, up: true, kind: 'rock' })),
+        ...door('chain', LV.chains).map(x => ({ x, w: 30, up: true, kind: 'chain' })),
+        ...door('fire', LV.guns).map(x => ({ x, w: 40, up: true, kind: 'fire', see: true })),
       ].sort((a, b) => a.x - b.x)
       carts = (LV.carts || []).map(([x, max]) => ({ x, max, w: 150 }))
       picks = ((alt ? alt.keys : LV.keys) || []).map(([x, y]) => ({ x, y }))
@@ -1475,7 +1487,10 @@
     $('on').hidden = true
     // signed in, the run goes to the server, which plays it again before it believes the score
     if (job && rec && !replaying && window.WBOnline)
-      window.WBOnline.finished({ v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }, pts)
+      window.WBOnline.finished(
+        { v: 1, date: rec.date, feat: rec.feat, who, pal, n: rec.n, ev: rec.ev },
+        pts
+      )
     $('again').textContent = job ? 'Play again' : 'Continue'
     $('house2').textContent = job ? 'Go home' : 'Play it again'
     $('end').hidden = false
@@ -1793,6 +1808,20 @@
     save()
     go(flow + 1)
   }
+  // every animal that can be taken on tonight's job, in the order he frees them
+  const NIGHT = [
+    'boar',
+    'crow',
+    'deer',
+    'octopus',
+    'bear',
+    'ram',
+    'beetle',
+    'falcon',
+    'pangolin',
+    'owl',
+    'lynx',
+  ]
   let picked = null
   function pick(list, then) {
     picked = then
@@ -1848,7 +1877,18 @@
     if (f.at === 'home') {
       goHome(true)
       P.x = 150
-      pet = { x: 300, f: 0, dir: -1, go: 0, v: 0, st: 'idle', t: 3, climb: null, plan: [] }
+      pet = {
+        k: 'boar',
+        x: 300,
+        f: 0,
+        dir: -1,
+        go: 0,
+        v: 0,
+        st: 'idle',
+        t: 3,
+        climb: null,
+        plan: [],
+      }
     } else if (f.at === 'ride') {
       startRide(RIDES[f.ride].end - 450, true, f.ride)
       R.things = []
@@ -1932,7 +1972,7 @@
     textSize()
     if (mode === 'film') {
       FT = 0
-      const k = { hoard: 'gate', out: 'gate', war: 'shot' }[FILM[TK.i]]
+      const k = { war: 'shot' }[FILM[TK.i]]
       if (k) snd(k)
     }
     if (l[2] && !TK[l[2]]) {
@@ -2001,22 +2041,44 @@
   // the night everyone shares turns over at midnight, Greenwich time
   const tonight = () => new Date().toISOString().slice(0, 10)
   const NIGHTS = {}
-  function job(k, date) {
+  // Which pieces tonight's job may have for this player. The ballroom and a second wall wait
+  // until he has finished the chapter that shows them
+  const played = id => {
+    const at = FLOW.findIndex(f => f.kind === 'play' && f.id === id)
+    return at >= 0 && chap() >= chapterOf(at)
+  }
+  const pieces = () => 'n' + (played('tower') ? 'w' : '') + (played('ball') ? 'b' : '')
+  function job(k, date, feat) {
     TK = null
     clear()
     size()
     flow = -1
     // automated tests keep the first night's layout unless they name a date
     date = typeof date === 'string' ? date : location.hash === '#test' ? '' : tonight()
-    load(date ? (NIGHTS[date] = NIGHTS[date] || window.nightly(date)) : LEVELS.job)
+    feat = typeof feat === 'string' ? feat : pieces()
+    const id = date + ' ' + feat
+    load(date ? (NIGHTS[id] = NIGHTS[id] || window.nightly(date, feat)) : LEVELS.job)
+    // no building stands there until the deer is the one chosen
+    LV.roofs = null
     if (!k && ((home.pals || []).length || home.diane || home.dot))
-      return pick(['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].filter(has), job)
+      return pick(NIGHT.filter(has), q => job(q, date, feat))
     if (!k) who = 'joey'
     pal = k || 'boar'
-    if (AID[pal]) TIPS = [[0, AID[pal].tip]]
+    // the tip at the wall names what stands there tonight. An animal that finds no wall is told
+    // what it does instead, and keeps the night's tips about lamps and the cart
+    const guns = LV.v2 && pal === 'pangolin',
+      say =
+        pal === 'deer'
+          ? 'A building blocks the road. Call the deer.'
+          : HELP[pal] && (!AID[pal] || guns)
+            ? HELP[pal].say
+            : ''
+    if (AID[pal] && !guns) TIPS = [[0, AID[pal].tip], ...LV.tips.filter(q => q[2] === 1)]
+    else if (say) TIPS = LV.tips.map(q => (q[1].startsWith('No way over') ? [q[0], say] : q))
+    if (guns) TIPS = [[0, AID[pal].tip], [300, ''], ...TIPS.slice(1)].sort((a, b) => a[0] - b[0])
     mode = 'play'
     reset(true)
-    rec = { date: date || 'first', n: 0, ev: [], left: false, right: false }
+    rec = { date: date || 'first', feat, n: 0, ev: [], left: false, right: false }
     cam = 0
     pad()
   }
@@ -2028,7 +2090,9 @@
       (r.date === 'first' || /^\d{4}-\d\d-\d\d$/.test(r.date)) &&
       typeof r.who === 'string' &&
       Object.prototype.hasOwnProperty.call(WHO, r.who) &&
-      ['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].includes(r.pal) &&
+      NIGHT.includes(r.pal) &&
+      // a run from a copy of the game older than the pieces names none
+      (r.feat === undefined || /^n?w?b?$/.test(r.feat)) &&
       Number.isInteger(r.n) &&
       r.n > 0 &&
       r.n <= 36000 &&
@@ -2042,7 +2106,7 @@
     mute = true
     A.setMute(true)
     who = r.who
-    job(r.pal, r.date === 'first' ? '' : r.date)
+    job(r.pal, r.date === 'first' ? '' : r.date, r.feat || '')
     let e = 0
     for (let i = 0; i < r.n && (mode === 'play' || mode === 'room'); i++) {
       for (; e < r.ev.length && r.ev[e][0] <= i; e++) {
@@ -2080,9 +2144,10 @@
   }
 
   // ---------- the film before Chapter 1 ----------
-  // Eight pictures, one for each line of TALKS.before. FILM names the picture for each line.
+  // Five pictures, one for each line of TALKS.before. FILM names the picture for each line.
+  // It does not say who took the grain: the player learns that with Joey.
   // It uses the conversation box, so the player turns the pages and can skip it.
-  const FILM = ['houses', 'wheat', 'hoard', 'blame', 'out', 'war', 'ball', 'away']
+  const FILM = ['houses', 'wheat', 'war', 'ball', 'away']
   let FT = 0 // seconds since this picture came on
   function film() {
     clear()
@@ -2220,16 +2285,6 @@
     g.drawImage(i, (-i.width * sc) / 2, -i.height * sc, i.width * sc, i.height * sc)
     g.restore()
   }
-  // the countess, with the shadow that is not hers on the wall behind her
-  function countess(x, sc) {
-    g.save()
-    g.globalAlpha = 0.28
-    g.translate(x + 96 * sc * 2.6 + Math.sin(t * 0.9) * 2, -2)
-    g.transform(1, 0, -0.1, 1, 0, 0)
-    g.drawImage(IMG.fox, -100 * sc * 2.6, -240 * sc * 2.6, 200 * sc * 2.6, 240 * sc * 2.6)
-    g.restore()
-    figure('lady', x, sc, Math.sin(t * 0.9) * 0.012)
-  }
   const SCENES = {
     houses(T, vw, war) {
       hill(0, 190, 120, '#efefef')
@@ -2309,119 +2364,6 @@
             g.fill()
           }
       }
-    },
-    hoard(T, vw) {
-      // her cellar: a stone wall with one arch, and the grain going into it
-      g.fillStyle = '#000'
-      g.fillRect(-vw / 2, -330, vw / 2 + 12, 330)
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.moveTo(-216, 0)
-      g.lineTo(-216, -150)
-      g.arc(-122, -150, 94, 3.14, 0)
-      g.lineTo(-28, 0)
-      g.fill()
-      const at = [
-        [-176, 0],
-        [-122, 0],
-        [-68, 0],
-        [-150, -44],
-        [-95, -44],
-        [-122, -88],
-      ]
-      at.forEach(([x, y], i) => {
-        const u = ramp((T - 0.3 - i * 0.5) / 0.5)
-        if (u > 0) g.drawImage(IMG.wheat, x - 34, y - 96 - (1 - u) * 240, 68, 96)
-      })
-      // then the bars come down, and a lock goes on
-      const d = ramp((T - 3.6) / 0.6)
-      g.fillStyle = '#000'
-      if (d > 0) for (let i = 0; i < 9; i++) g.fillRect(-208 + i * 21, -250, 7, 250 * d)
-      if (T > 4.3) {
-        const k = 1 + 0.4 * Math.max(0, 1 - (T - 4.3) * 4)
-        g.save()
-        g.translate(-122, -96)
-        g.scale(k, k)
-        g.strokeStyle = '#fff'
-        g.lineWidth = 6
-        g.beginPath()
-        g.arc(0, -16, 12, 3.14, 0)
-        g.stroke()
-        g.strokeStyle = '#000'
-        g.lineWidth = 3
-        box(-19, -16, 38, 32)
-        g.fillStyle = '#000'
-        g.fillRect(-3, -6, 6, 13)
-        g.restore()
-      }
-      countess(120, 0.44)
-    },
-    blame(T) {
-      // the kitchen yard. The grain bin is empty, and she points at the boy
-      g.strokeStyle = '#000'
-      g.lineWidth = 3
-      box(-116, -86, 104, 86)
-      g.fillStyle = '#000'
-      g.fillRect(-124, -92, 120, 9)
-      g.font = '800 17px Cinzel, serif'
-      g.textAlign = 'center'
-      g.fillText('GRAIN', -64, -50)
-      g.font = '600 11px Cinzel, serif'
-      g.fillText('EMPTY', -64, -30)
-      figure('hob', 40, 0.31)
-      countess(176, 0.42)
-      g.save()
-      g.translate(-190, 0)
-      g.scale(0.86, 0.86)
-      rabbit(puppet(0, 0, 1, { bare: 1, ear: 0.6 * ramp(T * 0.8) }))
-      g.restore()
-    },
-    out(T, vw) {
-      // the house behind the wall, with one window
-      g.save()
-      g.translate(176, 0)
-      g.scale(0.8, 0.8)
-      house(0)
-      if (T < 3.4) {
-        g.fillStyle = '#000'
-        g.fillRect(-52, -282, 104, 120)
-      }
-      g.restore()
-      g.strokeStyle = '#000'
-      g.lineWidth = 3
-      box(70, -112, vw / 2, 112)
-      box(-30, -128, 18, 128)
-      box(52, -128, 18, 128)
-      g.fillStyle = '#000'
-      for (let x = 76; x < vw / 2; x += 34) g.fillRect(x, -126, 20, 14)
-      countess(20, 0.34)
-      // the bars come down between them
-      const d = ramp((T - 2.2) / 0.45)
-      g.fillStyle = '#000'
-      if (d > 0) {
-        for (let i = 0; i < 4; i++) g.fillRect(-6 + i * 16, -128, 6, 128 * d)
-        g.fillRect(-12, -128, 64, 7)
-      }
-      // his boar, caged
-      g.save()
-      g.translate(168, 0)
-      g.scale(0.6, 0.6)
-      cage(0, false, 'boar')
-      g.restore()
-      guardArt(puppet(-84, 0, -1, { kick: T < 0.5 ? 0.6 : 0 }))
-      // the boy is thrown out, turns over once in the air and lands sitting
-      const u = Math.max(0, Math.min(1, (T - 0.2) / 1.1)),
-        x = -100 - u * 105
-      g.save()
-      g.translate(x, -Math.sin(u * 3.14) * 96 - (1 - u) * 30)
-      if (u < 1) {
-        g.translate(0, -60)
-        g.rotate(-u * 6.283)
-        g.translate(0, 60)
-      }
-      g.scale(0.86, 0.86)
-      rabbit(puppet(0, 0, 1, { bare: 1, ear: 0.6 * ramp((T - 1.3) * 1.2) }))
-      g.restore()
     },
     ball(T, vw) {
       // the ballroom, with a banner of each house and every guest in a mask
@@ -4607,6 +4549,13 @@
       if (TK.free) crowArt(P.x + 185, -205, -1, 0.07, 0.12 + Math.sin(t * 2.4) * 0.03, 0)
     }
     if (TK && TK.id === 'unmask' && TK.lovers) {
+      // Maren stands on the right. Her shadow has been a fox's since she stepped forward
+      g.save()
+      g.globalAlpha = 0.3
+      g.translate(P.x + 428 + Math.sin(t * 0.9) * 2, -2)
+      g.transform(1, 0, -0.1, 1, 0, 0)
+      g.drawImage(IMG.fox, -62, -150, 124, 150)
+      g.restore()
       g.save()
       g.translate(P.x + 330, 0)
       g.scale(0.22, 0.22)
@@ -4790,10 +4739,12 @@
   }
 
   // ---------- the house ----------
-  const ROOM = 440,
+  // The owner asked for a wider house, so the animals have room: 520, where it was 440. The stairs
+  // moved right by the same 80, which leaves the new floor open between the furniture and the stairs
+  const ROOM = 520,
     TALL = 250,
-    S0 = 230,
-    S1 = 392 // room width, floor height, stairs run from S0 up to S1
+    S0 = 310,
+    S1 = 472 // room width, floor height, stairs run from S0 up to S1
   // what each floor costs, and the room it holds. New rooms stack on top
   // what each room costs to build. The owner set every new room at 45
   const FLOOR = [0, 45, 45, 45, 45, 45, 45]
@@ -4867,6 +4818,8 @@
   let home = { wheat: 0, floors: 1, own: [] },
     bird = null,
     pet,
+    herd = [],
+    wings = [],
     rise = 1,
     camY = 0
   try {
@@ -4946,9 +4899,21 @@
       f: 0,
       climb: null,
     }
-    pet = { x: 300, f: 0, dir: -1, go: 0, v: 0, st: 'idle', t: 1.5, climb: null, plan: [] }
+    pet = {
+      k: 'boar',
+      x: 300,
+      f: 0,
+      dir: -1,
+      go: 0,
+      v: 0,
+      st: 'idle',
+      t: 1.5,
+      climb: null,
+      plan: [],
+    }
     if (!home.done && talking !== true) pet = null
     bird = has('crow') ? { x: 280, y: -196, tx: 280, ty: -196, t: 4, go: 0, dir: -1, on: '' } : null
+    flock()
     $('out').textContent = nextName()
     $('night').hidden = !(chap() && next() >= 0)
     pad()
@@ -4958,12 +4923,15 @@
     $('score').innerHTML = COIN + home.wheat
     $('drive').hidden = !home.own.includes('car')
     $('sail').hidden = !home.boat
-    $('tip').textContent =
-      home.floors < 2
-        ? home.done
-          ? `Build the Washroom to get stairs. Tap ${home.boar} to pet him.`
-          : 'The house is quiet. Finish Chapter 1.'
+    $('tip').textContent = !home.done
+      ? home.floors < 2
+        ? 'The house is quiet. Finish Chapter 1.'
         : ''
+      : home.floors < 2
+        ? `Build the Washroom to get stairs. Tap ${home.boar} to pet him.`
+        : herd.length || wings.length || bird
+          ? 'Tap any animal to pet it.'
+          : ''
   }
   function upstairs() {
     if (P.climb) return
@@ -4990,6 +4958,159 @@
     }
   }
   const lift = o => o.f * TALL + (o.climb ? (o.climb.d > 0 ? o.climb.p : -o.climb.p) * TALL : 0)
+  // Everyone who lives in the house. The ones with legs walk the rooms and the stairs as the boar
+  // does. The ones with wings go from floor to floor through the air. Any of them can be petted.
+  //   x, f, dir: where each starts, as the house used to show them. f 1: upstairs once there is one,
+  //   9: the highest room. s: size. sp: walking speed. w, h: how much of the screen a tap may land on
+  const MATE = {
+    boar: { s: 0.21, sp: 70, w: 95, h: 125 },
+    wolf: { x: 96, f: 0, dir: 1, s: 0.26, sp: 84, w: 80, h: 112 },
+    bear: { x: 238, f: 0, dir: -1, s: 0.2, sp: 46, w: 84, h: 132 },
+    deer: { x: 408, f: 1, dir: -1, s: 0.2, sp: 76, w: 62, h: 168 },
+    octopus: { x: 338, f: 0, dir: -1, s: 0.045, sp: 34, w: 44, h: 70 },
+    ram: { x: 120, f: 1, dir: 1, s: 0.19, sp: 62, w: 70, h: 110 },
+    pangolin: { x: 62, f: 0, dir: 1, s: 0.05, sp: 30, w: 46, h: 56 },
+    lynx: { x: 196, f: 9, dir: -1, s: 0.07, sp: 90, w: 54, h: 92 },
+    foxc: { x: 330, f: 1, dir: 1, s: 0.075, sp: 64, w: 50, h: 104 },
+    beetle: { w: 30, h: 44 },
+    falcon: { w: 42, h: 92 },
+    owl: { w: 34, h: 66 },
+    crow: { w: 40, h: 60 },
+  }
+  const roof = () => [ROOM / 2 - 70, -home.floors * TALL - 56]
+  const roost = () => [66, -(home.floors - 1) * TALL - 160]
+  function flock() {
+    const n = home.floors,
+      walker = k => {
+        const m = MATE[k],
+          f = Math.min(n - 1, m.f === 9 ? n - 1 : m.f)
+        return {
+          k,
+          // with one room, the ones who live upstairs stand where they used to
+          x: n > 1 ? m.x : { ram: 300, foxc: ROOM - 70 }[k] || m.x,
+          f,
+          dir: m.dir,
+          go: 0,
+          v: 0,
+          st: 'idle',
+          t: 2 + rand() * 6,
+          climb: null,
+          plan: [],
+          hop: 0,
+        }
+      },
+      flier = (k, [x, y]) => ({ k, x, y, tx: x, ty: y, t: 3 + rand() * 6, go: 0, dir: 1, hop: 0 })
+    herd = ['wolf', 'bear', 'deer', 'octopus', 'ram', 'pangolin', 'lynx'].filter(has).map(walker)
+    if (home.fox === 'home') herd.push(walker('foxc'))
+    // the octopus starts in its bucket
+    for (const o of herd) if (o.k === 'octopus') o.st = 'nap'
+    wings = []
+    if (has('beetle')) wings.push(flier('beetle', [ROOM - 26, -92]))
+    if (has('falcon')) wings.push(flier('falcon', roof()))
+    if (has('owl')) wings.push(flier('owl', roost()))
+  }
+  // one of them walking: across a room, up or down the stairs, or to its bed
+  function roam(b, dt) {
+    const m = MATE[b.k]
+    b.hop = Math.max(0, (b.hop || 0) - dt)
+    if (b.climb) {
+      climb(b, dt, m.sp * 1.35)
+      b.go += dt * 7
+    } else if (b.plan.length) {
+      const q = b.plan[0]
+      if (q.s) {
+        b.climb = { d: q.s, p: 0 }
+        b.plan.shift()
+      } else {
+        const d = q.x - b.x
+        if (Math.abs(d) < 4) {
+          b.plan.shift()
+          if (q.nap) {
+            b.st = 'nap'
+            b.t = 9
+            b.dir = b.k === 'boar' ? 1 : -1
+          } else if (!b.plan.length) {
+            b.st = 'idle'
+            b.t = 1.5 + rand() * 3
+          }
+        } else {
+          b.dir = Math.sign(d)
+          b.x += b.dir * Math.min(Math.abs(d), m.sp * dt)
+          b.go += dt * 6.5
+        }
+      }
+    } else if ((b.t -= dt) <= 0) {
+      b.st = 'walk'
+      const c = rand(),
+        bed =
+          b.f === 0 &&
+          ((b.k === 'boar' && home.own.includes('petbed') && 92) || (b.k === 'octopus' && 338))
+      if (bed && c < 0.35) b.plan = [{ x: bed, nap: 1 }]
+      else if (home.floors > 1 && c < 0.7) {
+        // up or down, whichever there is. In a middle room it is a coin toss
+        const up = b.f < home.floors - 1 && (b.f === 0 || rand() < 0.5)
+        b.plan = up
+          ? [{ x: S0 }, { s: 1 }, { x: 120 + rand() * (ROOM - 260) }]
+          : [{ x: S1 }, { s: -1 }, { x: 110 + rand() * (ROOM - 240) }]
+      } else b.plan = [{ x: 85 + rand() * (ROOM - 170) }]
+    }
+  }
+  // one of them in the air: to a floor of any room, or back to its own place
+  function flit(c, dt) {
+    c.hop = Math.max(0, c.hop - dt)
+    const dx = c.tx - c.x,
+      dy = c.ty - c.y,
+      d = Math.hypot(dx, dy),
+      n = home.floors,
+      // the beetle keeps to a wall and walks it, unless it is crossing to the other one
+      crawl = c.k === 'beetle' && Math.abs(dx) < 3
+    if (d > 3) {
+      const sp = crawl ? 46 : 230
+      c.go += dt
+      c.air = !crawl
+      if (Math.abs(dx) > 3) c.dir = Math.sign(dx)
+      c.x += (dx / d) * Math.min(d, sp * dt)
+      c.y += (dy / d) * Math.min(d, sp * dt)
+    } else if ((c.air = 0) || (c.t -= dt) <= 0) {
+      const own = rand() < 0.3,
+        f = Math.floor(rand() * n)
+      if (c.k === 'beetle') {
+        c.tx = rand() < 0.3 ? ROOM - c.x : c.x
+        c.ty = -(44 + rand() * (n * TALL - 120))
+      } else if (own) [c.tx, c.ty] = c.k === 'owl' ? roost() : roof()
+      else {
+        c.tx = 70 + rand() * (ROOM - 140)
+        c.ty = -f * TALL - (c.k === 'owl' ? 12 : 0)
+      }
+      c.t = 4 + rand() * 8
+    }
+  }
+  // everything a tap can land on, the nearest to the eye first: [it, x, the ground under it]
+  function mates() {
+    const all = []
+    if (bird) all.push([bird, bird.x, bird.y + 6, MATE.crow])
+    if (pet) all.push([pet, pet.x, -lift(pet), MATE.boar])
+    for (let i = herd.length - 1; i >= 0; i--)
+      all.push([herd[i], herd[i].x, -lift(herd[i]), MATE[herd[i].k]])
+    for (let i = wings.length - 1; i >= 0; i--)
+      all.push([wings[i], wings[i].x, wings[i].y + 14, MATE[wings[i].k]])
+    return all
+  }
+  // x, y: a point in the house, y measured up from the ground as a negative number
+  function petAt(x, y) {
+    for (const [o, ox, oy, m] of mates())
+      if (Math.abs(x - ox) < m.w && y < oy + 12 && y > oy - m.h) {
+        o.hop = 0.4
+        if (o.st === 'nap') {
+          o.st = 'idle'
+          o.t = 1
+        }
+        for (let i = 0; i < 3; i++)
+          pops.push({ x: ox - 24 + i * 24, y: oy - m.h + 20 - i * 9, t: 0 })
+        return o
+      }
+    return null
+  }
   function homeStep(dt) {
     rise = Math.min(1, rise + dt * 1.6)
     for (const k in fresh) fresh[k] = Math.min(1, fresh[k] + dt * 3)
@@ -5009,50 +5130,15 @@
       }
     }
     ears(P, dt)
-    const b = pet
-    if (b) {
-      b.hop = Math.max(0, (b.hop || 0) - dt)
-      if (b.climb) {
-        climb(b, dt, 95)
-        b.go += dt * 7
-      } else if (b.plan.length) {
-        const q = b.plan[0]
-        if (q.s) {
-          b.climb = { d: q.s, p: 0 }
-          b.plan.shift()
-        } else {
-          const d = q.x - b.x
-          if (Math.abs(d) < 4) {
-            b.plan.shift()
-            if (q.nap) {
-              b.st = 'nap'
-              b.t = 9
-              b.dir = 1
-            } else if (!b.plan.length) {
-              b.st = 'idle'
-              b.t = 1.5 + rand() * 3
-            }
-          } else {
-            b.dir = Math.sign(d)
-            b.x += b.dir * Math.min(Math.abs(d), 70 * dt)
-            b.go += dt * 6.5
-          }
-        }
-      } else if ((b.t -= dt) <= 0) {
-        b.st = 'walk'
-        const c = rand()
-        if (b.f === 0 && home.own.includes('petbed') && c < 0.35) b.plan = [{ x: 92, nap: 1 }]
-        else if (b.f < home.floors - 1 && c < 0.6)
-          b.plan = [{ x: S0 }, { s: 1 }, { x: 120 + rand() * 180 }]
-        else if (b.f > 0 && c < 0.85) b.plan = [{ x: S1 }, { s: -1 }, { x: 110 + rand() * 200 }]
-        else b.plan = [{ x: 85 + rand() * 270 }]
-      }
-    }
+    if (pet) roam(pet, dt)
+    for (const o of herd) roam(o, dt)
+    for (const o of wings) flit(o, dt)
     for (const p of pops) p.t += dt
     pops = pops.filter(p => p.t < 1.3)
     for (const k in nudge) nudge[k][0] += (nudge[k][1] - nudge[k][0]) * Math.min(1, dt * 4)
     const c = bird
     if (c) {
+      c.hop = Math.max(0, (c.hop || 0) - dt)
       const dx = c.tx - c.x,
         dy = c.ty - c.y,
         d = Math.hypot(dx, dy)
@@ -5071,7 +5157,8 @@
           q = spots[Math.floor(rand() * spots.length)]
         c.on = q[0]
         c.tx = q[1] + (nudge[q[0]] ? nudge[q[0]][1] : 0)
-        c.ty = q[2]
+        // a beam or a floor is the same in every room. Furniture is where it was bought for
+        c.ty = q[2] - (q[0] ? 0 : Math.floor(rand() * home.floors) * TALL)
         c.t = 5 + rand() * 7
       }
     }
@@ -5226,7 +5313,12 @@
     const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2))
     S = Math.max(
       0.5,
-      Math.min(H / (H < 480 ? 410 : 560), W / 500, (base - 122) / (home.floors * TALL + 108))
+      // a narrow screen still shows the house from wall to wall
+      Math.min(
+        H / (H < 480 ? 410 : 560),
+        W / (ROOM + 60),
+        (base - 122) / (home.floors * TALL + 108)
+      )
     )
     const vw = W / S,
       gy = base / S,
@@ -5352,7 +5444,7 @@
     g.save()
     g.translate(0, -n * TALL - (n > 1 ? (1 - ease) * 340 : 0))
     g.fillStyle = '#000'
-    g.fillRect(330, -92, 34, 70)
+    g.fillRect(ROOM - 110, -92, 34, 70)
     g.beginPath()
     g.moveTo(-44, 4)
     g.lineTo(ROOM / 2, -104)
@@ -5363,32 +5455,16 @@
         const u = (t * 0.22 + i / 4) % 1
         g.globalAlpha = (1 - u) * 0.35
         g.beginPath()
-        g.arc(347 + Math.sin(u * 5 + i) * 12, -98 - u * 90, 6 + u * 16, 0, 7)
+        g.arc(ROOM - 93 + Math.sin(u * 5 + i) * 12, -98 - u * 90, 6 + u * 16, 0, 7)
         g.fill()
       }
     g.restore()
-    if (has('wolf')) {
-      // the wolf walks his rounds by the door
-      const u = t * 0.28,
-        mv = Math.abs(Math.cos(u)) > 0.25
-      beast(
-        'wolf',
-        96 + Math.sin(u) * 44,
-        0,
-        Math.cos(u) >= 0 ? 1 : -1,
-        0.26,
-        t * 5,
-        mv ? 0.22 : 0,
-        0
-      )
-    }
-    if (has('bear')) beast('bear', 238, Math.sin(t * 1.3) * 0.8, -1, 0.2, 0, 0, 0)
-    // with a second floor, the tall ones live upstairs
-    const up = home.floors > 1 ? -TALL : 0
-    if (has('deer')) beast('deer', 408, up, -1, 0.2, 0, 0, 0)
-    if (has('octopus')) {
-      // the octopus lives in the wash bucket until there is a bathtub
-      octoArt(338, -40 + Math.sin(t * 1.7) * 2, 0.045, -1)
+    const hopOf = o => (o.hop ? Math.sin((o.hop / 0.4) * 3.14) * 24 : 0)
+    // the octopus lives in the wash bucket until there is a bathtub, and climbs out to look round
+    const octo = herd.find(o => o.k === 'octopus'),
+      tub = octo && octo.st === 'nap' && !octo.plan.length && !octo.climb
+    if (tub) octoArt(338, -40 + Math.sin(t * 1.7) * 2 - hopOf(octo), 0.045, -1)
+    if (octo) {
       g.fillStyle = '#fff'
       g.strokeStyle = '#000'
       g.lineWidth = 2.5
@@ -5401,51 +5477,57 @@
       g.fill()
       g.stroke()
     }
-    if (has('ram')) beast('ram', up ? 120 : 300, up, 1, 0.19, 0, 0, 0)
-    // the beetle climbs the wall, and the falcon keeps watch from the roof
-    if (has('beetle')) beetleArt(ROOM - 26, -92 + Math.sin(t * 0.5) * 14, 0.03, 0)
-    if (has('falcon')) falconArt(ROOM / 2 - 70, -home.floors * TALL - 52, 0.075, 1)
-    // the pangolin sleeps in a ball by the door. The owl takes the highest room, the lynx with it
-    const top = -(home.floors - 1) * TALL
-    if (has('pangolin')) petArt('pangolin', 62, 0, 0.05, 1)
+    // the owl's bar, in the highest room
     if (has('owl')) {
       g.fillStyle = '#000'
-      g.fillRect(36, top - 172, 60, 5)
-      petArt('owl', 66, top - 160, 0.034, 1)
+      g.fillRect(36, roost()[1] - 12, 60, 5)
     }
-    if (has('lynx')) petArt('lynx', 196, top, 0.07, -1)
-    if (home.fox === 'home') petArt('foxc', up ? 330 : ROOM - 70, up, 0.075, 1)
+    for (const o of wings) {
+      const y = o.y - hopOf(o) + (o.air ? Math.sin(o.go * 9) * 5 : 0)
+      if (o.k === 'beetle') beetleArt(o.x, y, 0.03, o.air ? o.dir * 1.2 : 0, o.air)
+      else if (o.k === 'falcon') falconArt(o.x, y, 0.075, o.dir)
+      else petArt('owl', o.x, y, 0.034, o.dir)
+    }
     if (home.diane || (TK && TK.in))
       dianeArt({ x: 196, dir: -1, v: 0, ph: 0, h: 0, ear: 0, dead: 0 })
     if (home.dot && (!TK || TK.id !== 'crate' || TK.dot))
       dotArt({ x: 150, dir: 1, v: 0, ph: 0, h: 0, ear: 0, dead: 0, aim: 0 })
-    if (pet) {
-      const by = -lift(pet) - (pet.hop ? Math.sin((pet.hop / 0.4) * 3.14) * 24 : 0),
-        mv = pet.plan.length || pet.climb,
-        nap = pet.st === 'nap' && !mv
-      beast(
-        'boar',
-        pet.x,
-        by +
-          (nap
-            ? 17 + Math.sin(t * 1.8) * 1.5
-            : mv
-              ? -Math.abs(Math.sin(pet.go * 0.5)) * 4
-              : Math.sin(t * 2) * 0.8),
-        pet.dir,
-        0.21,
-        pet.go,
-        mv ? 0.38 : 0,
-        pet.climb ? -0.35 : mv ? Math.sin(pet.go * 0.5) * 0.025 : 0,
-        nap
-      )
+    for (const o of pet ? [...herd, pet] : herd) {
+      if (o === octo && tub) continue
+      const m = MATE[o.k],
+        by = -lift(o) - hopOf(o),
+        mv = o.plan.length || o.climb,
+        nap = o.st === 'nap' && !mv,
+        // on the stairs each of them leans the way the stairs run
+        lean = o.climb ? -0.35 : mv ? Math.sin(o.go * 0.5) * 0.025 : 0,
+        bob = mv ? -Math.abs(Math.sin(o.go * 0.5)) * 4 : Math.sin(t * 2 + o.x) * 0.8
+      if (BEAST[o.k])
+        beast(
+          o.k,
+          o.x,
+          by + (nap ? 17 + Math.sin(t * 1.8) * 1.5 : bob),
+          o.dir,
+          m.s,
+          o.go,
+          mv ? 0.38 : 0,
+          lean * o.dir,
+          nap
+        )
+      else {
+        g.save()
+        g.translate(o.x, by + bob)
+        g.rotate(lean)
+        if (o.k === 'octopus') octoArt(0, -30, m.s, o.dir)
+        else petArt(o.k, 0, 0, m.s, o.dir)
+        g.restore()
+      }
       if (nap) {
         g.fillStyle = '#000'
         g.font = '800 18px "Alegreya Sans",sans-serif'
         for (let i = 0; i < 3; i++) {
           const u = (t * 0.3 + i / 3) % 1
           g.globalAlpha = 1 - u
-          g.fillText('z', pet.x + 70 + u * 22, by - 70 - u * 42)
+          g.fillText('z', o.x + 70 + u * 22, by - 70 - u * 42)
         }
         g.globalAlpha = 1
       }
@@ -5458,7 +5540,7 @@
       const fly = Math.hypot(bird.tx - bird.x, bird.ty - bird.y) > 3
       crowArt(
         bird.x,
-        bird.y - 20 + (fly ? Math.sin(bird.go * 9) * 5 : 0),
+        bird.y - 20 + (fly ? Math.sin(bird.go * 9) * 5 : 0) - hopOf(bird),
         bird.dir,
         0.06,
         fly ? Math.sin(bird.go * 22) * 0.6 - 0.25 : 0.1,
@@ -6221,19 +6303,9 @@
   }
 
   cv.addEventListener('pointerdown', e => {
-    if (mode !== 'home' || !pet) return
-    const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2)),
-      x = e.clientX / S - panX,
-      y = e.clientY / S - base / S - camY + lift(pet)
-    if (Math.abs(x - pet.x) < 95 && y < 12 && y > -125) {
-      pet.hop = 0.4
-      if (pet.st === 'nap') {
-        pet.st = 'idle'
-        pet.t = 1
-      }
-      for (let i = 0; i < 3; i++)
-        pops.push({ x: pet.x - 24 + i * 24, y: -lift(pet) - 105 - i * 9, t: 0 })
-    }
+    if (mode !== 'home') return
+    const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2))
+    petAt(e.clientX / S - panX, e.clientY / S - base / S - camY)
   })
 
   // ---------- input ----------
@@ -6543,6 +6615,20 @@
       requestAnimationFrame(loop)
       if (location.hash === '#test' || window.WB_HEADLESS)
         window.__wb = {
+          NIGHT,
+          petAt,
+          get mates() {
+            return mates().map(m => m[0])
+          },
+          // each of them with the point under its feet
+          get reach() {
+            return mates()
+          },
+          // where a point of the house is on the page, for a test that taps it
+          spot: (x, y) => {
+            const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2))
+            return [(x + panX) * S, (y + camY) * S + base]
+          },
           replay,
           dress,
           drive,
@@ -6552,7 +6638,7 @@
             return DR
           },
           get rec() {
-            return rec && { v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }
+            return rec && { v: 1, date: rec.date, feat: rec.feat, who, pal, n: rec.n, ev: rec.ev }
           },
           step,
           draw,

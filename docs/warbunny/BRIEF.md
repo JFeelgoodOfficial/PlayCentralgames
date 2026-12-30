@@ -97,7 +97,7 @@ Tasks 2 and 3 above are done. For whoever builds Chapter 4:
 
 For whoever builds Chapter 7:
 
-- **Chapters.** 4 The Long Gate (ride `gate`, level `longgate`), 5 The Waterworks (`works`), 6 The Vault (`vault`, then `cellar`). Chapter 6 ends with the scene where Diane says Maren is a fox.
+- **Chapters.** 4 The Long Gate (ride `gate`, level `longgate`), 5 The Waterworks (`works`), 6 The Vault (`vault`, then `cellar`). Chapter 6 ends with the scene where Diane says Wrena is a fox.
 - **Level fields.** `hoods` (a lit lamp goes dark when he jumps at it from under it), `carts` (`[x, farthest x]`, a black cart he hides in and pushes along), `roofs` (`[from, to, height]`, a building he cannot walk through and can stand on), `vaults` and `heavy` (doors only the octopus or the bear opens), `goal.h` (the goal is on a roof), and goal kinds `pen`, `tank`, `ledger`, `door`.
 - **The deer.** `deerCall` and `deerStep`. It carries him over the nearest building edge within reach. Paint falls where it took off, and guards nearby come to look. Guards on the ground cannot see anyone on a roof.
 - **The octopus and the bear.** `helpCall` and `helpStep`. The helper walks to the door, leaving paint the whole way, works on it, and the door opens. The noise brings guards. The bear knocks down guards it walks through.
@@ -119,14 +119,14 @@ Notes on these three chapters:
 
 The story is complete. For whoever builds accounts and the leaderboard:
 
-- **Chapters.** 10 The Convoy (`convoy`), 11 The Gallery (`gallery`). Hob reads the ledger and lets Joey go at the end of Chapter 10. Chapter 11 ends with the unmasking, then a flow step of kind `choice` shows the `#fate` card. The answer is saved as `home.fox` (`cage` or `home`) and picks the last scene (`endcage` or `endhome`). Replaying Chapter 11 lets the player choose again.
+- **Chapters.** 10 The Convoy (`convoy`), 11 The Gallery (`gallery`). Hob reads the ledger and lets Joey go at the end of Chapter 10. The ledger shows that Hob told the truth: Joey carried the grain to the cellar as a boy, on Wrena's order (see "How they know each other" in `OUTLINE.md`). Chapter 11 ends with the unmasking, then a flow step of kind `choice` shows the `#fate` card. The answer is saved as `home.fox` (`cage` or `home`) and picks the last scene (`endcage` or `endhome`). Replaying Chapter 11 lets the player choose again.
 - **Four animals that open nothing.** The falcon, owl, lynx and pangolin share the `AID` table, `aidCall` and `aidStep`. Each helps for a few seconds and each costs cover (rule 3):
   - Falcon: pins every guard beyond the screen to the edge he is past, with the way he faces. It drips paint for 900 units ahead.
   - Owl: shows which way each guard turns next and in how many seconds. It sheds paint where Joey stands.
   - Lynx: jumps go 18% higher and guards do not notice him in the air. It leaves paint where he calls it and at every landing.
   - Pangolin: walks ahead and stops bullets from the front. Nobody hides beside it. It is also in `HELP`: it rolls into a doorway covered by spring guns (`guns`).
 - **The owl and the lynx** come by how the player plays, counted in `home.ghosts`, `home.dodges` and `home.stomps`: five unseen finishes for the owl, 25 dodges and 10 stomps for the lynx. The end card shows the count.
-- **Tonight's job** offers the boar, crow, falcon, pangolin, owl and lynx. With one of the last four there is no wall.
+- **Tonight's job** offers the boar, crow, falcon, pangolin, owl and lynx. With one of the last four there is no wall. (The deer, octopus, bear, ram and beetle were added later: see "Tonight's job with every animal".)
 - **Upgrades** are in the shop (`UP`, saved in `home.up`): quicker animals, paint that fades sooner, a fifth bullet, a quieter shot, a mask that is slower to spot, a mask that shows a guard's aim sooner. They cost coins only. The fifth bullet pays 50 on both routes, so rule 4 still ties.
 - **The house** has a fourth floor (the attic). The owl and lynx take the highest room, the pangolin sleeps by the door, and the fox lives there if she was brought home.
 
@@ -185,7 +185,7 @@ When a picture is added to `images/warbunny/`, add its name to `ART` in `sw.js` 
 
 ## The film before Chapter 1 (built)
 
-Eight pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, Wrena locking the grain away, Wrena blaming Joey, Joey thrown out and his boar caged, the war, the lovers at the ball, the lovers slipping away to hire him. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.
+Five pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, the war, the lovers at the ball, the lovers slipping away to hire him. It used to have three more (Wrena locking the grain away, Wrena blaming Joey, Joey thrown out). The owner had them cut so the film does not say who took the grain; a test checks that it names neither Wrena nor Joey. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.
 
 ## Music (built)
 
@@ -249,14 +249,80 @@ Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge.
 - Diane and Dot are only drawn in missions and in the house. Diane has no aiming pose. Neither appears in rides.
 - Dot's rocket is not part of the rule 4 sums. A rocket that takes two guards scores 100, where the unseen and daring routes score 350 a guard.
 - The ballroom has no score for sorting guests. Foxes are only a hazard.
-- The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job.
+- The daring automated player used to turn Joey to face a guard by writing to the game, which no key press records, so some of its runs scored differently when played again (2,100 live, 1,050 replayed on 2027-01-11 with the boar). It now turns with one step of a key. The game was never at fault: a person cannot turn without a key.
 - Upgrades do not count on tonight's job. The owner has not confirmed this choice.
-- Animals in the house stand still. The outline's wandering and habits are built only for the boar, crow and octopus.
+- Of the outline's habits, only three are built: the boar naps in his bed, the crow shoves furniture, and the octopus goes back to its bucket.
 - The outline's daily gifts from animals are not built.
 - The wagon in Chapter 10 is scenery: it rolls ahead of him and stops at the goal. It changes no rule.
 - Hob's rifle does not move when he lowers it. He is one image. That job is still boar or crow.
-- In the house the wolf paces. The other animals only breathe.
 - On a phone the conversation panel covers the floor of the house during house scenes.
+
+## Every animal wanders and can be petted (built)
+
+Asked for by the owner. `MATE` in `game.js` has one row per animal. `flock()` builds two lists when the house opens: `herd` (wolf, bear, deer, octopus, ram, pangolin, lynx, and the fox if she was brought home) and `wings` (beetle, falcon, owl). The boar is still `pet` and the crow is still `bird`.
+
+- **Walking.** `roam()` is the boar's old code, used for every animal in `herd`: cross the room, take the stairs up or down, stop a while. In a middle room, up or down is a coin toss. Each starts where the house used to draw it standing.
+- **Flying.** `flit()` sends the falcon and the owl to the floor of any room or back to the roof and the bar. The beetle walks up and down a wall the full height of the house and sometimes flies to the other wall. The crow's beam and floor perches are now in every room.
+- **Petting.** `petAt(x, y)` finds the animal under a tap, nearest to the eye first. It hops and three hearts rise, as the boar's did. A napping boar or octopus wakes.
+- A test runs twelve minutes of the house and checks that all thirteen reach every floor and that each can be petted.
+
+The owner then asked for a wider house. A room is 520 units wide, where it was 440 (`ROOM`). The stairs moved right by the same 80 (`S0`, `S1`), so the new floor is open ground between the furniture and the stairs. Furniture keeps its place, measured from the left wall. On a narrow screen the house is drawn a little smaller so it still fits from wall to wall.
+
+Not done: the pangolin, lynx, fox, owl and octopus are one picture each, so they slide and bob where the others move their legs. Diane and Dot still stand in the Hall.
+
+## Tonight's job with every animal (built)
+
+Tonight's job was already built from the date (`window.nightly` in `levels.js`): the hiding places, guards, fences, rooms and the place of the one wall all come from it. What stands at the wall now depends on the animal he brings. `reset()` in `game.js` decides it, so the night's layout and the server's replay need no new data:
+
+| Animal                      | What stands at the wall                           |
+| --------------------------- | ------------------------------------------------- |
+| Boar                        | A brick wall                                      |
+| Crow                        | A locked gate, and a key out of reach             |
+| Deer                        | A building, from 80 before the wall to 90 past it |
+| Octopus                     | A vault door                                      |
+| Bear                        | A heavy gate                                      |
+| Ram                         | A boulder                                         |
+| Beetle                      | A chained bridge                                  |
+| Falcon, pangolin, owl, lynx | Nothing                                           |
+
+`NIGHT` lists the eleven animals the card can offer and the replay accepts. The wolf is still for chases only. The building starts 80 before the wall so the deer can be called from the last hiding place; any farther and it is out of the deer's reach.
+
+Both automated players were run on 365 nights of 2027 with each of the five new animals: the unseen one was never seen, the daring one was never hit. A test repeats this for twelve nights on every push.
+
+## Lamps, a cart road and spring guns on tonight's job (built)
+
+Asked for by the owner. All three come from the date, in `window.nightly`, and use the rules the chapters already had.
+
+- **Lamps.** Up to two doorways are lit and hide nobody until the lamp is shot out or its hood is knocked down by jumping at it. A lamp is never in the cover at either end of a guard's road, nor either side of the wall or the cart's road. About four nights in ten have one.
+- **Cart road.** On six nights in ten, one guarded stretch is 700 wide where the others are 250 to 280, with a covered cart on it as the only cover. He walks inside it and it rolls with him.
+- **Spring guns.** They stop everyone but the pangolin, so they are the pangolin's wall: bring it on a newer night and guns stand where the brick wall would. Before, the pangolin found no wall there.
+
+These once started on a fixed date (`NIGHT2`), which had to be moved by hand if the change shipped late. That is gone: see "Which pieces a night has".
+
+Why lamps are kept off a guard's road: with a lamp there, both automated players failed on a handful of nights in a year. The unseen one was spotted, and the daring one ran out of bullets and stood facing a guard for good. With the rule, both players finish all 365 nights from 2027-01-08 with each of the eleven animals. A test repeats ten of those nights on every push.
+
+## Which pieces a night has (built)
+
+A night is built from the date and a short list of pieces, one letter each: `n` (lamps, cart road, spring guns), `w` (a second wall), `b` (a ballroom). `window.nightly(date, feat)` takes the list. With none it builds the night as it was first made.
+
+- The player's game works the list out (`pieces()` in `game.js`): `n` always, `w` once the chapter with the East Tower is finished, `b` once the Masked Ball chapter is finished. The owner asked for the ballroom and the second wall to appear only after the player has met them.
+- A recorded run carries its list (`feat`). The server builds the night from the run's own list, so a phone still on old code, which names no pieces, is checked against the old night and is not refused. No date has to be set when shipping.
+- So two players can have different roads on the same night. The points to be had are kept the same: every version has the same guards, and walls and foxes score nothing. Over 365 nights the unseen automated player averaged 2,275 with `n` and 2,269 with all three, with the boar.
+- A changed copy of the game could claim any list. Each list is a fair night, so this gains nothing.
+
+**A second wall.** It stands where a stretch can be spared: two covers or more from the first wall, with no guard's road beside it. One night in five has such a stretch. On the others it stands at the end of the road behind one more cover, with the wheat behind it. Every wall of a night is the kind the chosen animal gets him past (two vaults for the octopus, two buildings for the deer, two keys for the crow). The falcon, owl and lynx still find none.
+
+**A ballroom.** About half of all nights. Four covers in a row become masked rabbits, so every cover the road had is still one. A guest stands in each of the three gaps: two are foxes, one is a rabbit. The room is kept clear of walls, the cart's road and lamps, and has no fences.
+
+Both automated players finish all 365 nights of 2027 with all three pieces and each of the eleven animals: the unseen one never seen, the daring one never hit, every run replaying to the same score.
+
+The unseen automated player was changed for this. It used to walk to the edge of the countess's light and stand there in the open without asking whether a guard would come round while it waited. On two nights in the year one did. It now allows for the wait. A person can already do this by waiting in cover.
+
+Not done: more than two walls, and a ballroom with guards of its own beyond those the road already had.
+
+## Maren (built)
+
+Maren Venholm is a fox. The script plants it three times (her shadow on the hill in `hired`, the other pairs of ears in `ears`, her question to Diane in `last`) and she takes her own ears off in `unmask`. From the moment the lovers step forward there, a fox's shadow is drawn beside them. The two endings now differ: see "Chapters and the rescue chain" in `OUTLINE.md`. The lovers are one picture, so Maren is never drawn without her long ears.
 
 ## The owner's drawn clothes (built)
 

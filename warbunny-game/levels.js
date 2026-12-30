@@ -811,10 +811,7 @@ window.TALKS = {
   before: [
     ['', 'Two great houses share one valley: Parlaupar and Venholm.'],
     ['', 'Then the wheat began to die. Field after field turned grey.'],
-    ['', 'Countess Wrena hid the last good grain. She kept it for herself.'],
-    ['', 'She needed someone to blame. She chose Joey, a kitchen boy.'],
-    ['', 'She threw him out that night. His boar was locked in a cage.'],
-    ['', 'Twelve years on, the two houses are at war over her wheat.'],
+    ['', 'Now the two houses are at war over the last good wheat.'],
     ['', 'But at her masked ball, a Parlaupar and a Venholm fell in love.'],
     ['', 'Tonight they slip away together. They need a thief.'],
   ],
@@ -825,6 +822,7 @@ window.TALKS = {
     ['Joey', 'Which one of you is Parlaupar?'],
     ['Maren', 'He is. I am Venholm.'],
     ['Maren', 'Our families are at war. Nobody can see us together.'],
+    ['', 'She keeps the moon in front of her. Her shadow falls away from Joey.'],
     ['Florian', 'Countess Wrena has the last wheat. It is behind that wall.'],
     ['Florian', 'We need one bundle. It is enough seed for both sides.'],
     ['Joey', 'You could hire a hundred thieves.'],
@@ -852,8 +850,8 @@ window.TALKS = {
     ['Hob', '...Joey?'],
     ['Joey', 'You stood up in front of everyone.'],
     ['Joey', 'You said you saw me steal the grain.'],
-    ['Hob', 'I said what I saw.'],
-    ['Joey', 'Did you?'],
+    ['Hob', 'I said I saw you carry it. I did see that.'],
+    ['', 'Joey does not answer. The boar stamps.'],
     ['', 'Hob has a clear shot. He does not take it.'],
     ['Joey', 'Go, pal. Go!'],
   ],
@@ -921,6 +919,7 @@ window.TALKS = {
     ['Hob', 'You are not here for wheat any more, Joey.'],
     ['Joey', 'Ask her why she cages them, Lucan.'],
     ['Joey', 'Ask her what they saw.'],
+    ['Hob', 'I know what I saw. Do you?'],
     ['', 'Hob looks at the empty kennel. He does not call the guards.'],
     ['Hob', 'The sun is coming up. Nothing hides in daylight.'],
     ['Hob', 'Run.'],
@@ -991,6 +990,7 @@ window.TALKS = {
     ['', 'A ledger lies open on a stand. Joey reads.'],
     ['Joey', 'Rifles sold to Parlaupar. Rifles sold to Venholm. The same week.'],
     ['Joey', 'She starves them and she arms them. Both of them.'],
+    ['', 'He turns one more page and stops. He closes the book.'],
     ['', 'Something huge moves behind the bars at the back.'],
     ['Joey', 'And she caged you to guard it. Let us fix that.'],
     ['', 'The cage opens. The bear walks out and does not hurry.', 'free'],
@@ -1005,8 +1005,11 @@ window.TALKS = {
     ['Joey', 'Her shadow. I saw it on the wall and did not believe it.'],
     ['Diane', 'I was fourteen. She said they were for a play.'],
     ['Diane', 'Then she wore them to dinner and never took them off.'],
+    ['Diane', 'One pair that year. She sold more after, and I never asked to whom.'],
     ['Joey', 'Who else knows?'],
     ['Diane', 'You. Me. And every animal she locked away.'],
+    ['Diane', 'Did you read all of it?'],
+    ['Joey', 'Enough of it.'],
     ['', 'The bear sits down by the stairs. The floor creaks, and holds.'],
   ],
   // Chapter 7
@@ -1024,12 +1027,16 @@ window.TALKS = {
     ['Joey', 'Read this first. Then shoot me if you like.'],
     ['', 'He holds out the ledger. Hob reads it by lantern light.'],
     ['Hob', 'The grain. It was in her cellar all along.'],
-    ['Hob', 'I swore you took it. I swore it in front of everyone.'],
-    ['Joey', 'You said what she showed you.'],
-    ['Hob', 'Twelve years. I am sorry, Joey.'],
+    ['', 'Hob turns one more page. He reads a line twice.'],
+    ['Hob', '"Forty sacks to the cellar. Carried by J. Laurent, kitchen."'],
+    ['Hob', 'I said what I saw, Joey. I saw you carry it.'],
+    ['Joey', 'She said the store roof leaked. I was a boy, and I carried.'],
+    ['Joey', 'Twelve years I told it as if I never touched a sack.'],
+    ['Hob', 'And I told it as if you knew what was in them.'],
+    ['Hob', 'We were each half right. She built it that way.'],
     ['', 'Hob lowers the rifle. He unlocks the cage himself.', 'free'],
     ['', 'A pangolin uncurls. Its scales ring like coins.'],
-    ['Hob', 'Go. I never saw you.'],
+    ['Hob', 'Go. This time I never saw you.'],
     ['>', 'The pangolin stops bullets. Take it home.'],
   ],
   last: [
@@ -1037,6 +1044,9 @@ window.TALKS = {
     ['Diane', 'Both houses will be in her gallery.'],
     ['Joey', 'Then both houses will see her ears come off.'],
     ['Dot', 'She has spring guns on the gallery doors.'],
+    ['Diane', 'Maren asked me one thing. Whether false ears hurt coming off.'],
+    ['Joey', 'They will hurt the countess plenty.'],
+    ['', 'Diane starts to answer. She threads a needle and says nothing.'],
     ['', 'The pangolin curls into a ball by the door. It is ready.'],
     ['>', 'Cross the gallery. At the guns, tap the pangolin.'],
   ],
@@ -1054,10 +1064,18 @@ window.TALKS = {
     ['', 'Hob walks in with his rifle. He looks at Joey.', 'hob'],
     ['', 'He lowers it.', 'down'],
     ['Hob', 'No, Countess. Not this time.'],
+    ['Hob', 'I saw a boy carry your grain. I never said who sent him.'],
     ['', 'Joey pulls. The long ears come away in his hand.', 'ears'],
     ['', 'Under them are short ears. She is a fox.'],
+    ['', 'The room draws back from her. Somebody says it aloud: a fox.'],
     ['Wrena', 'I had to be bigger than the things that eat foxes.'],
-    ['>', 'Both houses are watching you. Decide what happens to her.'],
+    ['', 'Maren lets go of Florian. She lifts off her own long ears.', 'maren'],
+    ['Maren', 'So did I. She sold me these when I was nine.'],
+    ['Maren', 'Her crime is in that book. It is not on her head.'],
+    ['', 'Florian takes her hand again. He does not look surprised.'],
+    ['Florian', 'She told me at our second dance. I asked her anyway.'],
+    ['', 'Nobody in either house speaks. They are waiting to see what Joey does.'],
+    ['>', 'Both houses are watching. What you do to one fox, they will do to two.'],
   ],
   // Chapter 12
   launch: [
@@ -1082,7 +1100,9 @@ window.TALKS = {
   endcage: [
     ['', 'The countess sits in her own cage. The estate gates stand open.'],
     ['Florian', 'The war is over. There is wheat for both houses.'],
-    ['Maren', 'And a wedding, with no masks.'],
+    ['', 'Venholm takes its share of the wheat. It does not take Maren back.'],
+    ['Maren', 'You showed them what is done with a fox. They learn fast.'],
+    ['Florian', 'Then we marry on the road. No masks, and no houses.'],
     ['Hob', 'I will keep the key, Joey. She will be fed.'],
     ['Joey', 'Every cage on this hill is empty but one.'],
     ['Diane', 'Come home. The animals are waiting.'],
@@ -1092,8 +1112,10 @@ window.TALKS = {
     ['', 'The fox walks home behind Joey. No mask, no long ears.'],
     ['Wrena', 'You could have caged me. I would have caged you.'],
     ['Joey', 'I know. That is why I did not.'],
-    ['Florian', 'The war is over. There is wheat for both houses.'],
-    ['Maren', 'And a wedding, with no masks.'],
+    ['', 'Behind them the two houses shout until dawn. Nobody fires.'],
+    ['Florian', 'The wheat is shared. The peace is one hard word from breaking.'],
+    ['Maren', 'I walked out of her front door in my own ears. I will take that.'],
+    ['Maren', 'There will be a wedding. Come without a mask.'],
     ['', 'At the house the boar sniffs her. Then he makes room.'],
     ['>', 'The story is finished. A new job waits every night.'],
   ],
@@ -1301,13 +1323,26 @@ for (const [name, steps] of CHAPTER_LIST) {
 
 // Tonight's job is built from the date, so every player gets the same one that night.
 // The same code runs on the server when it checks a score.
-window.nightly = date => {
+// A night is built from the date and from the pieces the player's game knows, one letter each:
+//   n  lamps, a covered cart on a long road, and spring guns for the pangolin
+//   w  a second wall
+//   b  a ballroom
+// With no letters it is the night as it was first built. A recorded run names its letters, so the
+// server builds the same night whatever copy of the game played it.
+window.nightly = (date, feat = '') => {
   let h = 2166136261
   for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
   const r = () => {
     h = (Math.imul(h, 1664525) + 1013904223) >>> 0
     return h / 4294967296
   }
+  // the newer pieces draw their own numbers, so the road above them is laid out as it always was
+  let h2 = Math.imul(h ^ 0x9e3779b9, 16777619) >>> 0
+  const r2 = () => {
+    h2 = (Math.imul(h2, 1664525) + 1013904223) >>> 0
+    return h2 / 4294967296
+  }
+  const v2 = feat.includes('n')
   const n = 9 + Math.floor(r() * 3),
     wallAt = 4 + Math.floor(r() * 2),
     zones = [],
@@ -1328,16 +1363,40 @@ window.nightly = date => {
       )
         watched.push(k)
   watched.sort((a, b) => a - b)
+  // On three nights in five, one guarded stretch is a long open road with a covered cart on it.
+  // The cart is the only cover there: he walks inside it and it rolls with him
+  const cartAt = v2 && r2() < 0.6 ? watched[Math.floor(r2() * watched.length)] : -1
+  // A second wall, where a stretch can be spared for it: two covers or more from the first, so
+  // the animal has rested, and with no guard's road beside it
+  const spare = []
+  for (let k = 1; k < n - 1; k++)
+    if (Math.abs(k - wallAt) > 1 && watched.every(q => Math.abs(q - k) > 1)) spare.push(k)
+  const wall2At = feat.includes('w') && spare.length ? spare[Math.floor(r2() * spare.length)] : -1,
+    wallsAt = [wallAt, wall2At],
+    walls = []
+  // A ballroom over four covers in a row, clear of every wall and of the cart's road
+  const rooms4 = []
+  for (let a = 0; a < n - 3; a++)
+    if (
+      [a - 1, a, a + 1, a + 2, a + 3].every(j => !wallsAt.includes(j)) &&
+      [a - 1, a, a + 1, a + 2, a + 3].every(j => j !== cartAt)
+    )
+      rooms4.push(a)
+  const hallAt =
+      feat.includes('b') && rooms4.length ? rooms4[Math.floor(r2() * rooms4.length)] : -1,
+    inHall = i => hallAt >= 0 && i >= hallAt && i <= hallAt + 3
   let x = 400,
     wall = 0
   for (let i = 0; i < n; i++) {
     const w = 120 + Math.floor(r() * 3) * 10
     zones.push([x, x + w, ['cyp', 'hedge', 'arch'][Math.floor(r() * 3)]])
     let gap = 250 + Math.floor(r() * 4) * 10
-    if (i === wallAt) {
-      wall = x + w + 430
+    if (i === cartAt) gap = 700
+    if (wallsAt.includes(i)) {
+      walls.push(x + w + 430)
+      if (i === wallAt) wall = x + w + 430
       gap = 560
-      checks.push(wall + 140)
+      checks.push(x + w + 570)
     } else if (!watched.includes(i) && !watched.includes(i - 1) && i < n - 1 && r() < 0.5)
       fences.push(x + w + gap / 2)
     x += w + gap
@@ -1347,7 +1406,15 @@ window.nightly = date => {
     guards.push([zones[k][1] + 30, b, b - 40])
     if (zones[k + 2]) checks.push(zones[k + 2][0] + 10)
   }
-  const goal = zones[n - 1][1] + 260
+  // With no stretch to spare, the second wall stands at the end of the road, behind one more
+  // cover, and the wheat is behind it
+  let goal = zones[n - 1][1] + 260
+  if (feat.includes('w') && wall2At < 0) {
+    zones.push([goal, goal + 130, r2() < 0.5 ? 'cyp' : 'hedge'])
+    walls.push(goal + 560)
+    checks.push(goal + 700)
+    goal += 860
+  }
   // What is behind each doorway. Drawn last, so the road itself is laid out as it always was
   const rooms = {}
   zones.forEach((z, i) => {
@@ -1363,26 +1430,106 @@ window.nightly = date => {
             ? ['purse', 5 + pay]
             : ['guard', 10 + pay]
   })
+  // Lamps: up to two doorways are lit and hide nobody until the lamp is shot out or its hood is
+  // knocked down. Never the cover either side of the wall or of the cart's road, and never the
+  // cover a guard is waited for in
+  const lamps = [],
+    tips = [
+      [0, ''],
+      [walls[0] - 130, 'No way over the wall. Call your animal.'],
+      [walls[0] + 90, 'Color ruins the dark. Wait for it to fade.'],
+      [walls[0] + 440, ''],
+    ]
+  // A tip for each newer piece, cleared a little way on. One that would fall among a wall's own
+  // tips waits until they are done. The mark says which pieces it is about: 2 is a wall
+  const say = (at, text, mark = 1) => {
+    for (const q of walls) if (at > q - 480 && at < q + 441) at = q + 441
+    tips.push([at, text, mark], [at + 340, '', mark])
+  }
+  if (walls[1])
+    tips.push(
+      [walls[1] - 130, 'Another one. Your animal needs a rest between calls.', 2],
+      [walls[1] + 210, '', 2]
+    )
+  if (v2) {
+    zones.forEach((z, i) => {
+      if (
+        z[2] === 'arch' &&
+        lamps.length < 2 &&
+        !inHall(i) &&
+        ![wallAt, wallAt + 1, wall2At, wall2At + 1, cartAt, cartAt + 1].includes(i) &&
+        // nor the cover at either end of a guard's road: he has to be waited for in the dark
+        !watched.includes(i) &&
+        !watched.includes(i - 1) &&
+        r2() < 0.9
+      )
+        lamps.push(i)
+    })
+    if (lamps.length)
+      say(zones[lamps[0]][0] - 250, 'A lamp in the doorway. Shoot it, or jump at it from under it.')
+    if (cartAt >= 0)
+      say(
+        zones[cartAt][0] - 60,
+        'A covered cart on the road. Walk inside it and it rolls with you.'
+      )
+  }
+  // the cart is placed before the ballroom renumbers the covers
+  const carts = cartAt >= 0 ? [[zones[cartAt][1] + 110, zones[cartAt + 1][0] - 180]] : []
+  // The ballroom. Its four covers become masked rabbits, so every hiding place the road had is
+  // still one. A guest stands in each gap between them: two are foxes, who give him away if he
+  // stops beside them, and one more is a rabbit
+  let hall = null,
+    foxes = null,
+    fenced = fences
+  if (hallAt >= 0) {
+    const kind = Math.floor(r2() * 3),
+      at = i => (i <= hallAt ? i : i > hallAt + 3 ? i + 3 : hallAt + (i - hallAt) * 2),
+      old = zones.slice(),
+      was = { ...rooms },
+      lit = lamps.slice()
+    hall = [old[hallAt][0] - 110, old[hallAt + 3][1] + 110]
+    zones.length = 0
+    foxes = []
+    old.forEach((z, i) => {
+      zones.push(inHall(i) ? [z[0], z[1], 'guest'] : z)
+      if (i >= hallAt && i < hallAt + 3) {
+        const m = Math.round((z[1] + old[i + 1][0]) / 2)
+        zones.push([m - 60, m + 60, 'guest'])
+        if (i - hallAt !== kind) foxes.push(zones.length - 1)
+      }
+    })
+    for (const k of Object.keys(rooms)) delete rooms[k]
+    for (const k of Object.keys(was)) if (!inHall(+k)) rooms[at(+k)] = was[k]
+    lamps.length = 0
+    lamps.push(...lit.map(at))
+    fenced = fences.filter(f => f < hall[0] - 40 || f > hall[1] + 40)
+    say(hall[0] - 200, 'A ballroom. Hide by a guest whose shadow has long ears.')
+    say(hall[0] + 150, 'Short ears and a tail in the shadow: a fox. Do not stop beside her.')
+  }
+  tips.sort((a, b) => a[0] - b[0])
+  walls.sort((a, b) => a - b)
   return {
     name: 'Tonight\'s job',
     date,
+    feat,
+    v2,
+    ...(hall ? { hall, foxes } : {}),
+    lamps,
+    hoods: true,
+    carts,
     rooms,
     end: goal + 215,
     goal: { x: goal, kind: 'wheat' },
     zones,
     guards,
-    fences,
+    fences: fenced,
     checks: [...new Set(checks)].sort((a, b) => a - b),
     wall,
-    crow: { bars: [wall], keys: [[wall - 220, -400]] },
+    walls,
+    crow: { bars: walls, keys: walls.map(q => [q - 220, -400]) },
     lady: wall - 240,
     boar: true,
     unlock: { jump: 0, shoot: 0, boar: 0 },
-    tips: [
-      [0, ''],
-      [wall - 130, 'No way over the wall. Call your animal.'],
-      [wall + 90, 'Color ruins the dark. Wait for it to fade.'],
-      [wall + 440, ''],
-    ],
+    tips,
   }
 }
