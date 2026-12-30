@@ -1323,6 +1323,10 @@ for (const [name, steps] of CHAPTER_LIST) {
 
 // Tonight's job is built from the date, so every player gets the same one that night.
 // The same code runs on the server when it checks a score.
+// From this night on, a night can also have lamps, a covered cart on a long road, and spring guns.
+// Earlier nights are built exactly as before, so a copy of the game that has not updated yet and
+// the server still agree on them. Move the date later if this ships after it.
+window.NIGHT2 = '2027-01-08'
 window.nightly = date => {
   let h = 2166136261
   for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
@@ -1330,6 +1334,13 @@ window.nightly = date => {
     h = (Math.imul(h, 1664525) + 1013904223) >>> 0
     return h / 4294967296
   }
+  // the newer pieces draw their own numbers, so the road above them is laid out as it always was
+  let h2 = Math.imul(h ^ 0x9e3779b9, 16777619) >>> 0
+  const r2 = () => {
+    h2 = (Math.imul(h2, 1664525) + 1013904223) >>> 0
+    return h2 / 4294967296
+  }
+  const v2 = date >= window.NIGHT2
   const n = 9 + Math.floor(r() * 3),
     wallAt = 4 + Math.floor(r() * 2),
     zones = [],
@@ -1350,12 +1361,16 @@ window.nightly = date => {
       )
         watched.push(k)
   watched.sort((a, b) => a - b)
+  // On three nights in five, one guarded stretch is a long open road with a covered cart on it.
+  // The cart is the only cover there: he walks inside it and it rolls with him
+  const cartAt = v2 && r2() < 0.6 ? watched[Math.floor(r2() * watched.length)] : -1
   let x = 400,
     wall = 0
   for (let i = 0; i < n; i++) {
     const w = 120 + Math.floor(r() * 3) * 10
     zones.push([x, x + w, ['cyp', 'hedge', 'arch'][Math.floor(r() * 3)]])
     let gap = 250 + Math.floor(r() * 4) * 10
+    if (i === cartAt) gap = 700
     if (i === wallAt) {
       wall = x + w + 430
       gap = 560
@@ -1385,9 +1400,51 @@ window.nightly = date => {
             ? ['purse', 5 + pay]
             : ['guard', 10 + pay]
   })
+  // Lamps: up to two doorways are lit and hide nobody until the lamp is shot out or its hood is
+  // knocked down. Never the cover either side of the wall or of the cart's road, and never the
+  // cover a guard is waited for in
+  const lamps = [],
+    tips = [
+      [0, ''],
+      [wall - 130, 'No way over the wall. Call your animal.'],
+      [wall + 90, 'Color ruins the dark. Wait for it to fade.'],
+      [wall + 440, ''],
+    ]
+  if (v2) {
+    zones.forEach((z, i) => {
+      if (
+        z[2] === 'arch' &&
+        lamps.length < 2 &&
+        ![wallAt, wallAt + 1, cartAt, cartAt + 1].includes(i) &&
+        // nor the cover at either end of a guard's road: he has to be waited for in the dark
+        !watched.includes(i) &&
+        !watched.includes(i - 1) &&
+        r2() < 0.9
+      )
+        lamps.push(i)
+    })
+    // a tip for the first lamp and for the cart, each cleared a little way on
+    // a tip that would fall among the wall's own tips waits until they are done
+    const say = (at, text) => {
+      if (at > wall - 480 && at < wall + 441) at = wall + 441
+      tips.push([at, text, 1], [at + 340, '', 1])
+    }
+    if (lamps.length)
+      say(zones[lamps[0]][0] - 250, 'A lamp in the doorway. Shoot it, or jump at it from under it.')
+    if (cartAt >= 0)
+      say(
+        zones[cartAt][0] - 60,
+        'A covered cart on the road. Walk inside it and it rolls with you.'
+      )
+    tips.sort((a, b) => a[0] - b[0])
+  }
   return {
     name: 'Tonight\'s job',
     date,
+    v2,
+    lamps,
+    hoods: true,
+    carts: cartAt >= 0 ? [[zones[cartAt][1] + 110, zones[cartAt + 1][0] - 180]] : [],
     rooms,
     end: goal + 215,
     goal: { x: goal, kind: 'wheat' },
@@ -1400,11 +1457,6 @@ window.nightly = date => {
     lady: wall - 240,
     boar: true,
     unlock: { jump: 0, shoot: 0, boar: 0 },
-    tips: [
-      [0, ''],
-      [wall - 130, 'No way over the wall. Call your animal.'],
-      [wall + 90, 'Color ruins the dark. Wait for it to fade.'],
-      [wall + 440, ''],
-    ],
+    tips,
   }
 }

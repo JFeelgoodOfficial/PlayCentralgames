@@ -334,11 +334,15 @@
       const inZone =
         LV.zones.some((z, i) => !lit(LV, i) && P.x > z[0] + 8 && P.x < z[1] - 8) ||
         s.carts.some(c => P.x > c.x + 8 && P.x < c.x + c.w - 8)
+      // which way he has to turn to face the guard. He turns as a person does, with a key, so
+      // the turn is in the recording and the run plays back the same
+      let face = 0
       if (e && !P.dead) {
         const gap = e.x - P.x,
-          barred = s.walls.some(q => q.up && (q.x - P.x) * (q.x - e.x) < 0)
+          barred = s.walls.some(q => q.up && (q.x - P.x) * (q.x - e.x) < 0),
+          toward = Math.sign(gap) || 1
         move = inZone ? 1 : 0 // stand in the open and let him shoot
-        if (P.on === 0) P.dir = Math.sign(gap) || 1
+        if (P.on === 0 && P.dir !== toward) face = toward
         if ((e.paid || 0) >= 2 && !inZone) {
           // two bullets dodged. Shoot him, or with no bullets left, land on him between his shots
           // a lit lamp between them would take the bullet
@@ -347,7 +351,7 @@
             return lit(LV, i) && (x - P.x) * (x - e.x) < 0
           })
           if ((P.ammo > 0 && !lamp) || barred || gap < 0) {
-            if (P.on === 0 && P.aim <= 0.35 && P.ammo > 0) w.shoot()
+            if (P.on === 0 && P.aim <= 0.35 && P.ammo > 0 && P.dir === toward) w.shoot()
           } else if (rush === e) move = 1
           else {
             // no clear shot. Stand one jump away, and take the jump over his next bullet on to him
@@ -400,6 +404,8 @@
       crow(w, s)
       w.key.right = move && !P.dead ? 1 : 0
       w.key.left = (crowd || back) && !rush && e.x > P.x && P.x > 60 ? 1 : 0
+      // one step of a key turns him. He moves less than a unit
+      if (face && !w.key.right && !w.key.left && !P.dead) w.key[face > 0 ? 'right' : 'left'] = 1
       fences(w, s)
       walk(w)
     }

@@ -249,7 +249,7 @@ Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge.
 - Diane and Dot are only drawn in missions and in the house. Diane has no aiming pose. Neither appears in rides.
 - Dot's rocket is not part of the rule 4 sums. A rocket that takes two guards scores 100, where the unseen and daring routes score 350 a guard.
 - The ballroom has no score for sorting guests. Foxes are only a hazard.
-- The daring automated player turns Joey to face a guard by writing to the game (`P.dir` in `tests/warbunny-bots.js`), which no key press records. A daring run played again from its inputs can therefore score differently (seen on 2027-01-11 with the boar: 2,100 live, 1,050 replayed). A person cannot do this, so it is a fault in the test player, not the game. Replays are checked with the unseen player only.
+- The daring automated player used to turn Joey to face a guard by writing to the game, which no key press records, so some of its runs scored differently when played again (2,100 live, 1,050 replayed on 2027-01-11 with the boar). It now turns with one step of a key. The game was never at fault: a person cannot turn without a key.
 - Upgrades do not count on tonight's job. The owner has not confirmed this choice.
 - Of the outline's habits, only three are built: the boar naps in his bed, the crow shoves furniture, and the octopus goes back to its bucket.
 - The outline's daily gifts from animals are not built.
@@ -288,6 +288,20 @@ Tonight's job was already built from the date (`window.nightly` in `levels.js`):
 `NIGHT` lists the eleven animals the card can offer and the replay accepts. The wolf is still for chases only. The building starts 80 before the wall so the deer can be called from the last hiding place; any farther and it is out of the deer's reach.
 
 Both automated players were run on 365 nights of 2027 with each of the five new animals: the unseen one was never seen, the daring one was never hit. A test repeats this for twelve nights on every push.
+
+## Lamps, a cart road and spring guns on tonight's job (built)
+
+Asked for by the owner. All three come from the date, in `window.nightly`, and use the rules the chapters already had.
+
+- **Lamps.** Up to two doorways are lit and hide nobody until the lamp is shot out or its hood is knocked down by jumping at it. A lamp is never in the cover at either end of a guard's road, nor either side of the wall or the cart's road. About four nights in ten have one.
+- **Cart road.** On six nights in ten, one guarded stretch is 700 wide where the others are 250 to 280, with a covered cart on it as the only cover. He walks inside it and it rolls with him.
+- **Spring guns.** They stop everyone but the pangolin, so they are the pangolin's wall: bring it on a newer night and guns stand where the brick wall would. Before, the pangolin found no wall there.
+
+These start on the night named by `NIGHT2` in `levels.js` (2027-01-08). Earlier nights are built as before. The reason is the offline copy: a phone that has not fetched the new code yet would play the old layout while the server checked the new one, and its run would be refused. **If this ships after that date, move the date to a few days past the day it ships.**
+
+Why lamps are kept off a guard's road: with a lamp there, both automated players failed on a handful of nights in a year. The unseen one was spotted, and the daring one ran out of bullets and stood facing a guard for good. With the rule, both players finish all 365 nights from 2027-01-08 with each of the eleven animals. A test repeats ten of those nights on every push.
+
+Not done: the ballroom, more than one wall, and lamps that matter to a guard's road. A night is still one road.
 
 ## Maren (built)
 

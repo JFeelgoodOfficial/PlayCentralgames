@@ -226,9 +226,11 @@
       // the octopus, a gate for the bear, a boulder for the ram, a chained bridge for the beetle,
       // and a building for the deer to leap. Nothing else about the night changes.
       const alt = pal === 'crow' && LV.crow,
-        none = flow < 0 && AID[pal],
+        // the pangolin used to find no wall. On the newer nights spring guns stand there for it
+        guns = flow < 0 && LV.v2 && pal === 'pangolin',
+        none = flow < 0 && AID[pal] && !guns,
         night = flow < 0 && LV.wall,
-        swap = night && HELP[pal] && !AID[pal] ? HELP[pal].kind : '',
+        swap = night && HELP[pal] && (!AID[pal] || guns) ? HELP[pal].kind : '',
         leap = night && pal === 'deer',
         door = (k, list) => (swap === k ? [LV.wall] : list || []),
         brick = alt || none || swap || leap ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
@@ -252,7 +254,7 @@
         ...door('heavy', LV.heavy).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
         ...door('rock', LV.rocks).map(x => ({ x, w: 110, up: true, kind: 'rock' })),
         ...door('chain', LV.chains).map(x => ({ x, w: 30, up: true, kind: 'chain' })),
-        ...(LV.guns || []).map(x => ({ x, w: 40, up: true, kind: 'fire', see: true })),
+        ...door('fire', LV.guns).map(x => ({ x, w: 40, up: true, kind: 'fire', see: true })),
       ].sort((a, b) => a.x - b.x)
       carts = (LV.carts || []).map(([x, max]) => ({ x, max, w: 150 }))
       picks = ((alt ? alt.keys : LV.keys) || []).map(([x, y]) => ({ x, y }))
@@ -2048,12 +2050,18 @@
       return pick(NIGHT.filter(has), job)
     if (!k) who = 'joey'
     pal = k || 'boar'
-    if (AID[pal]) TIPS = [[0, AID[pal].tip]]
-    else if (pal === 'deer' || HELP[pal]) {
-      // the tip at the wall names what stands there tonight
-      const say = pal === 'deer' ? 'A building blocks the road. Call the deer.' : HELP[pal].say
-      TIPS = LV.tips.map(q => (q[1].startsWith('No way over') ? [q[0], say] : q))
-    }
+    // the tip at the wall names what stands there tonight. An animal that finds no wall is told
+    // what it does instead, and keeps the night's tips about lamps and the cart
+    const guns = LV.v2 && pal === 'pangolin',
+      say =
+        pal === 'deer'
+          ? 'A building blocks the road. Call the deer.'
+          : HELP[pal] && (!AID[pal] || guns)
+            ? HELP[pal].say
+            : ''
+    if (AID[pal] && !guns) TIPS = [[0, AID[pal].tip], ...LV.tips.filter(q => q[2])]
+    else if (say) TIPS = LV.tips.map(q => (q[1].startsWith('No way over') ? [q[0], say] : q))
+    if (guns) TIPS = [[0, AID[pal].tip], [300, ''], ...TIPS.slice(1)].sort((a, b) => a[0] - b[0])
     mode = 'play'
     reset(true)
     rec = { date: date || 'first', n: 0, ev: [], left: false, right: false }
@@ -6591,6 +6599,7 @@
       requestAnimationFrame(loop)
       if (location.hash === '#test' || window.WB_HEADLESS)
         window.__wb = {
+          NIGHT,
           petAt,
           get mates() {
             return mates().map(m => m[0])

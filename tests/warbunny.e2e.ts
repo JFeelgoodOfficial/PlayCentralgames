@@ -2618,8 +2618,8 @@ test("tonight's job can be done with the deer, octopus, bear, ram or beetle", as
           const b = (window as any)[bot](w)
           const rec = JSON.parse(JSON.stringify(w.rec))
           const score = w.total()
-          // the unseen player's run is played again from its inputs, as the server does
-          const again = bot === 'wbGhost' ? w.replay(rec) : { done: true, score }
+          // each run is played again from its inputs, as the server does
+          const again = w.replay(rec)
           out.push({
             id: `${pal} ${date} ${bot}`,
             ok:
@@ -2668,5 +2668,108 @@ test("tonight's job can be done with the deer, octopus, bear, ram or beetle", as
     'owl',
     'lynx',
   ])
+  expect(errors).toEqual([])
+})
+
+test('newer nights have lamps, a cart road and spring guns, and older nights are as they were', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const night = (window as any).nightly
+    ;(window as any).__stop = 1
+    const day = (from: string, i: number) =>
+      new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10)
+    // the night before the change has none of it
+    const old = night(day((window as any).NIGHT2, -1))
+    let lamps = 0,
+      carts = 0
+    const unfair: string[] = []
+    for (let i = 0; i < 200; i++) {
+      const d = day((window as any).NIGHT2, i),
+        L = night(d)
+      lamps += L.lamps.length ? 1 : 0
+      carts += L.carts.length
+      const ends = L.guards.flatMap((g: number[]) =>
+        L.zones.map((z: any[], k: number) => (z[1] > g[0] - 60 && z[0] < g[1] ? k : -1))
+      )
+      const wallAt = L.zones.findIndex((z: any[]) => z[1] === L.wall - 430)
+      // a lamp is in a doorway, away from every guard's road and from the wall
+      if (
+        L.lamps.length > 2 ||
+        L.lamps.some(
+          (k: number) =>
+            L.zones[k][2] !== 'arch' || ends.includes(k) || k === wallAt || k === wallAt + 1
+        )
+      )
+        unfair.push(d + ' lamp')
+      // a cart stands on a long road, has room to roll, and a guard walks that road
+      for (const [x, max] of L.carts) {
+        const k = L.zones.findIndex((z: any[]) => z[1] === x - 110),
+          road = L.zones[k + 1][0] - L.zones[k][1]
+        if (road !== 700 || max - x < 300 || !L.guards.some((g: number[]) => g[0] === x - 80))
+          unfair.push(d + ' cart')
+      }
+    }
+    // both players, every animal, on nights that between them have every new piece
+    const out: any[] = []
+    let withLamp = 0,
+      withCart = 0
+    for (let i = 53; i < 63; i++) {
+      const date = day((window as any).NIGHT2, i),
+        L0 = night(date)
+      withLamp += L0.lamps.length ? 1 : 0
+      withCart += L0.carts.length
+      for (const pal of w.NIGHT)
+        for (const bot of ['wbGhost', 'wbDare']) {
+          w.home.pals = [pal]
+          w.job(pal, date)
+          const b = (window as any)[bot](w)
+          const rec = JSON.parse(JSON.stringify(w.rec))
+          const score = w.total()
+          const again = w.replay(rec)
+          const ok =
+            b.done &&
+            (bot === 'wbGhost' ? b.stats.seen === 0 : b.stats.hits === 0) &&
+            again.done &&
+            again.score === score
+          if (!ok) out.push(`${pal} ${date} ${bot}`)
+        }
+    }
+    // the pangolin: spring guns at the wall on a newer night, no wall on an older one
+    w.home.pals = ['pangolin']
+    w.job('pangolin', day((window as any).NIGHT2, 5))
+    const guns = w.s.walls.map((q: any) => q.kind)
+    w.job('pangolin', day((window as any).NIGHT2, -1))
+    const before = w.s.walls.length
+    return {
+      old: { v2: old.v2, lamps: old.lamps, carts: old.carts, tips: old.tips.length },
+      lamps,
+      carts,
+      unfair,
+      out,
+      withLamp,
+      withCart,
+      guns,
+      before,
+      pals: w.NIGHT.length,
+    }
+  })
+  expect(r.old).toEqual({ v2: false, lamps: [], carts: [], tips: 4 })
+  // most nights have a cart road, and a good share have a lamp
+  expect(r.carts).toBeGreaterThan(90)
+  expect(r.lamps).toBeGreaterThan(50)
+  expect(r.unfair).toEqual([])
+  expect(r.pals).toBe(11)
+  expect(r.withLamp).toBeGreaterThan(0)
+  expect(r.withCart).toBeGreaterThan(0)
+  expect(r.out).toEqual([])
+  expect(r.guns).toEqual(['fire'])
+  expect(r.before).toBe(0)
   expect(errors).toEqual([])
 })
