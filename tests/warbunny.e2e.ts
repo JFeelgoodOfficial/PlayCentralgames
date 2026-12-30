@@ -145,17 +145,17 @@ test('conversations show one line at a time, with a speaker, Back and a goal', a
   await open(page)
   await page.click('#go')
   await page.click('#skip')
-  await expect(page.locator('#count')).toHaveText('1 of 14')
+  await expect(page.locator('#count')).toHaveText('1 of 15')
   await expect(page.locator('#back')).toBeDisabled()
   await page.click('#next')
   await expect(page.locator('#who')).toHaveText('Florian')
   await expect(page.locator('#face')).toBeVisible()
   await page.click('#back')
-  await expect(page.locator('#count')).toHaveText('1 of 14')
+  await expect(page.locator('#count')).toHaveText('1 of 15')
   // one of the lines says what Joey is paid in
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 13; i++) {
     await page.click('#next')
-    if (i === 9)
+    if (i === 10)
       await expect(page.locator('#say')).toHaveText('We pay in coin. A cleaner job pays more.')
   }
   await page.click('#next')
@@ -2497,4 +2497,90 @@ test('in a chase Joey wears his red, and nothing else there is red', async ({ pa
   expect(r.dressed).toBeGreaterThan(r.bare + 30)
   expect(r.level).toBeLessThan(12)
   expect(errors).toEqual([])
+})
+
+test('every animal in the house can be petted, and each one visits every floor', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  const all = [
+    'crow',
+    'wolf',
+    'deer',
+    'octopus',
+    'bear',
+    'ram',
+    'beetle',
+    'falcon',
+    'pangolin',
+    'owl',
+    'lynx',
+  ]
+  const r = await page.evaluate(pals => {
+    const w = (window as any).__wb
+    Object.assign(w.home, { floors: 4, done: 1, chap: 11, fox: 'home', pals, own: ['petbed'] })
+    w.goHome()
+    ;(window as any).__stop = 1
+    const tip = document.getElementById('tip')!.textContent
+    const kinds = w.mates.map((o: any) => o.k || 'crow').sort()
+    // twelve minutes of the house. Note the floor each one is on
+    const seen: Record<string, Set<number>> = {}
+    for (let i = 0; i < 60 * 720; i++) {
+      w.step(1 / 60)
+      for (const o of w.mates) {
+        const f = o.f !== undefined ? o.f : Math.max(0, Math.min(3, Math.floor(-(o.y - 30) / 250)))
+        ;(seen[o.k || 'crow'] = seen[o.k || 'crow'] || new Set()).add(f)
+      }
+    }
+    // pet each of them where it stands
+    const liked: Record<string, number> = {}
+    for (const o of w.mates) {
+      // move the others out of the way, so the tap can only land on this one
+      const rest = w.mates.filter((m: any) => m !== o),
+        xs = rest.map((m: any) => m.x)
+      for (const m of rest) m.x = -5000
+      const [, x, y] = w.reach.find((q: any) => q[0] === o)
+      liked[o.k || 'crow'] = w.petAt(x, y - 20) === o ? o.hop : 0
+      rest.forEach((m: any, i: number) => (m.x = xs[i]))
+    }
+    return {
+      tip,
+      kinds,
+      floors: Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, v.size])),
+      liked,
+      miss: w.petAt(-900, -40),
+    }
+  }, all)
+  expect(r.tip).toBe('Tap any animal to pet it.')
+  expect(r.kinds).toEqual([...all, 'boar', 'foxc'].sort())
+  for (const k of r.kinds) {
+    expect(r.floors[k], k + ' floors').toBe(4)
+    expect(r.liked[k], k + ' petted').toBeCloseTo(0.4, 5)
+  }
+  // a tap where nobody stands pets nobody
+  expect(r.miss).toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('a tap on the screen pets the animal under it and hearts rise', async ({ page }) => {
+  await open(page)
+  const at = await page.evaluate(() => {
+    const w = (window as any).__wb
+    Object.assign(w.home, { floors: 1, done: 1, chap: 3, pals: ['crow', 'wolf'] })
+    w.goHome()
+    for (let i = 0; i < 30; i++) w.step(1 / 60)
+    w.draw()
+    const wolf = w.mates.find((o: any) => o.k === 'wolf')
+    return w.spot(wolf.x, -50)
+  })
+  await page.mouse.click(at[0], at[1])
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const by = (k: string) => w.mates.find((o: any) => o.k === k)
+    return { wolf: by('wolf').hop, boar: by('boar').hop }
+  })
+  expect(r.wolf).toBeGreaterThan(0)
+  expect(r.boar).toBeFalsy()
 })

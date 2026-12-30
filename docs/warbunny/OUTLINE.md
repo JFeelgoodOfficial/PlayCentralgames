@@ -43,7 +43,7 @@ The player is not told any of this at the start. The film before Chapter 1 says 
 | Joey Laurent | | He did carry the grain. For twelve years he has told it as if he never touched a sack |
 | Lucan Hob | Like an older brother, until he testified | He saw what he said he saw, and never asked who gave the order |
 | Dot Calloway | Stranger, then friend. They meet when she nearly blows him up | She fought for Venholm, and the rocket that killed her squad came from the same crate as her own |
-| Florian and Maren | They hire him because he owes nothing to either house | They met at the ball in masks and fell in love before learning each other’s names |
+| Florian and Maren | They hire him because he owes nothing to either house | They met at the ball in masks and fell in love before learning each other’s names. Maren is a fox. Wrena sold her the long ears when she was nine. She told Florian at their second dance, and he asked her to marry him anyway |
 | Countess Wrena | The reason he became a thief | The grain, the ledger and the ears |
 
 Diane carries the lovers’ letters inside the lining of the masks she delivers. She is the one who tells them to hire Joey.
@@ -55,7 +55,7 @@ Diane carries the lovers’ letters inside the lining of the masks she delivers.
 3. **Chapter 6:** the ledger proves Wrena hid the grain. Joey turns one more page, stops and shuts the book. Diane confesses about the ears.
 4. **Chapter 7:** Dot recognizes a crate number in the ledger and joins them.
 5. **Chapter 10:** Hob catches Joey and reads the ledger, including the line Joey shut the book on: forty sacks, carried by J. Laurent. Each of them told half of that night. Hob lets him go.
-6. **Chapter 11:** nobody believes a thief when he unmasks Wrena. Florian and Maren take off their own masks and stand together to back him, which exposes them too. Hob lowers his rifle and tells the room the half he left out: who sent the boy.
+6. **Chapter 11:** nobody believes a thief when he unmasks Wrena. Florian and Maren take off their own masks and stand together to back him, which exposes them too. When the room turns on Wrena for being a fox, Maren takes off her own ears: the crime is in the ledger, not on anyone’s head. She has nothing to gain by it. The player then decides about Wrena, knowing the valley will treat Maren the same way. Hob lowers his rifle and tells the room the half he left out: who sent the boy.
 
 ## Chapters and the rescue chain
 
@@ -81,6 +81,8 @@ Two animals sit outside the chain and answer to how you play. No chapter require
 - **Lynx:** dodge 25 bullets and stomp 10 guards. It makes your landings silent and your jumps longer.
 
 In the final chapter you unmask Countess Wrena in front of both houses. Players then choose whether to cage her or bring her home, and the choice decides whether a fox lives in the house.
+
+Each answer costs something. Cage her, and the war ends with the wheat shared, but Venholm will not take a fox back: Florian and Maren marry on the road, with no house. Bring her home, and Maren walks out in her own ears to a wedding, but the two houses are still shouting and the peace may not hold.
 
 ## How a mission plays
 
@@ -120,7 +122,7 @@ The house is a cutaway tower the player walks around in, bought floor by floor w
 
 - **Floors:** start with one room, the Hall. Each new floor is a named room (Washroom, Bedroom, Attic, Kitchen, Workshop), costs more than the last and makes the tower taller for good.
 - **Furniture:** black, white and red. Red is allowed at home only; on a job the animals stay the only color. It never affects missions. Each room has its own pieces. Wallpaper, floors and curtains are bought once for the whole house.
-- **Animals:** each rescued animal moves in, wanders between floors and has a habit. The octopus takes the bathtub, the owl claims the attic, and the crow moves your things.
+- **Animals:** each rescued animal moves in, wanders between floors and has a habit. Tap any of them to pet it. The octopus takes the bathtub, the owl claims the attic, and the crow moves your things.
 - **Daily visit:** animals leave small gifts of coins or furniture. Missing a day costs nothing.
 
 Coins also pay for upgrades:

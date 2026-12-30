@@ -251,12 +251,26 @@ Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge.
 - The ballroom has no score for sorting guests. Foxes are only a hazard.
 - The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job.
 - Upgrades do not count on tonight's job. The owner has not confirmed this choice.
-- Animals in the house stand still. The outline's wandering and habits are built only for the boar, crow and octopus.
+- Of the outline's habits, only three are built: the boar naps in his bed, the crow shoves furniture, and the octopus goes back to its bucket.
 - The outline's daily gifts from animals are not built.
 - The wagon in Chapter 10 is scenery: it rolls ahead of him and stops at the goal. It changes no rule.
 - Hob's rifle does not move when he lowers it. He is one image. That job is still boar or crow.
-- In the house the wolf paces. The other animals only breathe.
 - On a phone the conversation panel covers the floor of the house during house scenes.
+
+## Every animal wanders and can be petted (built)
+
+Asked for by the owner. `MATE` in `game.js` has one row per animal. `flock()` builds two lists when the house opens: `herd` (wolf, bear, deer, octopus, ram, pangolin, lynx, and the fox if she was brought home) and `wings` (beetle, falcon, owl). The boar is still `pet` and the crow is still `bird`.
+
+- **Walking.** `roam()` is the boar's old code, used for every animal in `herd`: cross the room, take the stairs up or down, stop a while. In a middle room, up or down is a coin toss. Each starts where the house used to draw it standing.
+- **Flying.** `flit()` sends the falcon and the owl to the floor of any room or back to the roof and the bar. The beetle walks up and down a wall the full height of the house and sometimes flies to the other wall. The crow's beam and floor perches are now in every room.
+- **Petting.** `petAt(x, y)` finds the animal under a tap, nearest to the eye first. It hops and three hearts rise, as the boar's did. A napping boar or octopus wakes.
+- A test runs twelve minutes of the house and checks that all thirteen reach every floor and that each can be petted.
+
+Not done: the pangolin, lynx, fox, owl and octopus are one picture each, so they slide and bob where the others move their legs. Diane and Dot still stand in the Hall.
+
+## Maren (built)
+
+Maren Venholm is a fox. The script plants it three times (her shadow on the hill in `hired`, the other pairs of ears in `ears`, her question to Diane in `last`) and she takes her own ears off in `unmask`. From the moment the lovers step forward there, a fox's shadow is drawn beside them. The two endings now differ: see "Chapters and the rescue chain" in `OUTLINE.md`. The lovers are one picture, so Maren is never drawn without her long ears.
 
 ## The owner's drawn clothes (built)
 
