@@ -2584,3 +2584,89 @@ test('a tap on the screen pets the animal under it and hearts rise', async ({ pa
   expect(r.wolf).toBeGreaterThan(0)
   expect(r.boar).toBeFalsy()
 })
+
+test("tonight's job can be done with the deer, octopus, bear, ram or beetle", async ({ page }) => {
+  test.setTimeout(120000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    ;(window as any).__stop = 1
+    const want: Record<string, string> = {
+      octopus: 'vault',
+      bear: 'heavy',
+      ram: 'rock',
+      beetle: 'chain',
+    }
+    const out: any[] = []
+    for (const pal of ['deer', 'octopus', 'bear', 'ram', 'beetle'])
+      for (let i = 0; i < 12; i++) {
+        const date = new Date(Date.UTC(2027, 2, 1) + i * 864e5).toISOString().slice(0, 10)
+        for (const bot of ['wbGhost', 'wbDare']) {
+          w.home.pals = [pal]
+          w.job(pal, date)
+          const L = w.s.LV
+          // the one wall is the kind this animal gets him past, where the brick wall stands
+          const built =
+            pal === 'deer'
+              ? L.roofs.length === 1 && L.roofs[0][0] < L.wall && w.s.walls.length === 0
+              : w.s.walls.length === 1 &&
+                w.s.walls[0].kind === want[pal] &&
+                w.s.walls[0].x === L.wall
+          const b = (window as any)[bot](w)
+          const rec = JSON.parse(JSON.stringify(w.rec))
+          const score = w.total()
+          // the unseen player's run is played again from its inputs, as the server does
+          const again = bot === 'wbGhost' ? w.replay(rec) : { done: true, score }
+          out.push({
+            id: `${pal} ${date} ${bot}`,
+            ok:
+              built &&
+              b.done &&
+              (bot === 'wbGhost' ? b.stats.seen === 0 : b.stats.hits === 0) &&
+              again.done &&
+              again.score === score,
+          })
+        }
+      }
+    // with the boar again, the wall is brick and no building is left standing
+    w.job('boar', '2027-03-01')
+    const boar = { roofs: w.s.LV.roofs, brick: w.s.walls.length === 1 && w.s.walls[0].brick }
+    // everyone freed: the card offers all eleven
+    w.home.pals = [
+      'crow',
+      'wolf',
+      'deer',
+      'octopus',
+      'bear',
+      'ram',
+      'beetle',
+      'falcon',
+      'pangolin',
+      'owl',
+      'lynx',
+    ]
+    w.job()
+    const card = [...document.querySelectorAll('#pa button')].map(b => (b as HTMLElement).dataset.k)
+    return { bad: out.filter(o => !o.ok).map(o => o.id), n: out.length, boar, card }
+  })
+  expect(r.n).toBe(120)
+  expect(r.bad).toEqual([])
+  expect(r.boar).toEqual({ roofs: null, brick: true })
+  expect(r.card).toEqual([
+    'boar',
+    'crow',
+    'deer',
+    'octopus',
+    'bear',
+    'ram',
+    'beetle',
+    'falcon',
+    'pangolin',
+    'owl',
+    'lynx',
+  ])
+  expect(errors).toEqual([])
+})

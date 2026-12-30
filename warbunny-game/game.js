@@ -222,9 +222,17 @@
       LV.told = []
       // bringing the crow to a level built for it swaps brick walls for locked gates
       // an animal that opens nothing finds the night's wall already down
+      // On tonight's job the one wall is whatever the animal he brought gets him past: a vault for
+      // the octopus, a gate for the bear, a boulder for the ram, a chained bridge for the beetle,
+      // and a building for the deer to leap. Nothing else about the night changes.
       const alt = pal === 'crow' && LV.crow,
         none = flow < 0 && AID[pal],
-        brick = alt || none ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
+        night = flow < 0 && LV.wall,
+        swap = night && HELP[pal] && !AID[pal] ? HELP[pal].kind : '',
+        leap = night && pal === 'deer',
+        door = (k, list) => (swap === k ? [LV.wall] : list || []),
+        brick = alt || none || swap || leap ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
+      if (flow < 0) LV.roofs = leap ? [[LV.wall - 80, LV.wall + 90, 240]] : null
       walls = [
         ...brick.map((x, i) => ({
           x,
@@ -240,10 +248,10 @@
           bars: true,
           see: true,
         })),
-        ...(LV.vaults || []).map(x => ({ x, w: 70, up: true, kind: 'vault' })),
-        ...(LV.heavy || []).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
-        ...(LV.rocks || []).map(x => ({ x, w: 110, up: true, kind: 'rock' })),
-        ...(LV.chains || []).map(x => ({ x, w: 30, up: true, kind: 'chain' })),
+        ...door('vault', LV.vaults).map(x => ({ x, w: 70, up: true, kind: 'vault' })),
+        ...door('heavy', LV.heavy).map(x => ({ x, w: 40, up: true, kind: 'heavy', see: true })),
+        ...door('rock', LV.rocks).map(x => ({ x, w: 110, up: true, kind: 'rock' })),
+        ...door('chain', LV.chains).map(x => ({ x, w: 30, up: true, kind: 'chain' })),
         ...(LV.guns || []).map(x => ({ x, w: 40, up: true, kind: 'fire', see: true })),
       ].sort((a, b) => a.x - b.x)
       carts = (LV.carts || []).map(([x, max]) => ({ x, max, w: 150 }))
@@ -1793,6 +1801,20 @@
     save()
     go(flow + 1)
   }
+  // every animal that can be taken on tonight's job, in the order he frees them
+  const NIGHT = [
+    'boar',
+    'crow',
+    'deer',
+    'octopus',
+    'bear',
+    'ram',
+    'beetle',
+    'falcon',
+    'pangolin',
+    'owl',
+    'lynx',
+  ]
   let picked = null
   function pick(list, then) {
     picked = then
@@ -2020,11 +2042,18 @@
     // automated tests keep the first night's layout unless they name a date
     date = typeof date === 'string' ? date : location.hash === '#test' ? '' : tonight()
     load(date ? (NIGHTS[date] = NIGHTS[date] || window.nightly(date)) : LEVELS.job)
+    // no building stands there until the deer is the one chosen
+    LV.roofs = null
     if (!k && ((home.pals || []).length || home.diane || home.dot))
-      return pick(['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].filter(has), job)
+      return pick(NIGHT.filter(has), job)
     if (!k) who = 'joey'
     pal = k || 'boar'
     if (AID[pal]) TIPS = [[0, AID[pal].tip]]
+    else if (pal === 'deer' || HELP[pal]) {
+      // the tip at the wall names what stands there tonight
+      const say = pal === 'deer' ? 'A building blocks the road. Call the deer.' : HELP[pal].say
+      TIPS = LV.tips.map(q => (q[1].startsWith('No way over') ? [q[0], say] : q))
+    }
     mode = 'play'
     reset(true)
     rec = { date: date || 'first', n: 0, ev: [], left: false, right: false }
@@ -2039,7 +2068,7 @@
       (r.date === 'first' || /^\d{4}-\d\d-\d\d$/.test(r.date)) &&
       typeof r.who === 'string' &&
       Object.prototype.hasOwnProperty.call(WHO, r.who) &&
-      ['boar', 'crow', 'falcon', 'pangolin', 'owl', 'lynx'].includes(r.pal) &&
+      NIGHT.includes(r.pal) &&
       Number.isInteger(r.n) &&
       r.n > 0 &&
       r.n <= 36000 &&

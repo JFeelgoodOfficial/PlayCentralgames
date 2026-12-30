@@ -6,7 +6,7 @@ The game contacts Firebase only when a player opens the board, or when that brow
 
 ## What it does
 
-- Tonight's job is built from the date (`window.nightly` in `levels.js`). Everyone gets the same one. It changes at midnight, Greenwich time.
+- Tonight's job is built from the date (`window.nightly` in `levels.js`). Everyone gets the same one. What stands at its one wall depends on the animal the player brings, so the board holds runs made with different animals. It changes at midnight, Greenwich time.
 - While a player runs tonight's job, the game keeps every input and the step it came on.
 - A signed-in player's inputs go to this site's own server route, `/api/submit-run`, which Vercel runs. It plays them again with the game's own files and writes the score that comes out. The browser never sends a score.
 - The board shows the top 20 for the night. Anyone can read it. Nobody can write to it from a browser.

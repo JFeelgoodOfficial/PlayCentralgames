@@ -126,7 +126,7 @@ The story is complete. For whoever builds accounts and the leaderboard:
   - Lynx: jumps go 18% higher and guards do not notice him in the air. It leaves paint where he calls it and at every landing.
   - Pangolin: walks ahead and stops bullets from the front. Nobody hides beside it. It is also in `HELP`: it rolls into a doorway covered by spring guns (`guns`).
 - **The owl and the lynx** come by how the player plays, counted in `home.ghosts`, `home.dodges` and `home.stomps`: five unseen finishes for the owl, 25 dodges and 10 stomps for the lynx. The end card shows the count.
-- **Tonight's job** offers the boar, crow, falcon, pangolin, owl and lynx. With one of the last four there is no wall.
+- **Tonight's job** offers the boar, crow, falcon, pangolin, owl and lynx. With one of the last four there is no wall. (The deer, octopus, bear, ram and beetle were added later: see "Tonight's job with every animal".)
 - **Upgrades** are in the shop (`UP`, saved in `home.up`): quicker animals, paint that fades sooner, a fifth bullet, a quieter shot, a mask that is slower to spot, a mask that shows a guard's aim sooner. They cost coins only. The fifth bullet pays 50 on both routes, so rule 4 still ties.
 - **The house** has a fourth floor (the attic). The owl and lynx take the highest room, the pangolin sleeps by the door, and the fox lives there if she was brought home.
 
@@ -249,7 +249,7 @@ Seven rooms, stacked: Hall, Washroom, Bedroom, Attic, Kitchen, Workshop, Lounge.
 - Diane and Dot are only drawn in missions and in the house. Diane has no aiming pose. Neither appears in rides.
 - Dot's rocket is not part of the rule 4 sums. A rocket that takes two guards scores 100, where the unseen and daring routes score 350 a guard.
 - The ballroom has no score for sorting guests. Foxes are only a hazard.
-- The deer, octopus, bear, ram and beetle cannot be picked for Tonight's job.
+- The daring automated player turns Joey to face a guard by writing to the game (`P.dir` in `tests/warbunny-bots.js`), which no key press records. A daring run played again from its inputs can therefore score differently (seen on 2027-01-11 with the boar: 2,100 live, 1,050 replayed). A person cannot do this, so it is a fault in the test player, not the game. Replays are checked with the unseen player only.
 - Upgrades do not count on tonight's job. The owner has not confirmed this choice.
 - Of the outline's habits, only three are built: the boar naps in his bed, the crow shoves furniture, and the octopus goes back to its bucket.
 - The outline's daily gifts from animals are not built.
@@ -269,6 +269,25 @@ Asked for by the owner. `MATE` in `game.js` has one row per animal. `flock()` bu
 The owner then asked for a wider house. A room is 520 units wide, where it was 440 (`ROOM`). The stairs moved right by the same 80 (`S0`, `S1`), so the new floor is open ground between the furniture and the stairs. Furniture keeps its place, measured from the left wall. On a narrow screen the house is drawn a little smaller so it still fits from wall to wall.
 
 Not done: the pangolin, lynx, fox, owl and octopus are one picture each, so they slide and bob where the others move their legs. Diane and Dot still stand in the Hall.
+
+## Tonight's job with every animal (built)
+
+Tonight's job was already built from the date (`window.nightly` in `levels.js`): the hiding places, guards, fences, rooms and the place of the one wall all come from it. What stands at the wall now depends on the animal he brings. `reset()` in `game.js` decides it, so the night's layout and the server's replay need no new data:
+
+| Animal                      | What stands at the wall                           |
+| --------------------------- | ------------------------------------------------- |
+| Boar                        | A brick wall                                      |
+| Crow                        | A locked gate, and a key out of reach             |
+| Deer                        | A building, from 80 before the wall to 90 past it |
+| Octopus                     | A vault door                                      |
+| Bear                        | A heavy gate                                      |
+| Ram                         | A boulder                                         |
+| Beetle                      | A chained bridge                                  |
+| Falcon, pangolin, owl, lynx | Nothing                                           |
+
+`NIGHT` lists the eleven animals the card can offer and the replay accepts. The wolf is still for chases only. The building starts 80 before the wall so the deer can be called from the last hiding place; any farther and it is out of the deer's reach.
+
+Both automated players were run on 365 nights of 2027 with each of the five new animals: the unseen one was never seen, the daring one was never hit. A test repeats this for twelve nights on every push.
 
 ## Maren (built)
 
