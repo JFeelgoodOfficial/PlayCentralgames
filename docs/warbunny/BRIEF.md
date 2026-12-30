@@ -266,6 +266,8 @@ Asked for by the owner. `MATE` in `game.js` has one row per animal. `flock()` bu
 - **Petting.** `petAt(x, y)` finds the animal under a tap, nearest to the eye first. It hops and three hearts rise, as the boar's did. A napping boar or octopus wakes.
 - A test runs twelve minutes of the house and checks that all thirteen reach every floor and that each can be petted.
 
+The owner then asked for a wider house. A room is 520 units wide, where it was 440 (`ROOM`). The stairs moved right by the same 80 (`S0`, `S1`), so the new floor is open ground between the furniture and the stairs. Furniture keeps its place, measured from the left wall. On a narrow screen the house is drawn a little smaller so it still fits from wall to wall.
+
 Not done: the pangolin, lynx, fox, owl and octopus are one picture each, so they slide and bob where the others move their legs. Diane and Dot still stand in the Hall.
 
 ## Maren (built)

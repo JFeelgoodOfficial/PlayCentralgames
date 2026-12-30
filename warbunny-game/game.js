@@ -4686,10 +4686,12 @@
   }
 
   // ---------- the house ----------
-  const ROOM = 440,
+  // The owner asked for a wider house, so the animals have room: 520, where it was 440. The stairs
+  // moved right by the same 80, which leaves the new floor open between the furniture and the stairs
+  const ROOM = 520,
     TALL = 250,
-    S0 = 230,
-    S1 = 392 // room width, floor height, stairs run from S0 up to S1
+    S0 = 310,
+    S1 = 472 // room width, floor height, stairs run from S0 up to S1
   // what each floor costs, and the room it holds. New rooms stack on top
   // what each room costs to build. The owner set every new room at 45
   const FLOOR = [0, 45, 45, 45, 45, 45, 45]
@@ -4922,7 +4924,7 @@
     owl: { w: 34, h: 66 },
     crow: { w: 40, h: 60 },
   }
-  const roof = () => [ROOM / 2 - 70, -home.floors * TALL - 52]
+  const roof = () => [ROOM / 2 - 70, -home.floors * TALL - 56]
   const roost = () => [66, -(home.floors - 1) * TALL - 160]
   function flock() {
     const n = home.floors,
@@ -4995,9 +4997,9 @@
         // up or down, whichever there is. In a middle room it is a coin toss
         const up = b.f < home.floors - 1 && (b.f === 0 || rand() < 0.5)
         b.plan = up
-          ? [{ x: S0 }, { s: 1 }, { x: 120 + rand() * 180 }]
-          : [{ x: S1 }, { s: -1 }, { x: 110 + rand() * 200 }]
-      } else b.plan = [{ x: 85 + rand() * 270 }]
+          ? [{ x: S0 }, { s: 1 }, { x: 120 + rand() * (ROOM - 260) }]
+          : [{ x: S1 }, { s: -1 }, { x: 110 + rand() * (ROOM - 240) }]
+      } else b.plan = [{ x: 85 + rand() * (ROOM - 170) }]
     }
   }
   // one of them in the air: to a floor of any room, or back to its own place
@@ -5024,7 +5026,7 @@
         c.ty = -(44 + rand() * (n * TALL - 120))
       } else if (own) [c.tx, c.ty] = c.k === 'owl' ? roost() : roof()
       else {
-        c.tx = 70 + rand() * 300
+        c.tx = 70 + rand() * (ROOM - 140)
         c.ty = -f * TALL - (c.k === 'owl' ? 12 : 0)
       }
       c.t = 4 + rand() * 8
@@ -5258,7 +5260,12 @@
     const base = H - (H < 480 ? 66 : H < W ? 104 : Math.max(112, H * 0.2))
     S = Math.max(
       0.5,
-      Math.min(H / (H < 480 ? 410 : 560), W / 500, (base - 122) / (home.floors * TALL + 108))
+      // a narrow screen still shows the house from wall to wall
+      Math.min(
+        H / (H < 480 ? 410 : 560),
+        W / (ROOM + 60),
+        (base - 122) / (home.floors * TALL + 108)
+      )
     )
     const vw = W / S,
       gy = base / S,
@@ -5384,7 +5391,7 @@
     g.save()
     g.translate(0, -n * TALL - (n > 1 ? (1 - ease) * 340 : 0))
     g.fillStyle = '#000'
-    g.fillRect(330, -92, 34, 70)
+    g.fillRect(ROOM - 110, -92, 34, 70)
     g.beginPath()
     g.moveTo(-44, 4)
     g.lineTo(ROOM / 2, -104)
@@ -5395,7 +5402,7 @@
         const u = (t * 0.22 + i / 4) % 1
         g.globalAlpha = (1 - u) * 0.35
         g.beginPath()
-        g.arc(347 + Math.sin(u * 5 + i) * 12, -98 - u * 90, 6 + u * 16, 0, 7)
+        g.arc(ROOM - 93 + Math.sin(u * 5 + i) * 12, -98 - u * 90, 6 + u * 16, 0, 7)
         g.fill()
       }
     g.restore()

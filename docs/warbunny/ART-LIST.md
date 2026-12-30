@@ -6,7 +6,7 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 
 - **Straight on from the side, flat.** The house is a cutaway, like a doll's house seen from the front. A piece drawn at a slight angle still works, as the sofa, bed and armchair show, but a flat view sits best on the floor line.
 - **One piece per file**, on a see-through background, saved as PNG. Lowercase file name, under 500 KB.
-- **Size:** 4 pixels for each unit in the table. A room is 440 units wide and 250 high. Joey is 192 units tall, ears included.
+- **Size:** 4 pixels for each unit in the table. A room is 520 units wide and 250 high (it was 440 until the owner asked for a wider house). Joey is 192 units tall, ears included.
 - **The bottom edge of the picture is the floor.** Leave no empty space under the feet.
 - **Colour:** black, white, grey and one red (`#c8102d`). The owner allows red at home. Water away from the estate is blue and is drawn in code. No other colour: on a job, colour belongs to the animals.
 - **Parts that move** are separate files: car wheels, clock pendulum, anything that swings or turns.
@@ -72,7 +72,7 @@ What can be bought for the house, written for whoever draws it. Pieces marked "i
 | Fitted kitchen: cupboards, counter and two stools in one picture | kitchen | 236 x 148                        | in the game, owner's picture |
 | Pantry shelves with jars                                         | pantry  | 90 x 190                         | new                          |
 
-## Lounge (top floor, no stairs, so the whole 440 is free)
+## Lounge (top floor, no stairs, so the whole 520 is free)
 
 | Piece               | File   | Units wide x high | Status                       |
 | ------------------- | ------ | ----------------- | ---------------------------- |
