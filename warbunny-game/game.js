@@ -230,11 +230,13 @@
         guns = flow < 0 && LV.v2 && pal === 'pangolin',
         none = flow < 0 && AID[pal] && !guns,
         night = flow < 0 && LV.wall,
+        // every wall of the night is the kind this animal gets him past
+        all = night ? LV.walls || [LV.wall] : [],
         swap = night && HELP[pal] && (!AID[pal] || guns) ? HELP[pal].kind : '',
         leap = night && pal === 'deer',
-        door = (k, list) => (swap === k ? [LV.wall] : list || []),
+        door = (k, list) => (swap === k ? all : list || []),
         brick = alt || none || swap || leap ? [] : LV.walls || (LV.wall ? [LV.wall] : [])
-      if (flow < 0) LV.roofs = leap ? [[LV.wall - 80, LV.wall + 90, 240]] : null
+      if (flow < 0) LV.roofs = leap ? all.map(q => [q - 80, q + 90, 240]) : null
       walls = [
         ...brick.map((x, i) => ({
           x,
@@ -1485,7 +1487,10 @@
     $('on').hidden = true
     // signed in, the run goes to the server, which plays it again before it believes the score
     if (job && rec && !replaying && window.WBOnline)
-      window.WBOnline.finished({ v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }, pts)
+      window.WBOnline.finished(
+        { v: 1, date: rec.date, feat: rec.feat, who, pal, n: rec.n, ev: rec.ev },
+        pts
+      )
     $('again').textContent = job ? 'Play again' : 'Continue'
     $('house2').textContent = job ? 'Go home' : 'Play it again'
     $('end').hidden = false
@@ -2036,18 +2041,27 @@
   // the night everyone shares turns over at midnight, Greenwich time
   const tonight = () => new Date().toISOString().slice(0, 10)
   const NIGHTS = {}
-  function job(k, date) {
+  // Which pieces tonight's job may have for this player. The ballroom and a second wall wait
+  // until he has finished the chapter that shows them
+  const played = id => {
+    const at = FLOW.findIndex(f => f.kind === 'play' && f.id === id)
+    return at >= 0 && chap() >= chapterOf(at)
+  }
+  const pieces = () => 'n' + (played('tower') ? 'w' : '') + (played('ball') ? 'b' : '')
+  function job(k, date, feat) {
     TK = null
     clear()
     size()
     flow = -1
     // automated tests keep the first night's layout unless they name a date
     date = typeof date === 'string' ? date : location.hash === '#test' ? '' : tonight()
-    load(date ? (NIGHTS[date] = NIGHTS[date] || window.nightly(date)) : LEVELS.job)
+    feat = typeof feat === 'string' ? feat : pieces()
+    const id = date + ' ' + feat
+    load(date ? (NIGHTS[id] = NIGHTS[id] || window.nightly(date, feat)) : LEVELS.job)
     // no building stands there until the deer is the one chosen
     LV.roofs = null
     if (!k && ((home.pals || []).length || home.diane || home.dot))
-      return pick(NIGHT.filter(has), job)
+      return pick(NIGHT.filter(has), q => job(q, date, feat))
     if (!k) who = 'joey'
     pal = k || 'boar'
     // the tip at the wall names what stands there tonight. An animal that finds no wall is told
@@ -2059,12 +2073,12 @@
           : HELP[pal] && (!AID[pal] || guns)
             ? HELP[pal].say
             : ''
-    if (AID[pal] && !guns) TIPS = [[0, AID[pal].tip], ...LV.tips.filter(q => q[2])]
+    if (AID[pal] && !guns) TIPS = [[0, AID[pal].tip], ...LV.tips.filter(q => q[2] === 1)]
     else if (say) TIPS = LV.tips.map(q => (q[1].startsWith('No way over') ? [q[0], say] : q))
     if (guns) TIPS = [[0, AID[pal].tip], [300, ''], ...TIPS.slice(1)].sort((a, b) => a[0] - b[0])
     mode = 'play'
     reset(true)
-    rec = { date: date || 'first', n: 0, ev: [], left: false, right: false }
+    rec = { date: date || 'first', feat, n: 0, ev: [], left: false, right: false }
     cam = 0
     pad()
   }
@@ -2077,6 +2091,8 @@
       typeof r.who === 'string' &&
       Object.prototype.hasOwnProperty.call(WHO, r.who) &&
       NIGHT.includes(r.pal) &&
+      // a run from a copy of the game older than the pieces names none
+      (r.feat === undefined || /^n?w?b?$/.test(r.feat)) &&
       Number.isInteger(r.n) &&
       r.n > 0 &&
       r.n <= 36000 &&
@@ -2090,7 +2106,7 @@
     mute = true
     A.setMute(true)
     who = r.who
-    job(r.pal, r.date === 'first' ? '' : r.date)
+    job(r.pal, r.date === 'first' ? '' : r.date, r.feat || '')
     let e = 0
     for (let i = 0; i < r.n && (mode === 'play' || mode === 'room'); i++) {
       for (; e < r.ev.length && r.ev[e][0] <= i; e++) {
@@ -6622,7 +6638,7 @@
             return DR
           },
           get rec() {
-            return rec && { v: 1, date: rec.date, who, pal, n: rec.n, ev: rec.ev }
+            return rec && { v: 1, date: rec.date, feat: rec.feat, who, pal, n: rec.n, ev: rec.ev }
           },
           step,
           draw,

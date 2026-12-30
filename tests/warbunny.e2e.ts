@@ -1412,7 +1412,15 @@ test('13 and up can make an account, gets a made-up name, and a finished job is 
   expect(sent.length).toBe(1)
   expect(sent[0].auth).toBe('Bearer token-u1')
   expect(Object.keys(sent[0].body)).toEqual(['run'])
-  expect(Object.keys(sent[0].body.run).sort()).toEqual(['date', 'ev', 'n', 'pal', 'v', 'who'])
+  expect(Object.keys(sent[0].body.run).sort()).toEqual([
+    'date',
+    'ev',
+    'feat',
+    'n',
+    'pal',
+    'v',
+    'who',
+  ])
   // a chapter of the story is never sent
   await page.evaluate(() => {
     const w = (window as any).__wb
@@ -2671,7 +2679,7 @@ test("tonight's job can be done with the deer, octopus, bear, ram or beetle", as
   expect(errors).toEqual([])
 })
 
-test('newer nights have lamps, a cart road and spring guns, and older nights are as they were', async ({
+test('a night with the newer pieces has lamps, a cart road and spring guns, and one without is as it was', async ({
   page,
 }) => {
   test.setTimeout(120000)
@@ -2683,16 +2691,17 @@ test('newer nights have lamps, a cart road and spring guns, and older nights are
     const w = (window as any).__wb
     const night = (window as any).nightly
     ;(window as any).__stop = 1
+    const FROM = '2027-01-08'
     const day = (from: string, i: number) =>
       new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10)
-    // the night before the change has none of it
-    const old = night(day((window as any).NIGHT2, -1))
+    // a night built for a copy of the game that names no pieces has none of them
+    const old = night(day(FROM, 3))
     let lamps = 0,
       carts = 0
     const unfair: string[] = []
     for (let i = 0; i < 200; i++) {
-      const d = day((window as any).NIGHT2, i),
-        L = night(d)
+      const d = day(FROM, i),
+        L = night(d, 'n')
       lamps += L.lamps.length ? 1 : 0
       carts += L.carts.length
       const ends = L.guards.flatMap((g: number[]) =>
@@ -2721,14 +2730,14 @@ test('newer nights have lamps, a cart road and spring guns, and older nights are
     let withLamp = 0,
       withCart = 0
     for (let i = 53; i < 63; i++) {
-      const date = day((window as any).NIGHT2, i),
-        L0 = night(date)
+      const date = day(FROM, i),
+        L0 = night(date, 'n')
       withLamp += L0.lamps.length ? 1 : 0
       withCart += L0.carts.length
       for (const pal of w.NIGHT)
         for (const bot of ['wbGhost', 'wbDare']) {
           w.home.pals = [pal]
-          w.job(pal, date)
+          w.job(pal, date, 'n')
           const b = (window as any)[bot](w)
           const rec = JSON.parse(JSON.stringify(w.rec))
           const score = w.total()
@@ -2743,9 +2752,9 @@ test('newer nights have lamps, a cart road and spring guns, and older nights are
     }
     // the pangolin: spring guns at the wall on a newer night, no wall on an older one
     w.home.pals = ['pangolin']
-    w.job('pangolin', day((window as any).NIGHT2, 5))
+    w.job('pangolin', day(FROM, 5), 'n')
     const guns = w.s.walls.map((q: any) => q.kind)
-    w.job('pangolin', day((window as any).NIGHT2, -1))
+    w.job('pangolin', day(FROM, 5), '')
     const before = w.s.walls.length
     return {
       old: { v2: old.v2, lamps: old.lamps, carts: old.carts, tips: old.tips.length },
@@ -2771,5 +2780,161 @@ test('newer nights have lamps, a cart road and spring guns, and older nights are
   expect(r.out).toEqual([])
   expect(r.guns).toEqual(['fire'])
   expect(r.before).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test("the ballroom and a second wall come to tonight's job only once their chapters are finished", async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await open(page)
+  await page.addScriptTag({ path: 'tests/warbunny-bots.js' })
+  const r = await page.evaluate(() => {
+    const w = (window as any).__wb
+    const night = (window as any).nightly
+    const FLOW = (window as any).FLOW,
+      CH = (window as any).CHAPTERS
+    ;(window as any).__stop = 1
+    const day = (i: number) => new Date(Date.UTC(2027, 4, 1) + i * 864e5).toISOString().slice(0, 10)
+    // the number of the chapter a level is played in
+    const chapter = (id: string) => {
+      const at = FLOW.findIndex((f: any) => f.kind === 'play' && f.id === id)
+      return CH.filter((c: any) => c.at <= at).length
+    }
+    // what the player's own game asks for at each point in the story
+    const asked: Record<string, string> = {}
+    const ask = (name: string, chap: number) => {
+      w.home.chap = chap
+      w.home.pals = ['boar']
+      w.job('boar', day(0))
+      asked[name] = w.rec.feat
+    }
+    ask('new', 1)
+    ask('before tower', chapter('tower') - 1)
+    ask('after tower', chapter('tower'))
+    ask('before ball', chapter('ball') - 1)
+    ask('after ball', chapter('ball'))
+    // the nights themselves
+    let two = 0,
+      halls = 0
+    const unfair: string[] = []
+    for (let i = 0; i < 200; i++) {
+      const d = day(i),
+        base = night(d, 'n'),
+        L = night(d, 'nwb')
+      if (L.walls.length === 2) two++
+      if (L.hall) halls++
+      // as many guards as the same night without them, so no more points to be had
+      if (L.guards.length !== base.guards.length) unfair.push(d + ' guards')
+      // walls well apart, so the animal has rested
+      if (L.walls[1] - L.walls[0] < 1000) unfair.push(d + ' walls')
+      if (L.hall) {
+        const guests = L.zones
+          .map((z: any[], k: number) => [z, k])
+          .filter(([z]: any) => z[2] === 'guest')
+        // seven guests in the room, two of them foxes, and no wall, cart or lamp inside it
+        if (
+          guests.length !== 7 ||
+          L.foxes.length !== 2 ||
+          guests.some(([z]: any) => z[0] < L.hall[0] || z[1] > L.hall[1]) ||
+          L.foxes.some((k: number) => L.zones[k][2] !== 'guest') ||
+          L.walls.some((q: number) => q > L.hall[0] - 60 && q < L.hall[1] + 60) ||
+          L.carts.some((c: number[]) => c[1] + 150 > L.hall[0] && c[0] < L.hall[1]) ||
+          L.lamps.some((k: number) => L.zones[k][2] !== 'arch') ||
+          Object.keys(L.rooms).some(k => L.zones[+k][2] !== 'arch')
+        )
+          unfair.push(d + ' hall')
+        // every cover the road had is still a cover: the foxes are extra guests
+        if (L.zones.length - L.foxes.length < base.zones.length + 1) unfair.push(d + ' cover')
+      }
+    }
+    // both players, every animal, on nights with everything
+    const out: string[] = []
+    let played = 0,
+      sum = 0,
+      plain = 0
+    for (let i = 0; i < 6; i++)
+      for (const pal of w.NIGHT)
+        for (const bot of ['wbGhost', 'wbDare']) {
+          w.home.pals = [pal]
+          w.job(pal, day(i), 'nwb')
+          const doors = w.s.walls.length,
+            roofs = (w.s.LV.roofs || []).length
+          const b = (window as any)[bot](w)
+          const rec = JSON.parse(JSON.stringify(w.rec))
+          const score = w.total()
+          const again = w.replay(rec)
+          // the same inputs on the night without the pieces are a different night
+          const ok =
+            rec.feat === 'nwb' &&
+            (pal === 'deer'
+              ? roofs === 2
+              : ['falcon', 'owl', 'lynx'].includes(pal) || doors === 2) &&
+            b.done &&
+            (bot === 'wbGhost' ? b.stats.seen === 0 : b.stats.hits === 0) &&
+            again.done &&
+            again.score === score
+          if (!ok) out.push(`${pal} ${day(i)} ${bot}`)
+          played++
+          if (pal === 'boar' && bot === 'wbGhost') {
+            sum += score
+            w.job(pal, day(i), 'n')
+            ;(window as any).wbGhost(w)
+            plain += w.total()
+          }
+        }
+    // a fox in the ballroom gives him away, a rabbit does not
+    let d = 0
+    while (!night(day(d), 'nwb').hall) d++
+    const stand = (fox: boolean) => {
+      w.home.pals = ['boar']
+      w.job('boar', day(d), 'nwb')
+      const L = w.s.LV,
+        k = L.zones.findIndex(
+          (z: any[], i: number) => z[2] === 'guest' && L.foxes.includes(i) === fox
+        )
+      w.s.G.forEach((g: any) => (g.dead = 1))
+      w.s.P.x = (L.zones[k][0] + L.zones[k][1]) / 2
+      for (let i = 0; i < 90; i++) w.step(1 / 60)
+      return L.told.length
+    }
+    // a run that names pieces the game does not know is refused
+    w.job('boar', day(0), 'nwb')
+    ;(window as any).wbGhost(w)
+    const rec = JSON.parse(JSON.stringify(w.rec))
+    const odd = w.replay({ ...rec, feat: 'x' }).why
+    return {
+      asked,
+      two,
+      halls,
+      unfair,
+      out,
+      played,
+      sum,
+      plain,
+      fox: stand(true),
+      rabbit: stand(false),
+      odd,
+    }
+  })
+  expect(r.asked).toEqual({
+    new: 'n',
+    'before tower': 'n',
+    'after tower': 'nw',
+    'before ball': 'nw',
+    'after ball': 'nwb',
+  })
+  expect(r.two).toBe(200)
+  expect(r.halls).toBeGreaterThan(90)
+  expect(r.unfair).toEqual([])
+  expect(r.played).toBe(132)
+  expect(r.out).toEqual([])
+  // the unseen player scores the same with the pieces as without, to within a lamp or two
+  expect(Math.abs(r.sum - r.plain)).toBeLessThanOrEqual(600)
+  expect(r.fox).toBe(1)
+  expect(r.rabbit).toBe(0)
+  expect(r.odd).toBe('bad')
   expect(errors).toEqual([])
 })

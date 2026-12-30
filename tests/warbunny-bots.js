@@ -257,7 +257,13 @@
         // the longer he has waited, the more of a chance he will take
         const dare = Math.min(0.3, 0.08 + waited / 300)
         waited += DT
-        const risk = go ? risky(s, P.x, to, lead, skip) : 9
+        // a walk that ends at the edge of the countess's light means standing there, in the open,
+        // until her back is turned. A guard must not come round in that time either
+        const eye = s.eye,
+          edge = eye && P.x < eye.a - 42 && to > eye.a ? eye.a - 30 : 0
+        const risk = go
+          ? Math.max(risky(s, P.x, to, lead, skip), edge ? risky(s, P.x, edge, lead, skip, 3.5) : 0)
+          : 9
         if (log && go && risk < dare)
           log.last =
             `   plan t=${time.toFixed(1)} ${P.x | 0}->${to} risk=${risk.toFixed(2)} ` +

@@ -297,11 +297,28 @@ Asked for by the owner. All three come from the date, in `window.nightly`, and u
 - **Cart road.** On six nights in ten, one guarded stretch is 700 wide where the others are 250 to 280, with a covered cart on it as the only cover. He walks inside it and it rolls with him.
 - **Spring guns.** They stop everyone but the pangolin, so they are the pangolin's wall: bring it on a newer night and guns stand where the brick wall would. Before, the pangolin found no wall there.
 
-These start on the night named by `NIGHT2` in `levels.js` (2027-01-08). Earlier nights are built as before. The reason is the offline copy: a phone that has not fetched the new code yet would play the old layout while the server checked the new one, and its run would be refused. **If this ships after that date, move the date to a few days past the day it ships.**
+These once started on a fixed date (`NIGHT2`), which had to be moved by hand if the change shipped late. That is gone: see "Which pieces a night has".
 
 Why lamps are kept off a guard's road: with a lamp there, both automated players failed on a handful of nights in a year. The unseen one was spotted, and the daring one ran out of bullets and stood facing a guard for good. With the rule, both players finish all 365 nights from 2027-01-08 with each of the eleven animals. A test repeats ten of those nights on every push.
 
-Not done: the ballroom, more than one wall, and lamps that matter to a guard's road. A night is still one road.
+## Which pieces a night has (built)
+
+A night is built from the date and a short list of pieces, one letter each: `n` (lamps, cart road, spring guns), `w` (a second wall), `b` (a ballroom). `window.nightly(date, feat)` takes the list. With none it builds the night as it was first made.
+
+- The player's game works the list out (`pieces()` in `game.js`): `n` always, `w` once the chapter with the East Tower is finished, `b` once the Masked Ball chapter is finished. The owner asked for the ballroom and the second wall to appear only after the player has met them.
+- A recorded run carries its list (`feat`). The server builds the night from the run's own list, so a phone still on old code, which names no pieces, is checked against the old night and is not refused. No date has to be set when shipping.
+- So two players can have different roads on the same night. The points to be had are kept the same: every version has the same guards, and walls and foxes score nothing. Over 365 nights the unseen automated player averaged 2,275 with `n` and 2,269 with all three, with the boar.
+- A changed copy of the game could claim any list. Each list is a fair night, so this gains nothing.
+
+**A second wall.** It stands where a stretch can be spared: two covers or more from the first wall, with no guard's road beside it. One night in five has such a stretch. On the others it stands at the end of the road behind one more cover, with the wheat behind it. Every wall of a night is the kind the chosen animal gets him past (two vaults for the octopus, two buildings for the deer, two keys for the crow). The falcon, owl and lynx still find none.
+
+**A ballroom.** About half of all nights. Four covers in a row become masked rabbits, so every cover the road had is still one. A guest stands in each of the three gaps: two are foxes, one is a rabbit. The room is kept clear of walls, the cart's road and lamps, and has no fences.
+
+Both automated players finish all 365 nights of 2027 with all three pieces and each of the eleven animals: the unseen one never seen, the daring one never hit, every run replaying to the same score.
+
+The unseen automated player was changed for this. It used to walk to the edge of the countess's light and stand there in the open without asking whether a guard would come round while it waited. On two nights in the year one did. It now allows for the wait. A person can already do this by waiting in cover.
+
+Not done: more than two walls, and a ballroom with guards of its own beyond those the road already had.
 
 ## Maren (built)
 

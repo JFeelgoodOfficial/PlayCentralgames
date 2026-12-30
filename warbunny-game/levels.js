@@ -1323,11 +1323,13 @@ for (const [name, steps] of CHAPTER_LIST) {
 
 // Tonight's job is built from the date, so every player gets the same one that night.
 // The same code runs on the server when it checks a score.
-// From this night on, a night can also have lamps, a covered cart on a long road, and spring guns.
-// Earlier nights are built exactly as before, so a copy of the game that has not updated yet and
-// the server still agree on them. Move the date later if this ships after it.
-window.NIGHT2 = '2027-01-08'
-window.nightly = date => {
+// A night is built from the date and from the pieces the player's game knows, one letter each:
+//   n  lamps, a covered cart on a long road, and spring guns for the pangolin
+//   w  a second wall
+//   b  a ballroom
+// With no letters it is the night as it was first built. A recorded run names its letters, so the
+// server builds the same night whatever copy of the game played it.
+window.nightly = (date, feat = '') => {
   let h = 2166136261
   for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
   const r = () => {
@@ -1340,7 +1342,7 @@ window.nightly = date => {
     h2 = (Math.imul(h2, 1664525) + 1013904223) >>> 0
     return h2 / 4294967296
   }
-  const v2 = date >= window.NIGHT2
+  const v2 = feat.includes('n')
   const n = 9 + Math.floor(r() * 3),
     wallAt = 4 + Math.floor(r() * 2),
     zones = [],
@@ -1364,6 +1366,25 @@ window.nightly = date => {
   // On three nights in five, one guarded stretch is a long open road with a covered cart on it.
   // The cart is the only cover there: he walks inside it and it rolls with him
   const cartAt = v2 && r2() < 0.6 ? watched[Math.floor(r2() * watched.length)] : -1
+  // A second wall, where a stretch can be spared for it: two covers or more from the first, so
+  // the animal has rested, and with no guard's road beside it
+  const spare = []
+  for (let k = 1; k < n - 1; k++)
+    if (Math.abs(k - wallAt) > 1 && watched.every(q => Math.abs(q - k) > 1)) spare.push(k)
+  const wall2At = feat.includes('w') && spare.length ? spare[Math.floor(r2() * spare.length)] : -1,
+    wallsAt = [wallAt, wall2At],
+    walls = []
+  // A ballroom over four covers in a row, clear of every wall and of the cart's road
+  const rooms4 = []
+  for (let a = 0; a < n - 3; a++)
+    if (
+      [a - 1, a, a + 1, a + 2, a + 3].every(j => !wallsAt.includes(j)) &&
+      [a - 1, a, a + 1, a + 2, a + 3].every(j => j !== cartAt)
+    )
+      rooms4.push(a)
+  const hallAt =
+      feat.includes('b') && rooms4.length ? rooms4[Math.floor(r2() * rooms4.length)] : -1,
+    inHall = i => hallAt >= 0 && i >= hallAt && i <= hallAt + 3
   let x = 400,
     wall = 0
   for (let i = 0; i < n; i++) {
@@ -1371,10 +1392,11 @@ window.nightly = date => {
     zones.push([x, x + w, ['cyp', 'hedge', 'arch'][Math.floor(r() * 3)]])
     let gap = 250 + Math.floor(r() * 4) * 10
     if (i === cartAt) gap = 700
-    if (i === wallAt) {
-      wall = x + w + 430
+    if (wallsAt.includes(i)) {
+      walls.push(x + w + 430)
+      if (i === wallAt) wall = x + w + 430
       gap = 560
-      checks.push(wall + 140)
+      checks.push(x + w + 570)
     } else if (!watched.includes(i) && !watched.includes(i - 1) && i < n - 1 && r() < 0.5)
       fences.push(x + w + gap / 2)
     x += w + gap
@@ -1384,7 +1406,15 @@ window.nightly = date => {
     guards.push([zones[k][1] + 30, b, b - 40])
     if (zones[k + 2]) checks.push(zones[k + 2][0] + 10)
   }
-  const goal = zones[n - 1][1] + 260
+  // With no stretch to spare, the second wall stands at the end of the road, behind one more
+  // cover, and the wheat is behind it
+  let goal = zones[n - 1][1] + 260
+  if (feat.includes('w') && wall2At < 0) {
+    zones.push([goal, goal + 130, r2() < 0.5 ? 'cyp' : 'hedge'])
+    walls.push(goal + 560)
+    checks.push(goal + 700)
+    goal += 860
+  }
   // What is behind each doorway. Drawn last, so the road itself is laid out as it always was
   const rooms = {}
   zones.forEach((z, i) => {
@@ -1406,16 +1436,28 @@ window.nightly = date => {
   const lamps = [],
     tips = [
       [0, ''],
-      [wall - 130, 'No way over the wall. Call your animal.'],
-      [wall + 90, 'Color ruins the dark. Wait for it to fade.'],
-      [wall + 440, ''],
+      [walls[0] - 130, 'No way over the wall. Call your animal.'],
+      [walls[0] + 90, 'Color ruins the dark. Wait for it to fade.'],
+      [walls[0] + 440, ''],
     ]
+  // A tip for each newer piece, cleared a little way on. One that would fall among a wall's own
+  // tips waits until they are done. The mark says which pieces it is about: 2 is a wall
+  const say = (at, text, mark = 1) => {
+    for (const q of walls) if (at > q - 480 && at < q + 441) at = q + 441
+    tips.push([at, text, mark], [at + 340, '', mark])
+  }
+  if (walls[1])
+    tips.push(
+      [walls[1] - 130, 'Another one. Your animal needs a rest between calls.', 2],
+      [walls[1] + 210, '', 2]
+    )
   if (v2) {
     zones.forEach((z, i) => {
       if (
         z[2] === 'arch' &&
         lamps.length < 2 &&
-        ![wallAt, wallAt + 1, cartAt, cartAt + 1].includes(i) &&
+        !inHall(i) &&
+        ![wallAt, wallAt + 1, wall2At, wall2At + 1, cartAt, cartAt + 1].includes(i) &&
         // nor the cover at either end of a guard's road: he has to be waited for in the dark
         !watched.includes(i) &&
         !watched.includes(i - 1) &&
@@ -1423,12 +1465,6 @@ window.nightly = date => {
       )
         lamps.push(i)
     })
-    // a tip for the first lamp and for the cart, each cleared a little way on
-    // a tip that would fall among the wall's own tips waits until they are done
-    const say = (at, text) => {
-      if (at > wall - 480 && at < wall + 441) at = wall + 441
-      tips.push([at, text, 1], [at + 340, '', 1])
-    }
     if (lamps.length)
       say(zones[lamps[0]][0] - 250, 'A lamp in the doorway. Shoot it, or jump at it from under it.')
     if (cartAt >= 0)
@@ -1436,24 +1472,61 @@ window.nightly = date => {
         zones[cartAt][0] - 60,
         'A covered cart on the road. Walk inside it and it rolls with you.'
       )
-    tips.sort((a, b) => a[0] - b[0])
   }
+  // the cart is placed before the ballroom renumbers the covers
+  const carts = cartAt >= 0 ? [[zones[cartAt][1] + 110, zones[cartAt + 1][0] - 180]] : []
+  // The ballroom. Its four covers become masked rabbits, so every hiding place the road had is
+  // still one. A guest stands in each gap between them: two are foxes, who give him away if he
+  // stops beside them, and one more is a rabbit
+  let hall = null,
+    foxes = null,
+    fenced = fences
+  if (hallAt >= 0) {
+    const kind = Math.floor(r2() * 3),
+      at = i => (i <= hallAt ? i : i > hallAt + 3 ? i + 3 : hallAt + (i - hallAt) * 2),
+      old = zones.slice(),
+      was = { ...rooms },
+      lit = lamps.slice()
+    hall = [old[hallAt][0] - 110, old[hallAt + 3][1] + 110]
+    zones.length = 0
+    foxes = []
+    old.forEach((z, i) => {
+      zones.push(inHall(i) ? [z[0], z[1], 'guest'] : z)
+      if (i >= hallAt && i < hallAt + 3) {
+        const m = Math.round((z[1] + old[i + 1][0]) / 2)
+        zones.push([m - 60, m + 60, 'guest'])
+        if (i - hallAt !== kind) foxes.push(zones.length - 1)
+      }
+    })
+    for (const k of Object.keys(rooms)) delete rooms[k]
+    for (const k of Object.keys(was)) if (!inHall(+k)) rooms[at(+k)] = was[k]
+    lamps.length = 0
+    lamps.push(...lit.map(at))
+    fenced = fences.filter(f => f < hall[0] - 40 || f > hall[1] + 40)
+    say(hall[0] - 200, 'A ballroom. Hide by a guest whose shadow has long ears.')
+    say(hall[0] + 150, 'Short ears and a tail in the shadow: a fox. Do not stop beside her.')
+  }
+  tips.sort((a, b) => a[0] - b[0])
+  walls.sort((a, b) => a - b)
   return {
     name: 'Tonight\'s job',
     date,
+    feat,
     v2,
+    ...(hall ? { hall, foxes } : {}),
     lamps,
     hoods: true,
-    carts: cartAt >= 0 ? [[zones[cartAt][1] + 110, zones[cartAt + 1][0] - 180]] : [],
+    carts,
     rooms,
     end: goal + 215,
     goal: { x: goal, kind: 'wheat' },
     zones,
     guards,
-    fences,
+    fences: fenced,
     checks: [...new Set(checks)].sort((a, b) => a - b),
     wall,
-    crow: { bars: [wall], keys: [[wall - 220, -400]] },
+    walls,
+    crow: { bars: walls, keys: walls.map(q => [q - 220, -400]) },
     lady: wall - 240,
     boar: true,
     unlock: { jump: 0, shoot: 0, boar: 0 },
