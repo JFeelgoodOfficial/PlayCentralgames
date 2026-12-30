@@ -97,7 +97,7 @@ Tasks 2 and 3 above are done. For whoever builds Chapter 4:
 
 For whoever builds Chapter 7:
 
-- **Chapters.** 4 The Long Gate (ride `gate`, level `longgate`), 5 The Waterworks (`works`), 6 The Vault (`vault`, then `cellar`). Chapter 6 ends with the scene where Diane says Maren is a fox.
+- **Chapters.** 4 The Long Gate (ride `gate`, level `longgate`), 5 The Waterworks (`works`), 6 The Vault (`vault`, then `cellar`). Chapter 6 ends with the scene where Diane says Wrena is a fox.
 - **Level fields.** `hoods` (a lit lamp goes dark when he jumps at it from under it), `carts` (`[x, farthest x]`, a black cart he hides in and pushes along), `roofs` (`[from, to, height]`, a building he cannot walk through and can stand on), `vaults` and `heavy` (doors only the octopus or the bear opens), `goal.h` (the goal is on a roof), and goal kinds `pen`, `tank`, `ledger`, `door`.
 - **The deer.** `deerCall` and `deerStep`. It carries him over the nearest building edge within reach. Paint falls where it took off, and guards nearby come to look. Guards on the ground cannot see anyone on a roof.
 - **The octopus and the bear.** `helpCall` and `helpStep`. The helper walks to the door, leaving paint the whole way, works on it, and the door opens. The noise brings guards. The bear knocks down guards it walks through.
@@ -119,7 +119,7 @@ Notes on these three chapters:
 
 The story is complete. For whoever builds accounts and the leaderboard:
 
-- **Chapters.** 10 The Convoy (`convoy`), 11 The Gallery (`gallery`). Hob reads the ledger and lets Joey go at the end of Chapter 10. Chapter 11 ends with the unmasking, then a flow step of kind `choice` shows the `#fate` card. The answer is saved as `home.fox` (`cage` or `home`) and picks the last scene (`endcage` or `endhome`). Replaying Chapter 11 lets the player choose again.
+- **Chapters.** 10 The Convoy (`convoy`), 11 The Gallery (`gallery`). Hob reads the ledger and lets Joey go at the end of Chapter 10. The ledger shows that Hob told the truth: Joey carried the grain to the cellar as a boy, on Wrena's order (see "How they know each other" in `OUTLINE.md`). Chapter 11 ends with the unmasking, then a flow step of kind `choice` shows the `#fate` card. The answer is saved as `home.fox` (`cage` or `home`) and picks the last scene (`endcage` or `endhome`). Replaying Chapter 11 lets the player choose again.
 - **Four animals that open nothing.** The falcon, owl, lynx and pangolin share the `AID` table, `aidCall` and `aidStep`. Each helps for a few seconds and each costs cover (rule 3):
   - Falcon: pins every guard beyond the screen to the edge he is past, with the way he faces. It drips paint for 900 units ahead.
   - Owl: shows which way each guard turns next and in how many seconds. It sheds paint where Joey stands.
@@ -185,7 +185,7 @@ When a picture is added to `images/warbunny/`, add its name to `ART` in `sw.js` 
 
 ## The film before Chapter 1 (built)
 
-Eight pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, Wrena locking the grain away, Wrena blaming Joey, Joey thrown out and his boar caged, the war, the lovers at the ball, the lovers slipping away to hire him. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.
+Five pictures, one line each, shown when Chapter 1 starts or is replayed: the two houses, the wheat dying, the war, the lovers at the ball, the lovers slipping away to hire him. It used to have three more (Wrena locking the grain away, Wrena blaming Joey, Joey thrown out). The owner had them cut so the film does not say who took the grain; a test checks that it names neither Wrena nor Joey. The lines are `TALKS.before` in `levels.js` and the pictures are `SCENES` in `game.js`. It uses the conversation box, so the player turns the pages, can go back and can skip. It is not a step in the story list, so old saves keep their place.
 
 ## Music (built)
 

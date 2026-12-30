@@ -1035,7 +1035,7 @@ test('a film plays before Chapter 1, one picture to a line, and leads into the f
   await page.click('#go')
   await expect(page.locator('#talk')).toBeVisible()
   const lines = await page.evaluate(() => (window as any).TALKS.before)
-  expect(lines).toHaveLength(8)
+  expect(lines).toHaveLength(5)
   for (const [who, text] of lines) {
     expect(who).toBe('')
     expect(text.length).toBeLessThan(80)
@@ -1045,9 +1045,9 @@ test('a film plays before Chapter 1, one picture to a line, and leads into the f
   expect(lines[0][1]).toContain('Parlaupar')
   expect(lines[0][1]).toContain('Venholm')
   const inked: number[] = []
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     await expect(page.locator('#say')).toHaveText(lines[i][1])
-    await expect(page.locator('#count')).toHaveText(`${i + 1} of 8`)
+    await expect(page.locator('#count')).toHaveText(`${i + 1} of 5`)
     // each picture draws at its start, its middle and its end. Count the ink above the text box
     inked.push(
       await page.evaluate(() => {
@@ -1070,7 +1070,10 @@ test('a film plays before Chapter 1, one picture to a line, and leads into the f
   }
   for (const n of inked) expect(n).toBeGreaterThan(50)
   // every picture is different from the one before it
-  expect(new Set(inked).size).toBeGreaterThan(5)
+  expect(new Set(inked).size).toBe(5)
+  // the film does not say who took the grain. The player learns that with Joey
+  const told = lines.map((l: string[]) => l[1]).join(' ')
+  for (const word of ['Wrena', 'Joey', 'grain', 'blame']) expect(told).not.toContain(word)
   // then the hill, and the first conversation
   await expect(page.locator('#say')).toHaveText(/A hill above the estate/)
   expect(errors).toEqual([])
@@ -1515,7 +1518,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v9')
+          const c = await caches.open('warbunny-v10')
           return (await c.keys()).length
         }),
       { timeout: 20000 }

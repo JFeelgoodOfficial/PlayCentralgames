@@ -1932,7 +1932,7 @@
     textSize()
     if (mode === 'film') {
       FT = 0
-      const k = { hoard: 'gate', out: 'gate', war: 'shot' }[FILM[TK.i]]
+      const k = { war: 'shot' }[FILM[TK.i]]
       if (k) snd(k)
     }
     if (l[2] && !TK[l[2]]) {
@@ -2080,9 +2080,10 @@
   }
 
   // ---------- the film before Chapter 1 ----------
-  // Eight pictures, one for each line of TALKS.before. FILM names the picture for each line.
+  // Five pictures, one for each line of TALKS.before. FILM names the picture for each line.
+  // It does not say who took the grain: the player learns that with Joey.
   // It uses the conversation box, so the player turns the pages and can skip it.
-  const FILM = ['houses', 'wheat', 'hoard', 'blame', 'out', 'war', 'ball', 'away']
+  const FILM = ['houses', 'wheat', 'war', 'ball', 'away']
   let FT = 0 // seconds since this picture came on
   function film() {
     clear()
@@ -2220,16 +2221,6 @@
     g.drawImage(i, (-i.width * sc) / 2, -i.height * sc, i.width * sc, i.height * sc)
     g.restore()
   }
-  // the countess, with the shadow that is not hers on the wall behind her
-  function countess(x, sc) {
-    g.save()
-    g.globalAlpha = 0.28
-    g.translate(x + 96 * sc * 2.6 + Math.sin(t * 0.9) * 2, -2)
-    g.transform(1, 0, -0.1, 1, 0, 0)
-    g.drawImage(IMG.fox, -100 * sc * 2.6, -240 * sc * 2.6, 200 * sc * 2.6, 240 * sc * 2.6)
-    g.restore()
-    figure('lady', x, sc, Math.sin(t * 0.9) * 0.012)
-  }
   const SCENES = {
     houses(T, vw, war) {
       hill(0, 190, 120, '#efefef')
@@ -2309,119 +2300,6 @@
             g.fill()
           }
       }
-    },
-    hoard(T, vw) {
-      // her cellar: a stone wall with one arch, and the grain going into it
-      g.fillStyle = '#000'
-      g.fillRect(-vw / 2, -330, vw / 2 + 12, 330)
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.moveTo(-216, 0)
-      g.lineTo(-216, -150)
-      g.arc(-122, -150, 94, 3.14, 0)
-      g.lineTo(-28, 0)
-      g.fill()
-      const at = [
-        [-176, 0],
-        [-122, 0],
-        [-68, 0],
-        [-150, -44],
-        [-95, -44],
-        [-122, -88],
-      ]
-      at.forEach(([x, y], i) => {
-        const u = ramp((T - 0.3 - i * 0.5) / 0.5)
-        if (u > 0) g.drawImage(IMG.wheat, x - 34, y - 96 - (1 - u) * 240, 68, 96)
-      })
-      // then the bars come down, and a lock goes on
-      const d = ramp((T - 3.6) / 0.6)
-      g.fillStyle = '#000'
-      if (d > 0) for (let i = 0; i < 9; i++) g.fillRect(-208 + i * 21, -250, 7, 250 * d)
-      if (T > 4.3) {
-        const k = 1 + 0.4 * Math.max(0, 1 - (T - 4.3) * 4)
-        g.save()
-        g.translate(-122, -96)
-        g.scale(k, k)
-        g.strokeStyle = '#fff'
-        g.lineWidth = 6
-        g.beginPath()
-        g.arc(0, -16, 12, 3.14, 0)
-        g.stroke()
-        g.strokeStyle = '#000'
-        g.lineWidth = 3
-        box(-19, -16, 38, 32)
-        g.fillStyle = '#000'
-        g.fillRect(-3, -6, 6, 13)
-        g.restore()
-      }
-      countess(120, 0.44)
-    },
-    blame(T) {
-      // the kitchen yard. The grain bin is empty, and she points at the boy
-      g.strokeStyle = '#000'
-      g.lineWidth = 3
-      box(-116, -86, 104, 86)
-      g.fillStyle = '#000'
-      g.fillRect(-124, -92, 120, 9)
-      g.font = '800 17px Cinzel, serif'
-      g.textAlign = 'center'
-      g.fillText('GRAIN', -64, -50)
-      g.font = '600 11px Cinzel, serif'
-      g.fillText('EMPTY', -64, -30)
-      figure('hob', 40, 0.31)
-      countess(176, 0.42)
-      g.save()
-      g.translate(-190, 0)
-      g.scale(0.86, 0.86)
-      rabbit(puppet(0, 0, 1, { bare: 1, ear: 0.6 * ramp(T * 0.8) }))
-      g.restore()
-    },
-    out(T, vw) {
-      // the house behind the wall, with one window
-      g.save()
-      g.translate(176, 0)
-      g.scale(0.8, 0.8)
-      house(0)
-      if (T < 3.4) {
-        g.fillStyle = '#000'
-        g.fillRect(-52, -282, 104, 120)
-      }
-      g.restore()
-      g.strokeStyle = '#000'
-      g.lineWidth = 3
-      box(70, -112, vw / 2, 112)
-      box(-30, -128, 18, 128)
-      box(52, -128, 18, 128)
-      g.fillStyle = '#000'
-      for (let x = 76; x < vw / 2; x += 34) g.fillRect(x, -126, 20, 14)
-      countess(20, 0.34)
-      // the bars come down between them
-      const d = ramp((T - 2.2) / 0.45)
-      g.fillStyle = '#000'
-      if (d > 0) {
-        for (let i = 0; i < 4; i++) g.fillRect(-6 + i * 16, -128, 6, 128 * d)
-        g.fillRect(-12, -128, 64, 7)
-      }
-      // his boar, caged
-      g.save()
-      g.translate(168, 0)
-      g.scale(0.6, 0.6)
-      cage(0, false, 'boar')
-      g.restore()
-      guardArt(puppet(-84, 0, -1, { kick: T < 0.5 ? 0.6 : 0 }))
-      // the boy is thrown out, turns over once in the air and lands sitting
-      const u = Math.max(0, Math.min(1, (T - 0.2) / 1.1)),
-        x = -100 - u * 105
-      g.save()
-      g.translate(x, -Math.sin(u * 3.14) * 96 - (1 - u) * 30)
-      if (u < 1) {
-        g.translate(0, -60)
-        g.rotate(-u * 6.283)
-        g.translate(0, 60)
-      }
-      g.scale(0.86, 0.86)
-      rabbit(puppet(0, 0, 1, { bare: 1, ear: 0.6 * ramp((T - 1.3) * 1.2) }))
-      g.restore()
     },
     ball(T, vw) {
       // the ballroom, with a banner of each house and every guest in a mask
