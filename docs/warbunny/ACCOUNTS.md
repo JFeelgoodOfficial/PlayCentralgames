@@ -25,7 +25,7 @@ The game contacts Firebase only when a player opens the board, or when that brow
 - One best score per night, and a list of the nights the player has a score on, so deleting an account can find them.
 - A total for the all-time board: those best scores added up, and how many nights they cover. It is stored beside the nights at `nights/all/scores/{uid}` and only the server writes it, in the same step as the night's score.
 
-No birth date is kept or sent. The age check asks for a month and year, works out the answer in the browser, and keeps only "under 13" in that browser so the question is not asked twice. A player can delete the account, name and every score from the board panel.
+No birth date is kept or sent. The age check asks for a month and year, works out the answer in the browser, and keeps only "under 13" in that browser so the question is not asked twice. A player can delete the account, name and every score from the board panel. Deleting also clears the saved game on that device (`warbunny-home`, `warbunny-best`) and reloads, so a new account starts from the beginning. The owner asked for this after a new account kept the old one's upgrades: the saved game lives on the device and was never part of the account. The answer to the age question stays.
 
 ## Before turning it on
 

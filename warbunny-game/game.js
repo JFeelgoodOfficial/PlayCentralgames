@@ -6422,6 +6422,16 @@
     goHome()
   }
   $('house2').onclick = () => (flow < 0 ? goHome() : go(flow))
+  // from the house, back to the first screen: chapters, settings, the leaderboard
+  $('main').onclick = () => {
+    TK = null
+    clear()
+    flow = -1
+    mode = 'start'
+    menu()
+    $('start').hidden = false
+    $('go').focus()
+  }
   $('out').onclick = story
   $('named').onclick = named
   $('talk').onclick = e => {

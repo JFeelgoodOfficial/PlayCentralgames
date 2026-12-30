@@ -1526,7 +1526,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v10')
+          const c = await caches.open('warbunny-v11')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -2937,4 +2937,92 @@ test("the ballroom and a second wall come to tonight's job only once their chapt
   expect(r.rabbit).toBe(0)
   expect(r.odd).toBe('bad')
   expect(errors).toEqual([])
+})
+
+const SAVED = JSON.stringify({
+  wheat: 40,
+  floors: 2,
+  own: ['fire'],
+  ch: 0,
+  chap: 2,
+  done: 1,
+  pals: ['crow'],
+  boar: 'Biscuit',
+})
+
+test('the house has a button back to the main menu', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(s => localStorage.setItem('warbunny-home', s), SAVED)
+  await open(page)
+  await page.click('#house1')
+  await expect(page.locator('#main')).toBeVisible()
+  await expect(page.locator('#main')).toHaveText('Menu')
+  await page.click('#main')
+  // the first screen, with everything it offers, and the house's buttons gone
+  await expect(page.locator('#start')).toBeVisible()
+  await expect(page.locator('#go')).toBeVisible()
+  await expect(page.locator('#set')).toBeVisible()
+  await expect(page.locator('#bar')).toBeHidden()
+  expect(await page.evaluate(() => (window as any).__wb.s.mode)).toBe('start')
+  // and back to the house, with nothing lost
+  await page.click('#house1')
+  await expect(page.locator('#main')).toBeVisible()
+  const home = await page.evaluate(() => (window as any).__wb.home)
+  expect(home.floors).toBe(2)
+  expect(home.own).toEqual(['fire'])
+  expect(errors).toEqual([])
+})
+
+test('deleting an account clears the saved game, so a new account starts from nothing', async ({
+  page,
+}) => {
+  let asked = 0
+  await page.route('**/api/delete-account', r => {
+    asked++
+    return r.fulfill({ json: {} })
+  })
+  await page.addInitScript(fakeKit)
+  // a saved game from before this visit, written once
+  await page.addInitScript(s => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('warbunny-home', s)
+      localStorage.setItem('warbunny-best', '2300')
+      localStorage.setItem('warbunny-age', 'over')
+    }
+  }, SAVED)
+  await open(page)
+  await expect(page.locator('#house1')).toBeVisible()
+  await page.click('#lb')
+  await page.click('#bsw')
+  await page.selectOption('#bm', '1')
+  await page.selectOption('#by', String(new Date().getFullYear() - 20))
+  await page.click('#bok')
+  await page.fill('#be', 'someone@example.com')
+  await page.fill('#bp', 'a long password')
+  await page.click('#bgo')
+  await expect(page.locator('#bname')).toContainText('Signed in as')
+  // the first press only warns, and says the saved game goes too
+  await page.click('#bdel')
+  await expect(page.locator('#bdel')).toContainText('saved game')
+  expect(asked).toBe(0)
+  expect(await page.evaluate(() => localStorage.getItem('warbunny-home'))).toContain('"floors":2')
+  const again = page.waitForEvent('load')
+  await page.click('#bdel')
+  // the page starts again as a new player's
+  await again
+  await page.waitForFunction(() => (window as any).__wb && !localStorage.getItem('warbunny-best'))
+  expect(asked).toBe(1)
+  const after = await page.evaluate(() => ({
+    home: (window as any).__wb.home,
+    age: localStorage.getItem('warbunny-age'),
+  }))
+  expect(after.home.floors).toBe(1)
+  expect(after.home.own).toEqual([])
+  expect(after.home.pals || []).toEqual([])
+  expect(after.home.wheat).toBe(0)
+  expect(after.home.chap || 0).toBe(0)
+  expect(after.age).toBe('over')
+  await expect(page.locator('#house1')).toBeHidden()
 })
