@@ -1526,7 +1526,7 @@ test('after one visit the game opens and plays with no connection', async ({
     .poll(
       () =>
         page.evaluate(async () => {
-          const c = await caches.open('warbunny-v11')
+          const c = await caches.open('warbunny-v12')
           return (await c.keys()).length
         }),
       { timeout: 20000 }
@@ -3025,4 +3025,65 @@ test('deleting an account clears the saved game, so a new account starts from no
   expect(after.home.chap || 0).toBe(0)
   expect(after.age).toBe('over')
   await expect(page.locator('#house1')).toBeHidden()
+})
+
+test('Settings can start a new game, which erases everything saved on the device', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  // a game six chapters in, written once
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem(
+        'warbunny-home',
+        JSON.stringify({
+          wheat: 90,
+          floors: 3,
+          own: ['fire'],
+          ch: 9,
+          chap: 6,
+          done: 1,
+          pals: ['crow', 'deer'],
+          boar: 'Biscuit',
+          diane: 1,
+        })
+      )
+      localStorage.setItem('warbunny-best', '2300')
+    }
+  })
+  await open(page)
+  await expect(page.locator('#chs button')).toHaveCount(6)
+  await page.click('#set')
+  await expect(page.locator('#o-new')).toHaveText('Start a new game')
+  // the first press only warns
+  await page.click('#o-new')
+  await expect(page.locator('#o-new')).toContainText('Tap again')
+  expect(await page.evaluate(() => localStorage.getItem('warbunny-home'))).toContain('"chap":6')
+  // closing Settings takes the warning back
+  await page.click('#o-x')
+  await page.click('#set')
+  await expect(page.locator('#o-new')).toHaveText('Start a new game')
+  await page.click('#o-new')
+  const again = page.waitForEvent('load')
+  await page.click('#o-new')
+  await again
+  await page.waitForFunction(() => (window as any).__wb)
+  // a new player's first screen: no chapters to replay, no house, nothing owned
+  await expect(page.locator('#chs button')).toHaveCount(0)
+  await expect(page.locator('#house1')).toBeHidden()
+  await expect(page.locator('#job1')).toBeHidden()
+  const home = await page.evaluate(() => (window as any).__wb.home)
+  expect(home.chap || 0).toBe(0)
+  expect(home.ch || 0).toBe(0)
+  expect(home.floors).toBe(1)
+  expect(home.own).toEqual([])
+  expect(home.pals || []).toEqual([])
+  expect(home.wheat).toBe(0)
+  expect(await page.evaluate(() => localStorage.getItem('warbunny-best'))).toBeNull()
+  // and with nothing to erase the button is not offered
+  await page.click('#set')
+  await expect(page.locator('#o-new')).toBeHidden()
+  expect(errors).toEqual([])
 })

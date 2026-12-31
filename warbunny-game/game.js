@@ -6498,6 +6498,9 @@
   }
   $('set').onclick = () => {
     opts()
+    $('o-new').dataset.sure = ''
+    $('o-new').textContent = 'Start a new game'
+    $('o-new').hidden = !(home.done || home.ch)
     $('start').hidden = true
     $('opts').hidden = false
     $('o-x').focus()
@@ -6518,6 +6521,17 @@
   $('o-txt').onclick = () => {
     biggerText()
     opts()
+  }
+  // Start a new game: everything saved on this device goes. Asked twice, because it cannot be undone
+  $('o-new').onclick = () => {
+    if ($('o-new').dataset.sure !== '1') {
+      $('o-new').dataset.sure = '1'
+      $('o-new').textContent = 'Tap again. Chapters, coins and animals are erased'
+      return
+    }
+    window.WB_WIPED = true
+    for (const k of ['warbunny-home', 'warbunny-best']) localStorage.removeItem(k)
+    location.reload()
   }
   // Install app. Chrome and Edge offer a prompt; Safari and Firefox need the browser's own menu
   let offer = null
