@@ -22,6 +22,11 @@ available as a physical product and as a free browser game.
   shapes hide you, white ground exposes you, and only the animals have color.
   Free, no download or account required.
 
+- Grocery Run (play online): https://playcentralgames.com/groceryrun/
+  A shared grocery list for up to four people, with games built in: Pop Shop, a
+  bubble-popping game, and Race, a cart race through a 3D store. For ages 13
+  and up. Free, no download. Takes a free account.
+
 - Bunny Warren (play online): https://playcentralgames.com/game
   A browser-based implementation of Bunny Warren, a strategic card game for
   2–4 players. Visitors can play for free against an AI opponent directly in

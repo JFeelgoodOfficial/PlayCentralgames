@@ -21,6 +21,14 @@ test.describe('Play Central Games — Homepage', () => {
     expect(bw!.y).toBeGreaterThan(wb!.y + wb!.height - 1)
   })
 
+  test('Grocery Run sits below Bunny Warren with a 13+ label and a link', async ({ page }) => {
+    const bw = await page.locator('#bunny-warren').boundingBox()
+    const gr = await page.locator('#grocery-run').boundingBox()
+    expect(gr!.y).toBeGreaterThan(bw!.y + bw!.height - 1)
+    await expect(page.locator('#grocery-run .section-label')).toHaveText(/13\+/)
+    await expect(page.locator('#grocery-run a.play-btn')).toHaveAttribute('href', '/groceryrun/')
+  })
+
   test('the sold-out card game offers no buy button', async ({ page }) => {
     await expect(page.locator('#buy .btn-buy')).toBeDisabled()
     await expect(page.getByText(/Buy Bunny Warren/i)).toHaveCount(0)
