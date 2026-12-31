@@ -268,6 +268,7 @@ async function init(cfg) {
       await K.signOut(auth)
       // the saved game on this device goes with the account, so a new one starts from nothing.
       // The answer to the age question stays
+      window.WB_WIPED = true
       for (const k of ['warbunny-home', 'warbunny-best']) localStorage.removeItem(k)
       location.reload()
       return

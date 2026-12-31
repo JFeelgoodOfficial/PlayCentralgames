@@ -4864,6 +4864,8 @@
     } else home.wheat = Math.floor((+localStorage.getItem('warbunny-best') || 0) / 50)
   } catch {}
   function save() {
+    // the saved game has just been cleared with the account, and the page is about to reload
+    if (window.WB_WIPED) return
     try {
       localStorage.setItem('warbunny-home', JSON.stringify(home))
     } catch {}
