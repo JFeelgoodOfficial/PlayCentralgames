@@ -324,6 +324,10 @@ Not done: more than two walls, and a ballroom with guards of its own beyond thos
 
 Asked for by the owner. The house's button bar has a "Menu" button that goes back to the first screen: chapters, settings, the leaderboard, install. Nothing is lost by going there; "Your house" on that screen comes back. There is no way to the menu from inside a job or a chase; those end at a card with "Your house".
 
+## Start a new game (built)
+
+Asked for by the owner, who deleted an account, made a new one and still saw "Replay Chapter 1" to 6. Settings has "Start a new game", pressed twice. It erases the saved game on the device (`warbunny-home`, `warbunny-best`) and reloads. It does not need an account or a connection, so it works whatever version the account was deleted on. It is hidden until there is something to erase. The age answer and the account are left alone.
+
 ## Maren (built)
 
 Maren Venholm is a fox. The script plants it three times (her shadow on the hill in `hired`, the other pairs of ears in `ears`, her question to Diane in `last`) and she takes her own ears off in `unmask`. From the moment the lovers step forward there, a fox's shadow is drawn beside them. The two endings now differ: see "Chapters and the rescue chain" in `OUTLINE.md`. The lovers are one picture, so Maren is never drawn without her long ears.
