@@ -21,6 +21,10 @@ test.describe('Play Central Games — Homepage', () => {
     expect(bw!.y).toBeGreaterThan(wb!.y + wb!.height - 1)
   })
 
+  test('Grocery Run has a link to play', async ({ page }) => {
+    await expect(page.locator('#grocery-run a.play-btn')).toHaveAttribute('href', '/groceryrun/')
+  })
+
   test('the sold-out card game offers no buy button', async ({ page }) => {
     await expect(page.locator('#buy .btn-buy')).toBeDisabled()
     await expect(page.getByText(/Buy Bunny Warren/i)).toHaveCount(0)

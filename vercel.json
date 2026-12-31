@@ -1,5 +1,10 @@
 {
   "cleanUrls": true,
+  "redirects": [{ "source": "/groceryrun", "destination": "/groceryrun/", "permanent": false }],
+  "rewrites": [
+    { "source": "/groceryrun/(.*)", "destination": "https://nextmovenow.vercel.app/$1" },
+    { "source": "/__/auth/(.*)", "destination": "https://anselmdriver.firebaseapp.com/__/auth/$1" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
