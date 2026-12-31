@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google-site-verification" content="zGeWXgbusmtCv1n2Mt5-IFtfChX28OuolArd09ese60">
-<meta name="description" content="Play Central Games makes War Bunny, a black and white stealth game you play free in your browser (ages 13+), and Bunny Warren, a family card game.">
+<meta name="description" content="Three games you can play free in your browser: War Bunny, a black and white stealth game, Bunny Warren, a family card game, and Grocery Run, a shared list with games.">
 <meta property="og:title" content="Play Central Games — War Bunny and Bunny Warren">
 <meta property="og:description" content="War Bunny: black hides you, white gives you away. Play free in your browser. Plus Bunny Warren, the family card game.">
 <meta property="og:image" content="https://playcentralgames.com/images/warbunny/lovers.png">
@@ -251,6 +251,44 @@ footer{background:var(--forest-dark);color:rgba(255,255,255,.65);padding:2.5rem 
   .card-types{grid-template-columns:1fr;}
 }
 
+/* ── WELCOME ─────────────────────────────────────── */
+.welcome{padding:3.5rem 2rem;text-align:center;}
+.welcome-inner{max-width:760px;margin:0 auto;position:relative;}
+.welcome h1{margin-bottom:.5rem;}
+.welcome .slogan{font-family:'Fredoka One',cursive;font-size:1.5rem;line-height:1.25;opacity:1;font-weight:400;max-width:none;margin:0 0 1.1rem;}
+.welcome .welcome-text{max-width:600px;margin:0 auto 2rem;opacity:1;}
+.game-logos{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem;max-width:560px;margin:0 auto;}
+.game-logos a{color:#fff;text-decoration:none;font-family:'Fredoka One',cursive;font-size:1.1rem;line-height:1.2;border-radius:22px;}
+.game-logos img{display:block;width:100%;height:auto;border-radius:22px;margin-bottom:.6rem;box-shadow:0 6px 22px rgba(0,0,0,.28);transition:transform .2s;}
+.game-logos a:hover img{transform:translateY(-4px);}
+.game-logos a:focus-visible{outline:4px solid #fff;outline-offset:6px;}
+#warbunny,#bunny-warren,#grocery-run{scroll-margin-top:64px;}
+
+/* ── GROCERY RUN ─────────────────────────────────── */
+.gr-list{background:var(--white);border:2px solid var(--sand);border-radius:16px;padding:1.8rem;display:grid;grid-template-columns:1.3fr 1fr;gap:2rem;align-items:center;margin-bottom:1.4rem;}
+.gr-list h3,.gr-pic h3{font-family:'Fredoka One',cursive;font-size:1.3rem;color:var(--forest);margin-bottom:.35rem;}
+.gr-list p,.gr-pic p{color:var(--text-mid);}
+.gr-list ul{list-style:none;background:#ffe3ec;border-radius:14px;padding:.5rem 1.1rem;color:#3d1026;font-weight:700;}
+.gr-list li{padding:.5rem 0;border-top:1px solid #f2bccd;}
+.gr-list li:first-child{border-top:0;}
+.gr-list .got{text-decoration:line-through;}
+.gr-pics{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem;margin-bottom:2.2rem;}
+.gr-pic{background:var(--white);border:2px solid var(--sand);border-radius:16px;overflow:hidden;}
+.gr-pic img{display:block;width:100%;height:auto;}
+.gr-pic div{padding:1.2rem 1.4rem 1.5rem;}
+.gr-go{text-align:center;color:var(--text-mid);font-weight:600;}
+.gr-go .play-btn{margin-bottom:.9rem;}
+@media(max-width:760px){
+  .gr-list,.gr-pics{grid-template-columns:1fr;}
+}
+@media(max-width:640px){
+  .welcome{padding:2.4rem 1.4rem;}
+  .welcome .slogan{font-size:1.25rem;}
+  .game-logos{gap:.9rem;}
+  .game-logos a{font-size:.95rem;}
+  .game-logos img{border-radius:16px;}
+}
+
 /* ── WAR BUNNY ───────────────────────────────────── */
 .wb{font-family:'Alegreya Sans','Nunito',sans-serif;color:#000;}
 .wb h1,.wb h2,.wb h3{font-family:Cinzel,serif;font-weight:800;line-height:1.05;color:inherit;}
@@ -258,7 +296,7 @@ footer{background:var(--forest-dark);color:rgba(255,255,255,.65);padding:2.5rem 
 .wb-hero-inner{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1.15fr .85fr;gap:2rem;align-items:end;}
 .wb-hero-copy{padding-bottom:4rem;}
 .wb-age{display:inline-block;border:3px solid #000;border-radius:8px;padding:.1rem .6rem;font-weight:800;font-size:1rem;letter-spacing:.04em;margin-bottom:1.2rem;}
-.wb-hero h1{font-size:clamp(3.2rem,9vw,6.2rem);margin-bottom:1rem;}
+.wb-hero h2{font-size:clamp(3.2rem,9vw,6.2rem);margin-bottom:1rem;}
 .wb-lede{font-size:1.45rem;font-weight:800;line-height:1.3;margin-bottom:.8rem;max-width:30ch;}
 .wb-sub{font-size:1.15rem;line-height:1.5;margin-bottom:2rem;max-width:44ch;}
 .wb-btns{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;}
@@ -319,13 +357,27 @@ footer{background:var(--forest-dark);color:rgba(255,255,255,.65);padding:2.5rem 
   </a>
 </nav>
 
-<!-- ═══ WAR BUNNY ═════════════════════════════════════════════════════ -->
 <main>
+<!-- ═══ WELCOME ═══════════════════════════════════════════════════════ -->
+<section class="hero welcome" id="welcome">
+  <div class="welcome-inner">
+    <h1>Play Central Games</h1>
+    <p class="slogan">Quick to learn. Hard to put down.</p>
+    <p class="welcome-text">We have three games, and you can play all of them free in your browser. War Bunny is a black and white stealth game about robbing a countess. Bunny Warren is a family card game with one very rude fox. Grocery Run is a shared grocery list with arcade games inside.</p>
+    <div class="game-logos">
+      <a href="#warbunny"><img src="images/warbunny/icon-192.png" width="192" height="192" alt="">War Bunny</a>
+      <a href="#bunny-warren"><img src="images/bunnywarren/icon-192.png" width="192" height="192" alt="">Bunny Warren</a>
+      <a href="#grocery-run"><img src="images/groceryrun/icon-192.png" width="192" height="192" alt="">Grocery Run</a>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ WAR BUNNY ═════════════════════════════════════════════════════ -->
 <section class="wb wb-hero" id="warbunny">
   <div class="wb-hero-inner">
     <div class="wb-hero-copy">
       <span class="wb-age">Ages 13+</span>
-      <h1>War Bunny</h1>
+      <h2>War Bunny</h2>
       <p class="wb-lede">Black hides you. White gives you away.</p>
       <p class="wb-sub">You are a masked rabbit. Sneak into the countess's estate at night, take back the last wheat and free the animals she keeps in cages.</p>
       <div class="wb-btns">
@@ -527,17 +579,47 @@ footer{background:var(--forest-dark);color:rgba(255,255,255,.65);padding:2.5rem 
 <!-- ═══ GROCERY RUN ════════════════════════════════════════════════════ -->
 <section class="section game-bg" id="grocery-run">
   <div class="section-inner">
-    <span class="section-label">Shared List + Game · Ages 13+</span>
+    <span class="section-label">Shared List + Games · Ages 13+</span>
     <h2>Grocery Run</h2>
-    <p class="section-sub">A shared grocery list for your household. The game is fun too.</p>
-    <div class="play-card">
-      <div aria-hidden="true">
-        <img src="images/groceryrun/icon-192.png" width="96" height="96" alt="" loading="lazy">
+    <p class="section-sub">Somebody has to get the milk. Share one list with your household, then play for bragging rights.</p>
+    <div class="gr-list">
+      <div>
+        <h3>First, it's a real grocery list</h3>
+        <p>Up to four people share it. Add limes from the couch and they show up on the phone of whoever is standing in the store. They tick things off, and nobody comes home with a second jar of mustard.</p>
       </div>
-      <p>Up to four people keep one list. Add milk on your phone and it shows up on theirs. Tick things off as they go in the cart.</p>
-      <p>Then play: pop the right groceries in Pop Shop, or race a cart through a 3D store.</p>
+      <ul aria-hidden="true">
+        <li class="got">Milk</li>
+        <li class="got">Eggs</li>
+        <li>Limes</li>
+        <li>Not mustard</li>
+      </ul>
+    </div>
+    <div class="gr-pics">
+      <div class="gr-pic">
+        <img src="images/groceryrun/pop-shop.webp" width="600" height="750" loading="lazy" alt="Pop Shop: donuts, carrots and broccoli floating in bubbles, with a list of what to pop">
+        <div>
+          <h3>Pop Shop</h3>
+          <p>Groceries float past in bubbles. Pop what's on the list and leave the bombs alone. Every aisle adds a new trick.</p>
+        </div>
+      </div>
+      <div class="gr-pic">
+        <img src="images/groceryrun/race-lava.webp" width="600" height="750" loading="lazy" alt="Race: a shopper pushing a cart across a store floor made of glowing lava">
+        <div>
+          <h3>Race</h3>
+          <p>Push a cart through a 3D store, dodge the other shoppers and beat the clock or a housemate to the checkout. The floor may be lava.</p>
+        </div>
+      </div>
+      <div class="gr-pic">
+        <img src="images/groceryrun/race-ocean.webp" width="600" height="750" loading="lazy" alt="Race in the ocean world: carts and shelves on the sea floor with bubbles rising">
+        <div>
+          <h3>Then it gets strange</h3>
+          <p>Win a baby who rides in your cart and throws groceries at shoppers. Play well enough and you'll meet FaerieAngelus. She is not here to shop.</p>
+        </div>
+      </div>
+    </div>
+    <div class="gr-go">
       <a href="/groceryrun/" class="play-btn">Open Grocery Run</a>
-      <p>Free. Sign in with Google or an email link.</p>
+      <p>Free. Nothing to install. Sign in with Google or an email link.</p>
     </div>
   </div>
 </section>
@@ -548,7 +630,7 @@ footer{background:var(--forest-dark);color:rgba(255,255,255,.65);padding:2.5rem 
     <div class="about-inner">
       <span class="section-label">About Us</span>
       <h2>Why We Make Games</h2>
-      <p>Play Central Games is a small indie studio. We make games that are quick to learn and hard to put down: War Bunny for the screen, and Bunny Warren for the table.</p>
+      <p>Play Central Games is a small indie studio. We make games that are quick to learn and hard to put down: War Bunny and Grocery Run for the screen, and Bunny Warren for the table.</p>
       <p>Bunny Warren started as a game we made for our own family. When we saw how much laughter and friendly chaos it sparked at every gathering, we knew we had to share it with the world. Every card has been designed with care, balancing just enough strategy to keep things exciting and just enough luck to let anyone win.</p>
       <p>We're just getting started. War Bunny is free to play, with new chapters on the way.</p>
     </div>
