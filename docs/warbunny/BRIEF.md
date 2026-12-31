@@ -320,6 +320,10 @@ The unseen automated player was changed for this. It used to walk to the edge of
 
 Not done: more than two walls, and a ballroom with guards of its own beyond those the road already had.
 
+## Main menu from the house (built)
+
+Asked for by the owner. The house's button bar has a "Menu" button that goes back to the first screen: chapters, settings, the leaderboard, install. Nothing is lost by going there; "Your house" on that screen comes back. There is no way to the menu from inside a job or a chase; those end at a card with "Your house".
+
 ## Maren (built)
 
 Maren Venholm is a fox. The script plants it three times (her shadow on the hill in `hired`, the other pairs of ears in `ears`, her question to Diane in `last`) and she takes her own ears off in `unmask`. From the moment the lovers step forward there, a fox's shadow is drawn beside them. The two endings now differ: see "Chapters and the rescue chain" in `OUTLINE.md`. The lovers are one picture, so Maren is never drawn without her long ears.

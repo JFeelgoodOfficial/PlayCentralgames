@@ -4864,6 +4864,8 @@
     } else home.wheat = Math.floor((+localStorage.getItem('warbunny-best') || 0) / 50)
   } catch {}
   function save() {
+    // the saved game has just been cleared with the account, and the page is about to reload
+    if (window.WB_WIPED) return
     try {
       localStorage.setItem('warbunny-home', JSON.stringify(home))
     } catch {}
@@ -6422,6 +6424,16 @@
     goHome()
   }
   $('house2').onclick = () => (flow < 0 ? goHome() : go(flow))
+  // from the house, back to the first screen: chapters, settings, the leaderboard
+  $('main').onclick = () => {
+    TK = null
+    clear()
+    flow = -1
+    mode = 'start'
+    menu()
+    $('start').hidden = false
+    $('go').focus()
+  }
   $('out').onclick = story
   $('named').onclick = named
   $('talk').onclick = e => {

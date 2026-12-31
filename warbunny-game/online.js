@@ -259,14 +259,19 @@ async function init(cfg) {
   $('bdel').onclick = async () => {
     if ($('bdel').dataset.sure !== '1') {
       $('bdel').dataset.sure = '1'
-      $('bdel').textContent = 'Tap again to delete everything'
+      $('bdel').textContent = 'Tap again. Your saved game goes too'
       return
     }
     msg('Deleting.')
     try {
       await server('delete-account', {})
       await K.signOut(auth)
-      msg('Your account, name and scores are deleted.')
+      // the saved game on this device goes with the account, so a new one starts from nothing.
+      // The answer to the age question stays
+      window.WB_WIPED = true
+      for (const k of ['warbunny-home', 'warbunny-best']) localStorage.removeItem(k)
+      location.reload()
+      return
     } catch {
       msg('That did not work. Try again.')
     }
