@@ -9,8 +9,21 @@ test.describe('Play Central Games — Homepage', () => {
     await expect(page).toHaveTitle(/Play Central Games/i)
   })
 
-  test('War Bunny leads the page with a 13+ label and a link to play', async ({ page }) => {
-    await expect(page.getByRole('heading', { level: 1, name: 'War Bunny' })).toBeVisible()
+  test('the welcome names the site and each logo goes to its game', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1, name: 'Play Central Games' })).toBeVisible()
+    for (const [name, id] of [
+      ['War Bunny', 'warbunny'],
+      ['Bunny Warren', 'bunny-warren'],
+      ['Grocery Run', 'grocery-run'],
+    ]) {
+      await page.locator('.game-logos').getByRole('link', { name }).click()
+      await expect(page).toHaveURL(new RegExp(`#${id}$`))
+      await expect(page.locator(`#${id}`)).toBeInViewport()
+    }
+  })
+
+  test('War Bunny is the first game, with a 13+ label and a link to play', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 2, name: 'War Bunny' })).toBeVisible()
     await expect(page.locator('#warbunny .wb-age')).toHaveText(/13\+/)
     await expect(page.locator('#warbunny a.wb-play')).toHaveAttribute('href', '/warbunny')
   })
